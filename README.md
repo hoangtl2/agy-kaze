@@ -3,7 +3,7 @@
 Bộ điều phối siêu gọn cho **Antigravity Desktop trên Fedora Linux** (chỉ giữ tinh gọn lớp wrapper, không chép code hay video upstream vào Git):
 
 - **Lớp 1 — [furinamikuvn/antigravity-custom-theme-mod](https://github.com/furinamikuvn/antigravity-custom-theme-mod):**
-  Nền video/ảnh động, hiệu ứng kính mờ pre-bake, **khung nhập liệu kính mờ**, Boot HUD (màn hình khởi động + voice), Sketch Reveal, Custom Greeting và nút `Custom theme` (chạy daemon Rust qua `systemd --user`).
+  Ảnh nền tĩnh trên Fedora, hiệu ứng kính mờ pre-bake, **khung nhập liệu kính mờ**, Boot HUD (màn hình khởi động + voice), Sketch Reveal, Custom Greeting và nút `Custom theme` (chạy daemon Rust qua `systemd --user`).
 - **Lớp 2 — [eosglyph/agy-claude-studio](https://github.com/eosglyph/agy-claude-studio) (Minimal Overlay):**
   Chỉ bật mặc định 3 điểm nhấn trên khung chat: **con cua pixel Clawd** (`mascot: "crab"`), **thanh kéo suy luận ChatGPT Starry Nebula** (`Low / Medium / High / XHigh`), và **con trỏ gõ mượt** (`smoothCaret: true`). Tắt toàn bộ nền đặc, dock phải, thống kê và auto-relaunch để hòa hợp với lớp 1.
 - **Lớp 3 — `agy-kaze`:**
@@ -15,21 +15,6 @@ Bộ điều phối siêu gọn cho **Antigravity Desktop trên Fedora Linux** (
 
 - `git`, `cargo` / `rustc`, `node >= 22`, `curl`, `sha256sum`, `jq`, `python3`, `flock`, `systemctl --user`.
 - Toàn bộ dữ liệu runtime được tách ra `~/.local/share/agy-kaze/`, nên di chuyển thư mục repo `agy-kaze` không làm hỏng dịch vụ nền.
-
----
-
-## Kết nối repo này với GitHub của bạn
-
-Nếu bạn vừa tạo repo trống tên `agy-kaze` trên GitHub:
-
-```bash
-cd ~/Documents/agy-kaze
-git init -b main
-git add .
-git commit -m "feat: initial agy-kaze wrapper for furina and claude studio"
-git remote add origin https://github.com/<USERNAME_CUA_BAN>/agy-kaze.git
-git push -u origin main
-```
 
 ---
 
@@ -49,7 +34,7 @@ git push -u origin main
    ./status.sh
    ```
 4. **Cập nhật khi Antigravity hoặc 2 repo gốc có bản mới:**
-   - Theo mốc pin trong `config/upstream.env`:
+   - Sau khi lấy bản mới của agy-kaze, chạy lệnh dưới đây. Thay đổi CSS, ảnh, preset hoặc script patch sẽ tạo bản build Furina mới, kể cả khi pin upstream giữ nguyên.
      ```bash
      ./update.sh
      ```
@@ -81,7 +66,8 @@ git push -u origin main
 - **Bộ gõ tiếng Việt (IBus / Fcitx5):** Nếu thấy `smoothCaret: true` làm mất gạch chân preedit hoặc lệch dấu khi gõ tiếng Việt, hãy đổi `"smoothCaret": false` trong `~/.gemini/antigravity/plugin_data/agy-claude-studio/config.json` (lần `./update.sh` sau sẽ vẫn giữ nguyên tùy chỉnh này của bạn).
 - **Checklist kiểm tra giao diện sau khi mở app:**
   - Nền ảnh tĩnh + khung nhập liệu kính mờ của Furina hiển thị đầy đủ, không bị đen màn hình.
-  - Con cua Clawd ngồi đúng trên khung chat không bị cắt mép.
+  - Ở màn hình chào, kiểm tra ảnh nền, vương miện và Clawd. Thu hẹp cửa sổ rồi gõ tiếng Việt để kiểm tra dấu đang soạn và vị trí hai vật trang trí.
+  - Mở hội thoại có code và bảng. Các tin nhắn cũ có viền tĩnh. Khi đưa focus vào ô nhập, một vệt sáng ngắn xuất hiện nếu hệ thống cho phép chuyển động.
   - Thanh kéo Effort chuyển mượt qua 4 mức `Low / Medium / High / XHigh`.
 
 ---

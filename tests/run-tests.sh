@@ -434,5 +434,12 @@ python3 "$FPATCH" --dir "$FTEST" \
   --custom-themes "$REPO_ROOT/config/custom-themes.json" \
   --custom-assets "$REPO_ROOT/assets" >/dev/null && ok "patch-no-video: idempotent on second run" || fail "patch-no-video: idempotency"
 
+if bash "$REPO_ROOT/tests/lifecycle-fixture.sh" "$REPO_ROOT" "$TMP_ROOT/lifecycle" > "$TMP_ROOT/lifecycle.log" 2>&1; then
+  ok "lifecycle: failed setup recovery, legacy update, offline rollback, and repeat uninstall"
+else
+  cat "$TMP_ROOT/lifecycle.log"
+  fail "lifecycle regression"
+fi
+
 printf '\n=== SUMMARY: %d passed, %d failed ===\n' "$PASS_COUNT" "$FAIL_COUNT"
 [ "$FAIL_COUNT" -eq 0 ]

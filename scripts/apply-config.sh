@@ -16,7 +16,7 @@ Usage:
   apply-config.sh --reset-config <studio_config>
   apply-config.sh --check <studio_config>
   apply-config.sh --set-host-plugin <host_config> <true|false>
-  apply-config.sh --restore-host-plugin <host_config> <absent|true|false>
+  apply-config.sh --restore-host-plugin <host_config> <absent|unset|true|false>
 EOF
 }
 
@@ -40,7 +40,7 @@ cmd_init() {
 
   if [ ! -f "$target" ]; then
     cp "$PRESET_FILE" "$tmp"
-    atomic_write_file "$tmp" "$target" 0644
+    atomic_write_file "$tmp" "$target"
     log_ok "Đã tạo cấu hình Claude Studio tối giản tại $target"
     return 0
   fi
@@ -81,7 +81,7 @@ cmd_enforce_guardrails() {
     )
   ' > "$tmp"
 
-  atomic_write_file "$tmp" "$target" 0644
+  atomic_write_file "$tmp" "$target"
 }
 
 cmd_reset_config() {
@@ -90,7 +90,7 @@ cmd_reset_config() {
   tmp="$(mktemp)"
   trap 'rm -f "$tmp"' RETURN
   jq '.' "$PRESET_FILE" > "$tmp"
-  atomic_write_file "$tmp" "$target" 0644
+  atomic_write_file "$tmp" "$target"
   log_ok "Đã đặt lại toàn bộ cấu hình Studio theo preset mặc định: $target"
 }
 
@@ -100,10 +100,7 @@ cmd_check() {
     log_err "Thiếu file cấu hình Studio: $target"
     return 1
   fi
-  if ! jq -e 'type == "object"' "$target" >/dev/null 2>&1; then
-    log_err "File cấu hình Studio bị lỗi JSON: $target"
-    return 1
-  fi
+  validate_studio_json "$target"
   local drift
   drift="$(jq -r -n --slurpfile cur "$target" --slurpfile gr "$GUARDRAILS_FILE" '
     ($cur[0]) as $c |
@@ -147,7 +144,7 @@ cmd_set_host_plugin() {
   else
     jq -n --argjson en "$enabled" '{plugins: {"agy-claude-studio": {enabled: $en}}}' > "$tmp"
   fi
-  atomic_write_file "$tmp" "$host_cfg" 0644
+  atomic_write_file "$tmp" "$host_cfg"
 }
 
 cmd_restore_host_plugin() {
@@ -168,10 +165,14 @@ cmd_restore_host_plugin() {
     absent)
       jq '
         if (.plugins | type) == "object" then
-          .plugins |= del(.["agy-claude-studio"]) |
+          del(.plugins["agy-claude-studio"].enabled) |
+          if .plugins["agy-claude-studio"] == {} then del(.plugins["agy-claude-studio"]) else . end |
           if (.plugins | length) == 0 then del(.plugins) else . end
         else . end
       ' "$host_cfg" > "$tmp"
+      ;;
+    unset)
+      jq 'del(.plugins["agy-claude-studio"].enabled)' "$host_cfg" > "$tmp"
       ;;
     true|false)
       jq --argjson en "$prev_state" '
@@ -188,7 +189,7 @@ cmd_restore_host_plugin() {
       die "Trạng thái prev_state không hợp lệ: $prev_state"
       ;;
   esac
-  atomic_write_file "$tmp" "$host_cfg" 0644
+  atomic_write_file "$tmp" "$host_cfg"
 }
 
 [ "$#" -ge 2 ] || { usage >&2; exit 2; }

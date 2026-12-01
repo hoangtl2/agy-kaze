@@ -32,7 +32,7 @@ done
 init_paths
 resolve_upstream_pins "$USE_LATEST" "$AUTO_YES"
 
-RELEASE_ID="${RESOLVED_FURINA_COMMIT:0:12}_${RESOLVED_EOS_VERSION}_${RESOLVED_EOS_COMMIT:0:12}"
+resolve_build_ids
 
 if [ "$DRY_RUN" -eq 1 ]; then
   log_info "[dry-run] Không thay đổi file, lockfile hay systemd."
@@ -55,10 +55,10 @@ mkdir -p "$TX_STAGE" "$AGY_DATA_DIR" "$AGY_BACKUPS_DIR" "$AGY_TX_BACKUPS_DIR"
 
 # Phase 1: Stage & verify artifacts offline/in staging while old system is untouched
 prepare_furina_release "$TX_STAGE" "$RESOLVED_FURINA_COMMIT"
-prepare_studio_release "$TX_STAGE" "$RESOLVED_EOS_VERSION" "$RESOLVED_EOS_SHA256" "$RELEASE_ID"
+prepare_studio_release "$TX_STAGE" "$RESOLVED_EOS_VERSION" "$RESOLVED_EOS_SHA256" "$STUDIO_RELEASE_ID"
 
-STUDIO_RELEASE_DIR="$AGY_STUDIO_RELEASES/$RELEASE_ID"
-FURINA_RELEASE_DIR="$AGY_FURINA_RELEASES/$RESOLVED_FURINA_COMMIT"
+STUDIO_RELEASE_DIR="$AGY_STUDIO_RELEASES/$STUDIO_RELEASE_ID"
+FURINA_RELEASE_DIR="$AGY_FURINA_RELEASES/$FURINA_BUILD_ID"
 DEPLOYED_HASH="$(python3 "$REPO_ROOT/scripts/extract-studio-zip.py" hash --dir "$STUDIO_RELEASE_DIR")"
 
 # Check host closed before snapshot & disk mutations
@@ -71,6 +71,8 @@ on_setup_err() {
   log_err "setup.sh gặp lỗi ở giao dịch $TX_ID. Chạy './rollback.sh' để phục hồi sạch."
 }
 trap on_setup_err ERR
+
+init_theme_config
 
 if systemctl --user is-active "$AGY_UNIT_NAME" >/dev/null 2>&1; then
   systemctl --user stop "$AGY_UNIT_NAME" >/dev/null 2>&1 || true
@@ -139,10 +141,11 @@ FINAL_STATE="$(jq -n \
   --arg c "$AGY_XDG_CONFIG" \
   --argjson sd "$([ "$SKIP_DESKTOP" -eq 1 ] && echo true || echo false)" \
   --arg rid "$RELEASE_ID" \
+  --arg fb "$FURINA_BUILD_ID" \
   --arg fc "$RESOLVED_FURINA_COMMIT" \
   --arg sv "$RESOLVED_EOS_VERSION" \
   --arg sc "$RESOLVED_EOS_COMMIT" \
-  --arg srd "studio/releases/$RELEASE_ID" \
+  --arg srd "studio/releases/$STUDIO_RELEASE_ID" \
   --arg dh "$DEPLOYED_HASH" \
   --argjson ac "$APPLIED_CFG" \
   --arg uh "$UNIT_HASH" \
@@ -156,6 +159,7 @@ FINAL_STATE="$(jq -n \
     active: {
       releaseId: $rid,
       furinaCommit: $fc,
+      furinaBuildId: $fb,
       studioVersion: $sv,
       studioCommit: $sc,
       studioReleaseDir: $srd,
