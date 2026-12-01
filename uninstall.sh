@@ -26,12 +26,21 @@ done
 init_paths
 acquire_lock
 check_fail_closed_gate
-check_host_closed
+if [ ! -f "$AGY_STATE_FILE" ]; then
+  if [ "$PURGE" -eq 0 ] || [ ! -f "$AGY_BASELINE_DIR/manifest.json" ]; then
+    log_info "Không có bản cài agy-kaze đang quản lý."
+    exit 0
+  fi
+else
+  check_host_closed
+fi
 
 if [ "$PURGE" -eq 1 ]; then
   printf 'Chế độ --purge sẽ xóa vĩnh viễn các đường dẫn dữ liệu do agy-kaze quản lý:\n'
   printf '  - %s (gồm theme_config.json, user_media, releases, backups)\n' "$AGY_DATA_DIR"
-  printf '  - %s\n' "$(dirname "$AGY_STUDIO_CONFIG")"
+  if [ -f "$AGY_STATE_FILE" ] && jq -e '.ownership.plugin == true' "$AGY_STATE_FILE" >/dev/null; then
+    printf '  - %s\n' "$(dirname "$AGY_STUDIO_CONFIG")"
+  fi
   if [ "$AUTO_YES" -ne 1 ]; then
     read -r -p "Bạn chắc chắn muốn xóa toàn bộ dữ liệu cá nhân ở trên? [y/N] " ans
     case "${ans:-N}" in
@@ -41,24 +50,24 @@ if [ "$PURGE" -eq 1 ]; then
   fi
 fi
 
-TX_ID="tx-un-$(date -u +%Y%m%d%H%M%S)-$$"
-if [ -f "$AGY_STATE_FILE" ]; then
-  capture_tx_snapshot "$TX_ID" "uninstall"
+if [ ! -f "$AGY_STATE_FILE" ]; then
+  rm -rf -- "$AGY_DATA_DIR"
+  log_ok "Đã xóa dữ liệu còn lại của agy-kaze."
+  exit 0
 fi
+
+OWN_UNIT="$(jq -r '.ownership.unit == true' "$AGY_STATE_FILE")"
+OWN_PLUGIN="$(jq -r '.ownership.plugin == true' "$AGY_STATE_FILE")"
+OWN_DESKTOP="$(jq -r '.ownership.desktop == true' "$AGY_STATE_FILE")"
+[ -f "$AGY_BASELINE_DIR/manifest.json" ] || die "Thiếu baseline để khôi phục bản cài trước."
+
+TX_ID="tx-un-$(date -u +%Y%m%d%H%M%S)-$$"
+capture_tx_snapshot "$TX_ID" "uninstall"
 
 on_un_err() {
   log_err "uninstall.sh gặp lỗi ở $TX_ID. Chạy './rollback.sh' để phục hồi."
 }
 trap on_un_err ERR
-
-OWN_UNIT=true
-OWN_PLUGIN=true
-OWN_DESKTOP=true
-if [ -f "$AGY_STATE_FILE" ]; then
-  OWN_UNIT="$(jq -r '.ownership.unit // true' "$AGY_STATE_FILE")"
-  OWN_PLUGIN="$(jq -r '.ownership.plugin // true' "$AGY_STATE_FILE")"
-  OWN_DESKTOP="$(jq -r '.ownership.desktop // true' "$AGY_STATE_FILE")"
-fi
 
 if [ "$OWN_UNIT" = "true" ]; then
   systemctl --user stop "$AGY_UNIT_NAME" >/dev/null 2>&1 || true
@@ -92,7 +101,12 @@ if [ "$OWN_PLUGIN" = "true" ]; then
     log_info "Đã bảo lưu scripts/ops vào $AGY_PERSIST_DATA/preserved-scripts-ops/"
   fi
 
-  if [ -d "$AGY_PLUGIN_DIR" ] || [ -L "$AGY_PLUGIN_DIR" ]; then
+  if [ -d "$AGY_BASELINE_DIR/plugin" ]; then
+    stage="$AGY_PLUGIN_ROOT/.agy-stage-$TX_ID"
+    cp -aT "$AGY_BASELINE_DIR/plugin" "$stage"
+    python3 "$REPO_ROOT/scripts/extract-studio-zip.py" swap --stage "$stage" --target "$AGY_PLUGIN_DIR"
+    log_ok "Đã khôi phục bản Studio có trước khi cài."
+  elif [ -d "$AGY_PLUGIN_DIR" ] || [ -L "$AGY_PLUGIN_DIR" ]; then
     rm -rf "$AGY_PLUGIN_DIR"
     log_ok "Đã gỡ thư mục plugin $AGY_PLUGIN_DIR"
   fi
@@ -104,7 +118,8 @@ if [ "$OWN_PLUGIN" = "true" ]; then
   "$REPO_ROOT/scripts/apply-config.sh" --restore-host-plugin "$AGY_HOST_CONFIG" "$PREV_HOST_EN"
 fi
 
-if [ "$OWN_DESKTOP" = "true" ] && [ -f "$AGY_DESKTOP_FILE" ]; then
+if [ "$OWN_DESKTOP" = "true" ] && [ -f "$AGY_DESKTOP_FILE" ] &&
+   ! jq -e '.desktopHadFlag == true' "$AGY_BASELINE_DIR/manifest.json" >/dev/null; then
   EXP_DH=""
   [ -f "$AGY_STATE_FILE" ] && EXP_DH="$(jq -r '.active.appliedDesktopHash // ""' "$AGY_STATE_FILE")"
   "$REPO_ROOT/scripts/pin-linux-desktop.py" --restore \
@@ -115,7 +130,10 @@ fi
 
 # Clear pending & active state
 if [ "$PURGE" -eq 1 ]; then
-  rm -rf "$AGY_DATA_DIR" "$(dirname "$AGY_STUDIO_CONFIG")"
+  if [ "$OWN_PLUGIN" = "true" ]; then
+    rm -rf "$(dirname "$AGY_STUDIO_CONFIG")"
+  fi
+  rm -rf "$AGY_DATA_DIR"
   log_ok "Đã xóa sạch toàn bộ dữ liệu agy-kaze (--purge)."
 else
   if [ -f "$AGY_STATE_FILE" ]; then

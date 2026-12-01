@@ -32,13 +32,17 @@ get_host_plugin_state() {
   jq -r '
     if (.plugins | type) == "object" and (.plugins["agy-claude-studio"] | type) == "object" and (.plugins["agy-claude-studio"] | has("enabled"))
     then (.plugins["agy-claude-studio"].enabled | tostring)
+    elif (.plugins | type) == "object" and (.plugins["agy-claude-studio"] | type) == "object" then "unset"
     else "absent" end
   ' "$AGY_HOST_CONFIG"
 }
 
 capture_baseline_once() {
-  if [ -f "$AGY_BASELINE_DIR/manifest.json" ]; then
+  if [ -f "$AGY_STATE_FILE" ] && [ -f "$AGY_BASELINE_DIR/manifest.json" ]; then
     return 0
+  fi
+  if [ -d "$AGY_BASELINE_DIR" ]; then
+    mv -T "$AGY_BASELINE_DIR" "$AGY_TX_BACKUPS_DIR/baseline-$TX_ID"
   fi
   mkdir -p "$AGY_BASELINE_DIR"
 
@@ -189,12 +193,20 @@ EOF
   log_ok "Đã lưu bộ pin mới vào $env_file"
 }
 
-prepare_furina_release() {
-  local tx_dir="$1"
-  local commit="$2"
-  local release_dir="$AGY_FURINA_RELEASES/$commit"
+# Hash relative filenames as well as contents so a renamed asset changes the build.
+resolve_build_ids() {
+  local digest
+  digest="$(cd "$REPO_ROOT" && {
+    sha256sum config/custom-themes.json scripts/patch-furina-no-video.py &&
+    find assets -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum
+  } | sha256sum)"
+  digest="${digest%% *}"
+  FURINA_BUILD_ID="${RESOLVED_FURINA_COMMIT}_${digest}"
+  STUDIO_RELEASE_ID="${RESOLVED_FURINA_COMMIT:0:12}_${RESOLVED_EOS_VERSION}_${RESOLVED_EOS_COMMIT:0:12}"
+  RELEASE_ID="${STUDIO_RELEASE_ID}_${digest}"
+}
 
-  mkdir -p "$AGY_PERSIST_DATA" "$AGY_USER_MEDIA" "$AGY_FURINA_RELEASES"
+init_theme_config() {
   if [ ! -f "$AGY_THEME_CONFIG" ]; then
     local default_cfg
     default_cfg="$(mktemp)"
@@ -213,6 +225,14 @@ EOF
     atomic_write_file "$default_cfg" "$AGY_THEME_CONFIG" 0644
     rm -f "$default_cfg"
   fi
+}
+
+prepare_furina_release() {
+  local tx_dir="$1"
+  local commit="$2"
+  local release_dir="$AGY_FURINA_RELEASES/$FURINA_BUILD_ID"
+
+  mkdir -p "$AGY_PERSIST_DATA" "$AGY_USER_MEDIA" "$AGY_FURINA_RELEASES"
 
   if [ -x "$release_dir/target/release/agy-theme-daemon" ] && \
      [ -x "$release_dir/target/release/agy-theme" ] && \
@@ -369,14 +389,20 @@ capture_tx_snapshot() {
     ownership_json="$(jq -c '.ownership // {"unit":true,"desktop":true,"plugin":true}' "$AGY_STATE_FILE")"
   fi
 
+  local absent_configs
+  absent_configs="$(for name in theme_config studio_config host_config; do
+    if [ ! -f "$tx_dir/$name.json" ]; then echo "$name"; fi
+  done | jq -Rn '[inputs]')"
+
   local tmp_m
   tmp_m="$(mktemp)"
   jq -n \
     --arg tx "$tx_id" \
     --arg op "$op" \
+    --argjson absent "$absent_configs" \
     --arg hh "$host_hash" \
     --argjson svc "$svc_json" \
-    '{schemaVersion: 2, txId: $tx, op: $op, hostConfigSha256: $hh, serviceBefore: $svc}' > "$tmp_m"
+    '{schemaVersion: 2, txId: $tx, op: $op, hostConfigSha256: $hh, absentConfigs: $absent, serviceBefore: $svc}' > "$tmp_m"
   atomic_write_file "$tmp_m" "$tx_dir/manifest.json" 0644
   rm -f "$tmp_m"
 
@@ -414,10 +440,10 @@ run_gc_cleanup() {
   rm -rf "$AGY_STAGING_ROOT"/* 2>/dev/null || true
 
   local keep_f1 keep_f2 keep_s1 keep_s2
-  keep_f1="$(jq -r '.active.furinaCommit // empty' "$AGY_STATE_FILE" 2>/dev/null || true)"
-  keep_f2="$(jq -r '.previous.furinaCommit // empty' "$AGY_STATE_FILE" 2>/dev/null || true)"
-  keep_s1="$(jq -r '.active.releaseId // empty' "$AGY_STATE_FILE" 2>/dev/null || true)"
-  keep_s2="$(jq -r '.previous.releaseId // empty' "$AGY_STATE_FILE" 2>/dev/null || true)"
+  keep_f1="$(jq -r '.active.furinaBuildId // .active.furinaCommit // empty' "$AGY_STATE_FILE" 2>/dev/null || true)"
+  keep_f2="$(jq -r '.previous.furinaBuildId // .previous.furinaCommit // empty' "$AGY_STATE_FILE" 2>/dev/null || true)"
+  keep_s1="$(jq -r '.active.studioReleaseDir // empty | split("/") | last' "$AGY_STATE_FILE" 2>/dev/null || true)"
+  keep_s2="$(jq -r '.previous.studioReleaseDir // empty | split("/") | last' "$AGY_STATE_FILE" 2>/dev/null || true)"
 
   if [ -d "$AGY_FURINA_RELEASES" ]; then
     local d base

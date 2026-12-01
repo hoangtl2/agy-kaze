@@ -41,11 +41,28 @@ PY
   find "$AGY_PLUGIN_ROOT" -maxdepth 1 -name '.agy-stage-*' -exec rm -rf {} + 2>/dev/null || true
 }
 
+restore_config_snapshot() {
+  local name="$1" target="$2" snapshot="$3"
+  if [ -f "$snapshot/$name.json" ]; then
+    atomic_write_file "$snapshot/$name.json" "$target" "$(stat -c %a "$snapshot/$name.json")"
+  elif jq -e --arg name "$name" '.absentConfigs | arrays | index($name) != null' "$snapshot/manifest.json" >/dev/null; then
+    if [ "$name" = host_config ] && [ -f "$target" ] &&
+       ! jq -e '. == {"plugins":{"agy-claude-studio":{"enabled":true}}}' "$target" >/dev/null; then
+      "$REPO_ROOT/scripts/apply-config.sh" --restore-host-plugin "$target" absent
+    else
+      rm -f -- "$target"
+    fi
+  fi
+}
+
 recover_pending_tx() {
   local tx_id tx_dir op svc_exists svc_enabled svc_active
   tx_id="$(jq -r '.pending.txId // ""' "$AGY_STATE_FILE")"
   op="$(jq -r '.pending.op // ""' "$AGY_STATE_FILE")"
   tx_dir="$AGY_TX_BACKUPS_DIR/$tx_id"
+
+  jq -e --arg tx "$tx_id" --arg op "$op" '.txId == $tx and .op == $op' "$tx_dir/manifest.json" >/dev/null ||
+    die "Không tìm thấy snapshot hợp lệ cho $tx_id. Giữ giao dịch pending để phục hồi."
 
   log_warn "Đang phục hồi giao dịch dang dở ($tx_id, op=$op)..."
   check_host_closed
@@ -65,13 +82,13 @@ recover_pending_tx() {
       rm -rf "$AGY_PLUGIN_DIR"
     fi
 
-    [ -f "$tx_dir/theme_config.json" ] && atomic_write_file "$tx_dir/theme_config.json" "$AGY_THEME_CONFIG" 0644
-    [ -f "$tx_dir/studio_config.json" ] && atomic_write_file "$tx_dir/studio_config.json" "$AGY_STUDIO_CONFIG" 0644
-    [ -f "$tx_dir/host_config.json" ] && atomic_write_file "$tx_dir/host_config.json" "$AGY_HOST_CONFIG" 0644
+    restore_config_snapshot theme_config "$AGY_THEME_CONFIG" "$tx_dir"
+    restore_config_snapshot studio_config "$AGY_STUDIO_CONFIG" "$tx_dir"
+    restore_config_snapshot host_config "$AGY_HOST_CONFIG" "$tx_dir"
     [ -f "$tx_dir/antigravity.desktop" ] && atomic_write_file "$tx_dir/antigravity.desktop" "$AGY_DESKTOP_FILE" 0644
 
     local prev_fc
-    prev_fc="$(jq -r '.active.furinaCommit // empty' "$AGY_STATE_FILE")"
+    prev_fc="$(jq -r '.active.furinaBuildId // .active.furinaCommit // empty' "$AGY_STATE_FILE")"
     if [ -n "$prev_fc" ] && [ -d "$AGY_FURINA_RELEASES/$prev_fc" ]; then
       atomic_symlink_replace "$AGY_FURINA_RELEASES/$prev_fc" "$AGY_FURINA_CURRENT"
     fi
@@ -98,7 +115,14 @@ recover_pending_tx() {
       systemctl --user daemon-reload || true
     fi
   else
-    recover_stale_dir_leftovers
+    die "Thiếu snapshot $tx_dir. Giữ giao dịch pending để phục hồi."
+  fi
+
+  if [ "$op" = "setup" ] && jq -e '.active == null' "$AGY_STATE_FILE" >/dev/null; then
+    [ ! -L "$AGY_FURINA_CURRENT" ] || rm -- "$AGY_FURINA_CURRENT"
+    rm -- "$AGY_STATE_FILE"
+    log_ok "Đã hoàn tác lần cài đầu."
+    return
   fi
 
   local cleared
@@ -130,7 +154,7 @@ fi
 
 CUR_ID="$(jq -r '.active.releaseId' "$AGY_STATE_FILE")"
 PREV_ID="$(jq -r '.previous.releaseId' "$AGY_STATE_FILE")"
-PREV_FC="$(jq -r '.previous.furinaCommit' "$AGY_STATE_FILE")"
+PREV_FC="$(jq -r '.previous.furinaBuildId // .previous.furinaCommit' "$AGY_STATE_FILE")"
 PREV_SV="$(jq -r '.previous.studioVersion' "$AGY_STATE_FILE")"
 PREV_SC="$(jq -r '.previous.studioCommit' "$AGY_STATE_FILE")"
 PREV_SRD="$(jq -r '.previous.studioReleaseDir' "$AGY_STATE_FILE")"
