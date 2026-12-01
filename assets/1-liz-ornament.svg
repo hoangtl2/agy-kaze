@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 156 42" fill="none">
+  <defs>
+    <linearGradient id="lizArc" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.15"/>
+      <stop offset="32%" stop-color="#fb7185" stop-opacity="0.92"/>
+      <stop offset="56%" stop-color="#fef08a" stop-opacity="0.98"/>
+      <stop offset="82%" stop-color="#a78bfa" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#c4b5fd" stop-opacity="0.20"/>
+    </linearGradient>
+    <linearGradient id="lizGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fffbeb"/>
+      <stop offset="45%" stop-color="#fde68a"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+    <linearGradient id="lizRuby" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffe4e6"/>
+      <stop offset="40%" stop-color="#fb7185"/>
+      <stop offset="100%" stop-color="#e11d48"/>
+    </linearGradient>
+    <filter id="lizGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="1.4" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Sweeping stage silk-light ribbons -->
+  <path d="M 6 30 Q 78 6 150 26" stroke="url(#lizArc)" stroke-width="1.5" stroke-linecap="round" filter="url(#lizGlow)"/>
+  <path d="M 18 34 Q 78 13 142 30" stroke="#c4b5fd" stroke-width="0.85" stroke-dasharray="2.5 3.5" opacity="0.62"/>
+
+  <!-- Left wing: stylized vocal notes -->
+  <g transform="translate(31, 18)" fill="url(#lizGold)" filter="url(#lizGlow)">
+    <ellipse cx="0" cy="5.5" rx="2.7" ry="1.9" transform="rotate(-20 0 5.5)"/>
+    <path d="M 2.3 5 L 2.3 -4.5 Q 6.2 -3.4 7.3 -0.8" stroke="#fef08a" stroke-width="1.35" stroke-linecap="round" fill="none"/>
+  </g>
+  <g transform="translate(49, 13)" fill="#fda4af" filter="url(#lizGlow)">
+    <ellipse cx="0" cy="4.4" rx="2.2" ry="1.55" transform="rotate(-20 0 4.4)"/>
+    <path d="M 1.9 3.9 L 1.9 -3.8 L 7.4 -2.4 L 7.4 3.6" stroke="#fda4af" stroke-width="1.2" stroke-linecap="round" fill="none"/>
+    <ellipse cx="5.5" cy="4.1" rx="2.2" ry="1.55" transform="rotate(-20 5.5 4.1)"/>
+  </g>
+
+  <!-- Centerpiece: 3-peak champagne-gold royal stage tiara & ruby diamond -->
+  <g transform="translate(86, 17)" filter="url(#lizGlow)">
+    <path d="M -15 6 L -12 -4 L -6 1 L 0 -9 L 6 1 L 12 -4 L 15 6 Q 0 9 -15 6 Z" stroke="url(#lizGold)" stroke-width="1.45" stroke-linejoin="round" fill="rgba(253, 230, 138, 0.16)"/>
+    <path d="M -12 6.5 Q 0 9.5 12 6.5" stroke="#fb7185" stroke-width="1.15" stroke-linecap="round"/>
+    <!-- Faceted ruby-crimson center gem -->
+    <polygon points="0,-3.5 3.2,0.5 0,4.5 -3.2,0.5" fill="url(#lizRuby)" stroke="#fff1f2" stroke-width="0.6"/>
+    <circle cx="-1.1" cy="-0.4" r="0.7" fill="#ffffff" opacity="0.9"/>
+    <!-- Side pearl tips -->
+    <circle cx="-12" cy="-5.2" r="1.45" fill="#fda4af"/>
+    <circle cx="12" cy="-5.2" r="1.45" fill="#c4b5fd"/>
+    <circle cx="0" cy="-10.5" r="1.65" fill="#fef08a"/>
+  </g>
+
+  <!-- Right wing: violet & rose concert bokeh orbs -->
+  <g filter="url(#lizGlow)">
+    <circle cx="118" cy="18" r="4.2" fill="#a78bfa" opacity="0.28"/>
+    <circle cx="118" cy="18" r="2.1" fill="#ddd6fe" opacity="0.88"/>
+    <circle cx="131" cy="24" r="3.4" fill="#fb7185" opacity="0.30"/>
+    <circle cx="131" cy="24" r="1.6" fill="#ffe4e6" opacity="0.85"/>
+    <circle cx="141" cy="14" r="2.8" fill="#818cf8" opacity="0.32"/>
+    <circle cx="141" cy="14" r="1.3" fill="#e0e7ff" opacity="0.90"/>
+  </g>
+
+  <!-- 4-point stage starlight sparkles -->
+  <path d="M 16 24 L 17.4 20.4 L 21 19 L 17.4 17.6 L 16 14 L 14.6 17.6 L 11 19 L 14.6 20.4 Z" fill="#fef08a" opacity="0.95" filter="url(#lizGlow)"/>
+  <path d="M 67 10 L 67.9 7.8 L 70 7 L 67.9 6.2 L 67 4 L 66.1 6.2 L 64 7 L 66.1 7.8 Z" fill="#fda4af" opacity="0.92"/>
+  <path d="M 146 25 L 146.9 22.8 L 149 22 L 146.9 21.2 L 146 19 L 145.1 21.2 L 143 22 L 145.1 22.8 Z" fill="#c4b5fd" opacity="0.92"/>
+</svg>
