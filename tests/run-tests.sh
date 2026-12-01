@@ -364,9 +364,17 @@ cat > "$FTEST/engine/core.js" <<'EOF'
     const customVideo = rawCustomVid !== null ? rawCustomVid : (init.customVideo || '');
     return { wpMode, customVideo };
   }
-  function applyTheme(st, wpVideoUrl) {
+  function applyTheme(st, wpVideoUrl, bubbleTheme) {
     const isVideoMode = Boolean(st.wpEnabled && st.wpMode === 'video' && wpVideoUrl);
-    return isVideoMode;
+    const inputStickerCss = `
+      .surface-composer::before {
+        content: "";
+        position: absolute;
+        top: ${bubbleTheme.stickerTop}px;
+        right: 16px;
+      }
+    `;
+    return { isVideoMode, inputStickerCss };
   }
 })();
 EOF
@@ -397,6 +405,8 @@ assert_eq "" "$(jq -r '.["Gemini-chan Live"].wallpaperVideo' "$FTEST/themes/them
 assert_eq "image" "$(jq -r '.["Gemini-chan Live"].mediaType' "$FTEST/themes/themes.json")" "patch-no-video: sets mediaType=image"
 grep -q "const wpMode = 'image';" "$FTEST/engine/core.js" && grep -q "const isVideoMode = false;" "$FTEST/engine/core.js" \
   && ok "patch-no-video: forces image mode in core.js" || fail "patch-no-video: core.js"
+grep -q "left: 18px;" "$FTEST/engine/core.js" && grep -q "right: auto;" "$FTEST/engine/core.js" \
+  && ok "patch-no-video: moves composer ornament to top-left (avoids Clawd)" || fail "patch-no-video: composer ornament pos"
 grep -q 'id="agy-mode-video" type="button" style="display: none;' "$FTEST/engine/studio.js" \
   && grep -q 'accept="image/\*"' "$FTEST/engine/studio.js" \
   && ok "patch-no-video: hides video button and restricts upload in studio.js" || fail "patch-no-video: studio.js"

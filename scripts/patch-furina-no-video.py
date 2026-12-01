@@ -154,6 +154,18 @@ def patch_core_js(furina_dir: str) -> None:
     elif not re.search(r"const\s+isVideoMode\s*=\s*false\s*;", src):
         raise RuntimeError("Could not locate isVideoMode declaration in engine/core.js")
 
+    # 4) Move .surface-composer::before ornament to top-left so it doesn't collide with Clawd crab on top-right
+    comp_rx = re.compile(
+        r"(\.surface-composer::before\s*\{\s*content:\s*\"\";\s*position:\s*absolute;\s*top:\s*\$\{bubbleTheme\.stickerTop\}px;\s*)right:\s*16px;"
+    )
+    comp_done_rx = re.compile(
+        r"\.surface-composer::before\s*\{\s*content:\s*\"\";\s*position:\s*absolute;\s*top:\s*\$\{bubbleTheme\.stickerTop\}px;\s*left:\s*18px;\s*right:\s*auto;"
+    )
+    if comp_rx.search(src):
+        src = comp_rx.sub(r"\1left: 18px;\n        right: auto;", src, count=1)
+    elif not comp_done_rx.search(src):
+        raise RuntimeError("Could not locate .surface-composer::before ornament block in engine/core.js")
+
     atomic_write_text(core_path, src)
     node_check(core_path)
 
