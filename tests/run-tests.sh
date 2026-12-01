@@ -65,6 +65,14 @@ while IFS= read -r jsf; do
   fi
 done < <(find "$REPO_ROOT/config" -name '*.json' | sort)
 
+while IFS= read -r svgf; do
+  if python3 -c 'import xml.etree.ElementTree as ET, sys; ET.parse(sys.argv[1])' "$svgf"; then
+    ok "xml valid $(basename "$svgf")"
+  else
+    fail "xml valid $(basename "$svgf")"
+  fi
+done < <(find "$REPO_ROOT/assets" -name '*.svg' | sort)
+
 if command -v shellcheck >/dev/null 2>&1; then
   if shellcheck -x "$REPO_ROOT"/*.sh "$REPO_ROOT"/scripts/*.sh; then
     ok "shellcheck passed"
@@ -380,7 +388,10 @@ python3 "$FPATCH" --dir "$FTEST" \
 [ ! -e "$FTEST/themes/assets/wallpapergeminichan.mp4" ] && [ -f "$FTEST/themes/assets/wallpapergeminichan-poster.webp" ] \
   && ok "patch-no-video: removes mp4 while keeping webp" || fail "patch-no-video: asset cleanup"
 [ -f "$FTEST/themes/assets/1-liz.webp" ] && ok "patch-no-video: copies custom 1-liz.webp asset" || fail "patch-no-video: custom asset copy"
+[ -f "$FTEST/themes/assets/1-liz-ornament.svg" ] && [ -f "$FTEST/themes/assets/1-liz-corner.svg" ] \
+  && ok "patch-no-video: copies custom 1-liz SVG ornaments" || fail "patch-no-video: custom svg copy"
 assert_eq "1-Liz" "$(jq -r 'keys_unsorted[0]' "$FTEST/themes/themes.json")" "patch-no-video: prepends 1-Liz as first preset"
+assert_eq "true" "$(jq -r '.["1-Liz"].isOrnament' "$FTEST/themes/themes.json")" "patch-no-video: 1-Liz enables isOrnament"
 assert_eq "" "$(jq -r '.["1-Liz"].wallpaperVideo' "$FTEST/themes/themes.json")" "patch-no-video: 1-Liz has empty wallpaperVideo"
 assert_eq "" "$(jq -r '.["Gemini-chan Live"].wallpaperVideo' "$FTEST/themes/themes.json")" "patch-no-video: clears wallpaperVideo"
 assert_eq "image" "$(jq -r '.["Gemini-chan Live"].mediaType' "$FTEST/themes/themes.json")" "patch-no-video: sets mediaType=image"
