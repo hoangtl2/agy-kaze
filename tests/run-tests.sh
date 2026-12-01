@@ -327,5 +327,66 @@ else
   fail "setup.sh --dry-run: unexpectedly created files"
 fi
 
+# ── 6. Furina No-Video Patch Tests ───────────────────────────────────────────
+printf '\n=== 6. Furina No-Video Patch (patch-furina-no-video.py) ===\n'
+FPATCH="$REPO_ROOT/scripts/patch-furina-no-video.py"
+FTEST="$TMP_ROOT/furina_patch_test"
+mkdir -p "$FTEST/themes/assets" "$FTEST/engine"
+
+cat > "$FTEST/themes/themes.json" <<'EOF'
+{
+  "Gemini-chan Live": {
+    "wallpaper": "assets/wallpapergeminichan-poster.webp",
+    "wallpaperVideo": "assets/wallpapergeminichan.mp4",
+    "mediaType": "video"
+  }
+}
+EOF
+printf 'dummy mp4' > "$FTEST/themes/assets/wallpapergeminichan.mp4"
+printf 'dummy webp' > "$FTEST/themes/assets/wallpapergeminichan-poster.webp"
+
+cat > "$FTEST/engine/core.js" <<'EOF'
+(() => {
+  function getState() {
+    const storedMode = localStorage.getItem('agy_wp_mode_v3');
+    const wpMode = (storedMode === 'video' || storedMode === 'image')
+      ? storedMode
+      : ((init.wpMode === 'video' || init.wpMode === 'image') ? init.wpMode : (activeThObj.wallpaperVideo ? 'video' : 'image'));
+    const rawCustomVid = localStorage.getItem('agy_custom_video_v3');
+    const customVideo = rawCustomVid !== null ? rawCustomVid : (init.customVideo || '');
+    return { wpMode, customVideo };
+  }
+  function applyTheme(st, wpVideoUrl) {
+    const isVideoMode = Boolean(st.wpEnabled && st.wpMode === 'video' && wpVideoUrl);
+    return isVideoMode;
+  }
+})();
+EOF
+
+cat > "$FTEST/engine/studio.js" <<'EOF'
+window.__AGY_LAZY_STUDIO__ = function(ctx) {
+  const html = `
+    <button id="agy-mode-image" type="button">Ảnh tĩnh</button>
+    <button id="agy-mode-video" type="button" style="padding: 4px 10px;">Video động</button>
+    <label>Chọn Ảnh / Video<input id="agy-wp-upload" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,video/*" /></label>
+  `;
+  return html;
+};
+EOF
+
+python3 "$FPATCH" --dir "$FTEST" >/dev/null
+[ ! -e "$FTEST/themes/assets/wallpapergeminichan.mp4" ] && [ -f "$FTEST/themes/assets/wallpapergeminichan-poster.webp" ] \
+  && ok "patch-no-video: removes mp4 while keeping webp" || fail "patch-no-video: asset cleanup"
+assert_eq "" "$(jq -r '.["Gemini-chan Live"].wallpaperVideo' "$FTEST/themes/themes.json")" "patch-no-video: clears wallpaperVideo"
+assert_eq "image" "$(jq -r '.["Gemini-chan Live"].mediaType' "$FTEST/themes/themes.json")" "patch-no-video: sets mediaType=image"
+grep -q "const wpMode = 'image';" "$FTEST/engine/core.js" && grep -q "const isVideoMode = false;" "$FTEST/engine/core.js" \
+  && ok "patch-no-video: forces image mode in core.js" || fail "patch-no-video: core.js"
+grep -q 'id="agy-mode-video" type="button" style="display: none;' "$FTEST/engine/studio.js" \
+  && grep -q 'accept="image/\*"' "$FTEST/engine/studio.js" \
+  && ok "patch-no-video: hides video button and restricts upload in studio.js" || fail "patch-no-video: studio.js"
+
+# Second run must be idempotent
+python3 "$FPATCH" --dir "$FTEST" >/dev/null && ok "patch-no-video: idempotent on second run" || fail "patch-no-video: idempotency"
+
 printf '\n=== SUMMARY: %d passed, %d failed ===\n' "$PASS_COUNT" "$FAIL_COUNT"
 [ "$FAIL_COUNT" -eq 0 ]

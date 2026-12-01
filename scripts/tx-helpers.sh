@@ -231,6 +231,7 @@ EOF
   fi
 
   (cd "$stage_src" && cargo build --release --locked)
+  python3 "$REPO_ROOT/scripts/patch-furina-no-video.py" --dir "$stage_src"
   (cd "$stage_src" && ./target/release/agy-theme --root "$stage_src" build)
 
   [ -x "$stage_src/target/release/agy-theme-daemon" ] || die "Thiếu binary agy-theme-daemon sau build."

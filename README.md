@@ -77,7 +77,7 @@ git push -u origin main
 ## Lưu ý thực tế trên Fedora
 
 - **Menu ứng dụng vs Terminal CLI:** `agy-kaze` chỉ gắn `--remote-debugging-port=0` vào `~/.local/share/applications/antigravity.desktop` và giữ nguyên `~/.local/bin/antigravity`. Nếu mở từ terminal, hãy chạy `antigravity --remote-debugging-port=0`.
-- **Chế độ nền an toàn trên Fedora Wayland (`niri` / hybrid GPU):** Khi cài mới, `agy-kaze` mặc định đặt `wpMode: "image"`, `sketchReveal: false`, `bootIntro: false` trong `~/.local/share/agy-kaze/data/theme_config.json` để tránh lỗi giải mã phần cứng video H.264 gây đen màn hình. Khi đổi preset trong **Custom Theme Studio** (như `Gemini-chan Live` hay `Furina Live`), hãy giữ chế độ nền ở **Image** thay vì **Video**.
+- **Chế độ nền an toàn trên Fedora Wayland (`niri` / hybrid GPU):** Khi build Furina, `agy-kaze` tự động loại bỏ toàn bộ video MP4 và vô hiệu hóa chế độ video (`scripts/patch-furina-no-video.py`), chỉ giữ nền **Ảnh tĩnh** để tránh lỗi giải mã phần cứng H.264 gây đen màn hình khi chuyển preset. Mặc định khi cài mới đặt `wpMode: "image"`, `sketchReveal: false`, `bootIntro: false` trong `~/.local/share/agy-kaze/data/theme_config.json`.
 - **Bộ gõ tiếng Việt (IBus / Fcitx5):** Nếu thấy `smoothCaret: true` làm mất gạch chân preedit hoặc lệch dấu khi gõ tiếng Việt, hãy đổi `"smoothCaret": false` trong `~/.gemini/antigravity/plugin_data/agy-claude-studio/config.json` (lần `./update.sh` sau sẽ vẫn giữ nguyên tùy chỉnh này của bạn).
 - **Checklist kiểm tra giao diện sau khi mở app:**
   - Nền ảnh tĩnh + khung nhập liệu kính mờ của Furina hiển thị đầy đủ, không bị đen màn hình.
