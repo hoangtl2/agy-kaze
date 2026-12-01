@@ -46,7 +46,39 @@ def node_check(js_path: str) -> None:
         raise RuntimeError(f"node --check failed for {js_path}: {res.stderr.strip()}")
 
 
-def patch_themes_json(furina_dir: str, custom_themes_path: str = "") -> int:
+def _resolve_extra_css_path(rel_path: str, furina_dir: str, custom_themes_path: str, custom_assets_dir: str) -> str:
+    if os.path.isabs(rel_path):
+        return rel_path
+    candidates = []
+    if custom_themes_path:
+        ct_dir = os.path.dirname(os.path.abspath(custom_themes_path))
+        candidates.append(os.path.join(os.path.dirname(ct_dir), rel_path))
+        candidates.append(os.path.join(ct_dir, rel_path))
+    if custom_assets_dir:
+        ca_abs = os.path.abspath(custom_assets_dir)
+        candidates.append(os.path.join(os.path.dirname(ca_abs), rel_path))
+        candidates.append(os.path.join(ca_abs, os.path.basename(rel_path)))
+    candidates.append(os.path.join(furina_dir, "themes", rel_path))
+    for cand in candidates:
+        if cand and os.path.isfile(cand):
+            return cand
+    raise RuntimeError(f"Missing extraCssFile {rel_path!r} (checked {candidates})")
+
+
+def _load_safe_extra_css(css_path: str) -> str:
+    with open(css_path, "r", encoding="utf-8") as f:
+        css = f.read()
+    if ":has(" in css:
+        raise RuntimeError(f"Forbidden :has() selector in {css_path}")
+    if re.search(r"backdrop-filter\s*:\s*(?!none\b)[^;]*blur\(", css, re.IGNORECASE):
+        raise RuntimeError(f"Forbidden live backdrop-filter blur() in {css_path}")
+    # Strip CSS comments and compact newlines cleanly for payload size
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
+    lines = [ln.strip() for ln in css.splitlines() if ln.strip()]
+    return " ".join(lines)
+
+
+def patch_themes_json(furina_dir: str, custom_themes_path: str = "", custom_assets_dir: str = "") -> int:
     themes_path = os.path.join(furina_dir, "themes", "themes.json")
     if not os.path.isfile(themes_path):
         raise RuntimeError(f"Missing themes.json: {themes_path}")
@@ -75,6 +107,12 @@ def patch_themes_json(furina_dir: str, custom_themes_path: str = "") -> int:
             cfg["wallpaperVideo"] = ""
             if cfg.get("mediaType") == "video" or "mediaType" in cfg:
                 cfg["mediaType"] = "image"
+            extra_file = cfg.pop("extraCssFile", "")
+            if extra_file:
+                resolved_css = _resolve_extra_css_path(
+                    extra_file, furina_dir, custom_themes_path, custom_assets_dir
+                )
+                cfg["extraCss"] = _load_safe_extra_css(resolved_css)
 
     out = json.dumps(merged, indent=2, ensure_ascii=False) + "\n"
     # Validate serialized JSON parses cleanly before writing
@@ -166,6 +204,13 @@ def patch_core_js(furina_dir: str) -> None:
     elif not comp_done_rx.search(src):
         raise RuntimeError("Could not locate .surface-composer::before ornament block in engine/core.js")
 
+    # 5) Inject per-theme extraCss right before styleEl.textContent closing backtick
+    extra_rx = re.compile(r"(\n\s*`;\s*\n\s*syncTitleBarOverlay\(st\);)")
+    if "${mainTheme.extraCss || ''}" not in src:
+        if not extra_rx.search(src):
+            raise RuntimeError("Could not locate styleEl.textContent closing anchor in engine/core.js")
+        src = extra_rx.sub("\n      ${mainTheme.extraCss || ''}" + r"\1", src, count=1)
+
     atomic_write_text(core_path, src)
     node_check(core_path)
 
@@ -213,7 +258,7 @@ def main() -> int:
         return 1
 
     try:
-        added = patch_themes_json(furina_dir, args.custom_themes)
+        added = patch_themes_json(furina_dir, args.custom_themes, args.custom_assets)
         copied = copy_custom_assets(furina_dir, args.custom_assets)
         removed = remove_video_assets(furina_dir)
         patch_core_js(furina_dir)

@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 156 42" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 46" fill="none">
   <defs>
     <linearGradient id="lizArc" x1="0%" y1="50%" x2="100%" y2="50%">
       <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.15"/>
-      <stop offset="32%" stop-color="#fb7185" stop-opacity="0.92"/>
-      <stop offset="56%" stop-color="#fef08a" stop-opacity="0.98"/>
-      <stop offset="82%" stop-color="#a78bfa" stop-opacity="0.92"/>
-      <stop offset="100%" stop-color="#c4b5fd" stop-opacity="0.20"/>
+      <stop offset="28%" stop-color="#fb7185" stop-opacity="0.94"/>
+      <stop offset="52%" stop-color="#fef08a" stop-opacity="0.98"/>
+      <stop offset="78%" stop-color="#c4b5fd" stop-opacity="0.94"/>
+      <stop offset="100%" stop-color="#818cf8" stop-opacity="0.20"/>
     </linearGradient>
     <linearGradient id="lizGold" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#fffbeb"/>
@@ -15,6 +15,11 @@
     <linearGradient id="lizRuby" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#ffe4e6"/>
       <stop offset="40%" stop-color="#fb7185"/>
+      <stop offset="100%" stop-color="#be123c"/>
+    </linearGradient>
+    <linearGradient id="lizRose" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fecdd3"/>
+      <stop offset="55%" stop-color="#fb7185"/>
       <stop offset="100%" stop-color="#e11d48"/>
     </linearGradient>
     <filter id="lizGlow" x="-25%" y="-25%" width="150%" height="150%">
@@ -26,46 +31,56 @@
     </filter>
   </defs>
 
-  <!-- Sweeping stage silk-light ribbons -->
-  <path d="M 6 30 Q 78 6 150 26" stroke="url(#lizArc)" stroke-width="1.5" stroke-linecap="round" filter="url(#lizGlow)"/>
-  <path d="M 18 34 Q 78 13 142 30" stroke="#c4b5fd" stroke-width="0.85" stroke-dasharray="2.5 3.5" opacity="0.62"/>
+  <!-- Dual sweeping satin-light stage ribbons & stardust trail -->
+  <path d="M 6 33 Q 88 6 170 28" stroke="url(#lizArc)" stroke-width="1.6" stroke-linecap="round" filter="url(#lizGlow)"/>
+  <path d="M 18 37 Q 88 14 160 33" stroke="#c4b5fd" stroke-width="0.85" stroke-dasharray="2.4 3.6" opacity="0.65"/>
 
-  <!-- Left wing: stylized vocal notes -->
-  <g transform="translate(31, 18)" fill="url(#lizGold)" filter="url(#lizGlow)">
+  <!-- Left wing: champagne & rose-blush vocal notes -->
+  <g transform="translate(30, 20)" fill="url(#lizGold)" filter="url(#lizGlow)">
     <ellipse cx="0" cy="5.5" rx="2.7" ry="1.9" transform="rotate(-20 0 5.5)"/>
-    <path d="M 2.3 5 L 2.3 -4.5 Q 6.2 -3.4 7.3 -0.8" stroke="#fef08a" stroke-width="1.35" stroke-linecap="round" fill="none"/>
+    <path d="M 2.3 5 L 2.3 -4.8 Q 6.4 -3.6 7.5 -0.8" stroke="#fef08a" stroke-width="1.4" stroke-linecap="round" fill="none"/>
   </g>
-  <g transform="translate(49, 13)" fill="#fda4af" filter="url(#lizGlow)">
+  <g transform="translate(49, 14)" fill="#fda4af" filter="url(#lizGlow)">
     <ellipse cx="0" cy="4.4" rx="2.2" ry="1.55" transform="rotate(-20 0 4.4)"/>
-    <path d="M 1.9 3.9 L 1.9 -3.8 L 7.4 -2.4 L 7.4 3.6" stroke="#fda4af" stroke-width="1.2" stroke-linecap="round" fill="none"/>
-    <ellipse cx="5.5" cy="4.1" rx="2.2" ry="1.55" transform="rotate(-20 5.5 4.1)"/>
+    <path d="M 1.9 3.9 L 1.9 -4.0 L 7.6 -2.5 L 7.6 3.7" stroke="#fda4af" stroke-width="1.25" stroke-linecap="round" fill="none"/>
+    <ellipse cx="5.7" cy="4.1" rx="2.2" ry="1.55" transform="rotate(-20 5.7 4.1)"/>
   </g>
 
-  <!-- Centerpiece: 3-peak champagne-gold royal stage tiara & ruby diamond -->
-  <g transform="translate(86, 17)" filter="url(#lizGlow)">
-    <path d="M -15 6 L -12 -4 L -6 1 L 0 -9 L 6 1 L 12 -4 L 15 6 Q 0 9 -15 6 Z" stroke="url(#lizGold)" stroke-width="1.45" stroke-linejoin="round" fill="rgba(253, 230, 138, 0.16)"/>
-    <path d="M -12 6.5 Q 0 9.5 12 6.5" stroke="#fb7185" stroke-width="1.15" stroke-linecap="round"/>
-    <!-- Faceted ruby-crimson center gem -->
-    <polygon points="0,-3.5 3.2,0.5 0,4.5 -3.2,0.5" fill="url(#lizRuby)" stroke="#fff1f2" stroke-width="0.6"/>
-    <circle cx="-1.1" cy="-0.4" r="0.7" fill="#ffffff" opacity="0.9"/>
-    <!-- Side pearl tips -->
-    <circle cx="-12" cy="-5.2" r="1.45" fill="#fda4af"/>
-    <circle cx="12" cy="-5.2" r="1.45" fill="#c4b5fd"/>
-    <circle cx="0" cy="-10.5" r="1.65" fill="#fef08a"/>
+  <!-- Centerpiece: sculpted 5-peak champagne-gold Royal Stage Tiara & ruby diamond -->
+  <g transform="translate(88, 18)" filter="url(#lizGlow)">
+    <path d="M -18 7 L -15 -3 L -9 2 L -5 -6 L 0 -11 L 5 -6 L 9 2 L 15 -3 L 18 7 Q 0 10.5 -18 7 Z" stroke="url(#lizGold)" stroke-width="1.45" stroke-linejoin="round" fill="rgba(253, 230, 138, 0.18)"/>
+    <path d="M -14 7.4 Q 0 10.6 14 7.4" stroke="#fb7185" stroke-width="1.2" stroke-linecap="round"/>
+    <!-- Faceted glowing ruby diamond center gem -->
+    <polygon points="0,-4.2 3.5,0.4 0,4.8 -3.5,0.4" fill="url(#lizRuby)" stroke="#fff1f2" stroke-width="0.65"/>
+    <circle cx="-1.1" cy="-0.6" r="0.75" fill="#ffffff" opacity="0.95"/>
+    <!-- Rose & violet tiara pearls -->
+    <circle cx="-15" cy="-4.2" r="1.4" fill="#fda4af"/>
+    <circle cx="-5" cy="-7.2" r="1.3" fill="#fef08a"/>
+    <circle cx="0" cy="-12.5" r="1.7" fill="#fffbeb"/>
+    <circle cx="5" cy="-7.2" r="1.3" fill="#fef08a"/>
+    <circle cx="15" cy="-4.2" r="1.4" fill="#c4b5fd"/>
   </g>
 
-  <!-- Right wing: violet & rose concert bokeh orbs -->
+  <!-- Right wing: layered crimson velvet rose + glowing violet concert bokeh -->
+  <g transform="translate(124, 18)" filter="url(#lizGlow)">
+    <circle cx="0" cy="0" r="6.8" fill="#fb7185" opacity="0.22"/>
+    <path d="M 0 -5.2 C 3.4 -5.2, 5.4 -2.2, 4.4 1.2 C 3.6 4.0, 0.4 5.2, -2.6 4.2 C -5.2 3.2, -5.6 -0.8, -3.4 -3.4 C -2.0 -4.8, -0.8 -5.2, 0 -5.2 Z" fill="url(#lizRose)" opacity="0.92"/>
+    <path d="M -1.8 -2.2 C 0.8 -3.2, 3.0 -1.4, 2.2 1.2 C 1.4 3.0, -1.4 3.0, -2.4 1.0 C -3.0 -0.4, -2.6 -1.6, -1.8 -2.2 Z" fill="#ffe4e6" opacity="0.55"/>
+    <path d="M -0.6 -0.9 C 0.6 -1.4, 1.5 -0.4, 1.0 0.8 C 0.5 1.6, -0.8 1.5, -1.1 0.4 Z" fill="#be123c" opacity="0.88"/>
+    <path d="M 4.6 2.8 Q 7.4 4.2 8.2 6.8" stroke="#c4b5fd" stroke-width="1.0" stroke-linecap="round" opacity="0.75"/>
+  </g>
+
   <g filter="url(#lizGlow)">
-    <circle cx="118" cy="18" r="4.2" fill="#a78bfa" opacity="0.28"/>
-    <circle cx="118" cy="18" r="2.1" fill="#ddd6fe" opacity="0.88"/>
-    <circle cx="131" cy="24" r="3.4" fill="#fb7185" opacity="0.30"/>
-    <circle cx="131" cy="24" r="1.6" fill="#ffe4e6" opacity="0.85"/>
-    <circle cx="141" cy="14" r="2.8" fill="#818cf8" opacity="0.32"/>
-    <circle cx="141" cy="14" r="1.3" fill="#e0e7ff" opacity="0.90"/>
+    <circle cx="144" cy="17" r="4.5" fill="#a78bfa" opacity="0.30"/>
+    <circle cx="144" cy="17" r="2.2" fill="#ddd6fe" opacity="0.90"/>
+    <circle cx="155" cy="25" r="3.5" fill="#fb7185" opacity="0.32"/>
+    <circle cx="155" cy="25" r="1.6" fill="#ffe4e6" opacity="0.88"/>
+    <circle cx="163" cy="14" r="2.9" fill="#818cf8" opacity="0.34"/>
+    <circle cx="163" cy="14" r="1.4" fill="#e0e7ff" opacity="0.92"/>
   </g>
 
-  <!-- 4-point stage starlight sparkles -->
-  <path d="M 16 24 L 17.4 20.4 L 21 19 L 17.4 17.6 L 16 14 L 14.6 17.6 L 11 19 L 14.6 20.4 Z" fill="#fef08a" opacity="0.95" filter="url(#lizGlow)"/>
-  <path d="M 67 10 L 67.9 7.8 L 70 7 L 67.9 6.2 L 67 4 L 66.1 6.2 L 64 7 L 66.1 7.8 Z" fill="#fda4af" opacity="0.92"/>
-  <path d="M 146 25 L 146.9 22.8 L 149 22 L 146.9 21.2 L 146 19 L 145.1 21.2 L 143 22 L 145.1 22.8 Z" fill="#c4b5fd" opacity="0.92"/>
+  <!-- Crisp 4-point stage starlight sparkles -->
+  <path d="M 15 26 L 16.5 22.0 L 20.5 20.5 L 16.5 19.0 L 15 15 L 13.5 19.0 L 9.5 20.5 L 13.5 22.0 Z" fill="#fef08a" opacity="0.96" filter="url(#lizGlow)"/>
+  <path d="M 65 11 L 65.9 8.7 L 68.2 7.8 L 65.9 6.9 L 65 4.6 L 64.1 6.9 L 61.8 7.8 L 64.1 8.7 Z" fill="#fda4af" opacity="0.92"/>
+  <path d="M 167 27 L 167.9 24.7 L 170.2 23.8 L 167.9 22.9 L 167 20.6 L 166.1 22.9 L 163.8 23.8 L 166.1 24.7 Z" fill="#c4b5fd" opacity="0.94"/>
 </svg>

@@ -73,6 +73,14 @@ while IFS= read -r svgf; do
   fi
 done < <(find "$REPO_ROOT/assets" -name '*.svg' | sort)
 
+if [ -f "$REPO_ROOT/assets/1-liz-extra.css" ] && \
+   ! grep -q ':has(' "$REPO_ROOT/assets/1-liz-extra.css" && \
+   ! grep -Eiq 'backdrop-filter\s*:\s*[^;]*blur\(' "$REPO_ROOT/assets/1-liz-extra.css"; then
+  ok "extraCss zero :has() and zero live blur"
+else
+  fail "extraCss safety check"
+fi
+
 if command -v shellcheck >/dev/null 2>&1; then
   if shellcheck -x "$REPO_ROOT"/*.sh "$REPO_ROOT"/scripts/*.sh; then
     ok "shellcheck passed"
@@ -364,7 +372,7 @@ cat > "$FTEST/engine/core.js" <<'EOF'
     const customVideo = rawCustomVid !== null ? rawCustomVid : (init.customVideo || '');
     return { wpMode, customVideo };
   }
-  function applyTheme(st, wpVideoUrl, bubbleTheme) {
+  function applyTheme(st, wpVideoUrl, bubbleTheme, mainTheme) {
     const isVideoMode = Boolean(st.wpEnabled && st.wpMode === 'video' && wpVideoUrl);
     const inputStickerCss = `
       .surface-composer::before {
@@ -374,7 +382,12 @@ cat > "$FTEST/engine/core.js" <<'EOF'
         right: 16px;
       }
     `;
-    return { isVideoMode, inputStickerCss };
+    const styleEl = {};
+    styleEl.textContent = `
+      ${inputStickerCss}
+    `;
+    syncTitleBarOverlay(st);
+    return { isVideoMode, styleEl };
   }
 })();
 EOF
@@ -400,6 +413,9 @@ python3 "$FPATCH" --dir "$FTEST" \
   && ok "patch-no-video: copies custom 1-liz SVG ornaments" || fail "patch-no-video: custom svg copy"
 assert_eq "1-Liz" "$(jq -r 'keys_unsorted[0]' "$FTEST/themes/themes.json")" "patch-no-video: prepends 1-Liz as first preset"
 assert_eq "true" "$(jq -r '.["1-Liz"].isOrnament' "$FTEST/themes/themes.json")" "patch-no-video: 1-Liz enables isOrnament"
+assert_eq "false" "$(jq -r '.["1-Liz"] | has("extraCssFile")' "$FTEST/themes/themes.json")" "patch-no-video: resolves extraCssFile"
+jq -e '.["1-Liz"].extraCss | length > 100' "$FTEST/themes/themes.json" >/dev/null \
+  && ok "patch-no-video: inlines extraCss into themes.json" || fail "patch-no-video: extraCss inline"
 assert_eq "" "$(jq -r '.["1-Liz"].wallpaperVideo' "$FTEST/themes/themes.json")" "patch-no-video: 1-Liz has empty wallpaperVideo"
 assert_eq "" "$(jq -r '.["Gemini-chan Live"].wallpaperVideo' "$FTEST/themes/themes.json")" "patch-no-video: clears wallpaperVideo"
 assert_eq "image" "$(jq -r '.["Gemini-chan Live"].mediaType' "$FTEST/themes/themes.json")" "patch-no-video: sets mediaType=image"
@@ -407,6 +423,8 @@ grep -q "const wpMode = 'image';" "$FTEST/engine/core.js" && grep -q "const isVi
   && ok "patch-no-video: forces image mode in core.js" || fail "patch-no-video: core.js"
 grep -q "left: 18px;" "$FTEST/engine/core.js" && grep -q "right: auto;" "$FTEST/engine/core.js" \
   && ok "patch-no-video: moves composer ornament to top-left (avoids Clawd)" || fail "patch-no-video: composer ornament pos"
+grep -q '\${mainTheme\.extraCss' "$FTEST/engine/core.js" \
+  && ok "patch-no-video: injects extraCss hook in core.js" || fail "patch-no-video: extraCss hook"
 grep -q 'id="agy-mode-video" type="button" style="display: none;' "$FTEST/engine/studio.js" \
   && grep -q 'accept="image/\*"' "$FTEST/engine/studio.js" \
   && ok "patch-no-video: hides video button and restricts upload in studio.js" || fail "patch-no-video: studio.js"

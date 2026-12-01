@@ -1,0 +1,128 @@
+/* 1-Liz Royal Stage Deluxe CSS — zero live blur and zero relational selectors */
+@keyframes lizFrameShimmer {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@keyframes lizCrownFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.5px); }
+}
+
+.surface-composer {
+  background-size: 260% 260% !important;
+  animation: lizFrameShimmer 9s ease-in-out infinite !important;
+  transition: box-shadow 0.25s ease, transform 0.2s ease !important;
+}
+
+.surface-composer:focus-within {
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.58), 0 0 22px rgba(244, 63, 94, 0.48), 0 0 38px rgba(167, 139, 250, 0.28) !important;
+}
+
+.surface-composer::before {
+  animation: lizCrownFloat 4.8s ease-in-out infinite;
+}
+
+.surface-composer-card {
+  box-shadow: inset 0 1px 0 rgba(254, 240, 138, 0.16), inset 0 -1px 0 rgba(167, 139, 250, 0.14) !important;
+}
+
+.agy-user-bubble-frame {
+  background-size: 220% 220% !important;
+  animation: lizFrameShimmer 11s ease-in-out infinite !important;
+  transition: box-shadow 0.2s ease !important;
+}
+
+.agy-user-bubble-frame:hover {
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.52), 0 0 18px rgba(244, 63, 94, 0.46), 0 0 26px rgba(167, 139, 250, 0.22) !important;
+}
+
+.agy-user-bubble {
+  box-shadow: inset 0 1px 0 rgba(254, 240, 138, 0.14) !important;
+}
+
+.agy-shell [data-testid="agent-response"] {
+  background: linear-gradient(150deg, rgba(22, 14, 36, 0.74) 0%, rgba(13, 14, 32, 0.78) 60%, rgba(10, 12, 28, 0.80) 100%) !important;
+  border-color: rgba(167, 139, 250, 0.24) !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(254, 240, 138, 0.16), inset 2px 0 0 rgba(244, 63, 94, 0.42) !important;
+}
+
+.agy-shell [data-testid="agent-response"] :is(h1, h2) {
+  color: #fef08a !important;
+  text-shadow: 0 1px 8px rgba(244, 63, 94, 0.35) !important;
+}
+
+.agy-shell [data-testid="agent-response"] :is(h3, h4) {
+  color: #fda4af !important;
+}
+
+.agy-shell [data-testid="agent-response"] strong {
+  color: #ffe4e6 !important;
+}
+
+.agy-shell [data-testid="agent-response"] a {
+  color: #c4b5fd !important;
+  text-decoration-color: rgba(244, 114, 152, 0.55) !important;
+}
+
+.agy-shell [data-testid="agent-response"] a:hover {
+  color: #fda4af !important;
+}
+
+.agy-shell [data-testid="agent-response"] :not(pre) > code {
+  background: rgba(244, 63, 94, 0.16) !important;
+  border: 1px solid rgba(251, 113, 133, 0.26) !important;
+  color: #ffe4e6 !important;
+  border-radius: 5px !important;
+  padding: 1px 5px !important;
+}
+
+.agy-shell [data-testid="agent-response"] pre {
+  background: linear-gradient(160deg, rgba(14, 12, 30, 0.86) 0%, rgba(8, 10, 24, 0.90) 100%) !important;
+  border: 1px solid rgba(167, 139, 250, 0.26) !important;
+  border-radius: 10px !important;
+  box-shadow: inset 0 1px 0 rgba(254, 240, 138, 0.10) !important;
+}
+
+.agy-shell [data-testid="agent-response"] blockquote {
+  border-left: 3px solid #f43f5e !important;
+  background: rgba(244, 63, 94, 0.08) !important;
+  border-radius: 0 8px 8px 0 !important;
+  padding: 6px 12px !important;
+}
+
+.agy-shell [data-testid="agent-response"] hr {
+  border: none !important;
+  height: 1px !important;
+  background: linear-gradient(90deg, transparent, rgba(251, 113, 133, 0.55), rgba(254, 240, 138, 0.50), rgba(167, 139, 250, 0.55), transparent) !important;
+}
+
+.agy-button-custom.border.border-border {
+  background: linear-gradient(135deg, rgba(56, 18, 42, 0.68) 0%, rgba(28, 20, 56, 0.68) 100%) !important;
+  border-color: rgba(251, 113, 133, 0.44) !important;
+  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.35), 0 0 12px rgba(244, 63, 94, 0.24) !important;
+}
+
+.agy-button-custom.border.border-border:hover {
+  border-color: rgba(254, 240, 138, 0.55) !important;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45), 0 0 18px rgba(244, 63, 94, 0.40) !important;
+}
+
+.agy-shell .bg-sidebar a:hover {
+  box-shadow: inset 2px 0 0 rgba(251, 113, 133, 0.72) !important;
+}
+
+.agy-shell [data-agy-greeting]::after {
+  color: #fff5f7 !important;
+  text-shadow: 0 2px 18px rgba(244, 63, 94, 0.45), 0 1px 6px rgba(167, 139, 250, 0.35), 0 2px 8px rgba(0, 0, 0, 0.85) !important;
+}
+
+.agy-shell ::selection {
+  background: rgba(244, 63, 94, 0.40) !important;
+  color: #fff1f2 !important;
+}
+
+.agy-shell .overflow-y-auto::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(244, 63, 94, 0.48), rgba(167, 139, 250, 0.48)) !important;
+  border-radius: 9999px !important;
+}
