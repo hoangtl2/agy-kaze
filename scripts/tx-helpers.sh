@@ -200,6 +200,11 @@ prepare_furina_release() {
     default_cfg="$(mktemp)"
     cat > "$default_cfg" <<'EOF'
 {
+  "themeName": "1-Liz",
+  "bubbleName": "1-Liz",
+  "inputStyle": "sync",
+  "dimming": 38,
+  "glassBlur": 5,
   "wpMode": "image",
   "sketchReveal": false,
   "bootIntro": false
@@ -231,7 +236,10 @@ EOF
   fi
 
   (cd "$stage_src" && cargo build --release --locked)
-  python3 "$REPO_ROOT/scripts/patch-furina-no-video.py" --dir "$stage_src"
+  python3 "$REPO_ROOT/scripts/patch-furina-no-video.py" \
+    --dir "$stage_src" \
+    --custom-themes "$REPO_ROOT/config/custom-themes.json" \
+    --custom-assets "$REPO_ROOT/assets"
   (cd "$stage_src" && ./target/release/agy-theme --root "$stage_src" build)
 
   [ -x "$stage_src/target/release/agy-theme-daemon" ] || die "Thiếu binary agy-theme-daemon sau build."

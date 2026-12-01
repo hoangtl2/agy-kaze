@@ -46,7 +46,7 @@ def node_check(js_path: str) -> None:
         raise RuntimeError(f"node --check failed for {js_path}: {res.stderr.strip()}")
 
 
-def patch_themes_json(furina_dir: str) -> None:
+def patch_themes_json(furina_dir: str, custom_themes_path: str = "") -> int:
     themes_path = os.path.join(furina_dir, "themes", "themes.json")
     if not os.path.isfile(themes_path):
         raise RuntimeError(f"Missing themes.json: {themes_path}")
@@ -55,16 +55,53 @@ def patch_themes_json(furina_dir: str) -> None:
     if not isinstance(data, dict):
         raise RuntimeError("themes.json root is not an object")
 
-    for name, cfg in data.items():
+    merged: dict = {}
+    added = 0
+    if custom_themes_path and os.path.isfile(custom_themes_path):
+        with open(custom_themes_path, "r", encoding="utf-8") as cf:
+            custom_data = json.load(cf)
+        if not isinstance(custom_data, dict):
+            raise RuntimeError(f"Custom themes JSON root is not an object: {custom_themes_path}")
+        for k, v in custom_data.items():
+            merged[k] = v
+            added += 1
+
+    for k, v in data.items():
+        if k not in merged:
+            merged[k] = v
+
+    for _name, cfg in merged.items():
         if isinstance(cfg, dict):
             cfg["wallpaperVideo"] = ""
             if cfg.get("mediaType") == "video" or "mediaType" in cfg:
                 cfg["mediaType"] = "image"
 
-    out = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+    out = json.dumps(merged, indent=2, ensure_ascii=False) + "\n"
     # Validate serialized JSON parses cleanly before writing
     json.loads(out)
     atomic_write_text(themes_path, out)
+    return added
+
+
+def copy_custom_assets(furina_dir: str, custom_assets_dir: str = "") -> int:
+    if not custom_assets_dir or not os.path.isdir(custom_assets_dir):
+        return 0
+    dest_assets = os.path.join(furina_dir, "themes", "assets")
+    os.makedirs(dest_assets, mode=0o755, exist_ok=True)
+    allowed_exts = (".webp", ".png", ".jpg", ".jpeg", ".svg", ".gif")
+    copied = 0
+    for fname in sorted(os.listdir(custom_assets_dir)):
+        if not fname.lower().endswith(allowed_exts):
+            continue
+        src = os.path.join(custom_assets_dir, fname)
+        if os.path.islink(src) or not os.path.isfile(src):
+            continue
+        dst = os.path.join(dest_assets, fname)
+        if os.path.islink(dst):
+            os.unlink(dst)
+        shutil.copy2(src, dst)
+        copied += 1
+    return copied
 
 
 def remove_video_assets(furina_dir: str) -> int:
@@ -152,8 +189,10 @@ def patch_studio_js(furina_dir: str) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Remove video wallpaper support from Furina")
+    parser = argparse.ArgumentParser(description="Remove video wallpaper support and inject custom presets into Furina")
     parser.add_argument("--dir", required=True, help="Furina directory root")
+    parser.add_argument("--custom-themes", default="", help="Optional JSON file of custom themes to prepend")
+    parser.add_argument("--custom-assets", default="", help="Optional directory of image assets to copy into themes/assets")
     args = parser.parse_args()
 
     furina_dir = os.path.abspath(args.dir)
@@ -162,7 +201,8 @@ def main() -> int:
         return 1
 
     try:
-        patch_themes_json(furina_dir)
+        added = patch_themes_json(furina_dir, args.custom_themes)
+        copied = copy_custom_assets(furina_dir, args.custom_assets)
         removed = remove_video_assets(furina_dir)
         patch_core_js(furina_dir)
         patch_studio_js(furina_dir)
@@ -170,7 +210,7 @@ def main() -> int:
         print(f"[patch-furina-no-video] ERROR: {exc}", file=sys.stderr)
         return 1
 
-    print(f"[patch-furina-no-video] Patched {furina_dir} (removed {removed} video asset(s))")
+    print(f"[patch-furina-no-video] Patched {furina_dir} (custom_themes={added}, copied_assets={copied}, removed_videos={removed})")
     return 0
 
 

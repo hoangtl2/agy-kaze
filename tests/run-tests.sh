@@ -374,9 +374,14 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 };
 EOF
 
-python3 "$FPATCH" --dir "$FTEST" >/dev/null
+python3 "$FPATCH" --dir "$FTEST" \
+  --custom-themes "$REPO_ROOT/config/custom-themes.json" \
+  --custom-assets "$REPO_ROOT/assets" >/dev/null
 [ ! -e "$FTEST/themes/assets/wallpapergeminichan.mp4" ] && [ -f "$FTEST/themes/assets/wallpapergeminichan-poster.webp" ] \
   && ok "patch-no-video: removes mp4 while keeping webp" || fail "patch-no-video: asset cleanup"
+[ -f "$FTEST/themes/assets/1-liz.webp" ] && ok "patch-no-video: copies custom 1-liz.webp asset" || fail "patch-no-video: custom asset copy"
+assert_eq "1-Liz" "$(jq -r 'keys_unsorted[0]' "$FTEST/themes/themes.json")" "patch-no-video: prepends 1-Liz as first preset"
+assert_eq "" "$(jq -r '.["1-Liz"].wallpaperVideo' "$FTEST/themes/themes.json")" "patch-no-video: 1-Liz has empty wallpaperVideo"
 assert_eq "" "$(jq -r '.["Gemini-chan Live"].wallpaperVideo' "$FTEST/themes/themes.json")" "patch-no-video: clears wallpaperVideo"
 assert_eq "image" "$(jq -r '.["Gemini-chan Live"].mediaType' "$FTEST/themes/themes.json")" "patch-no-video: sets mediaType=image"
 grep -q "const wpMode = 'image';" "$FTEST/engine/core.js" && grep -q "const isVideoMode = false;" "$FTEST/engine/core.js" \
@@ -386,7 +391,9 @@ grep -q 'id="agy-mode-video" type="button" style="display: none;' "$FTEST/engine
   && ok "patch-no-video: hides video button and restricts upload in studio.js" || fail "patch-no-video: studio.js"
 
 # Second run must be idempotent
-python3 "$FPATCH" --dir "$FTEST" >/dev/null && ok "patch-no-video: idempotent on second run" || fail "patch-no-video: idempotency"
+python3 "$FPATCH" --dir "$FTEST" \
+  --custom-themes "$REPO_ROOT/config/custom-themes.json" \
+  --custom-assets "$REPO_ROOT/assets" >/dev/null && ok "patch-no-video: idempotent on second run" || fail "patch-no-video: idempotency"
 
 printf '\n=== SUMMARY: %d passed, %d failed ===\n' "$PASS_COUNT" "$FAIL_COUNT"
 [ "$FAIL_COUNT" -eq 0 ]
