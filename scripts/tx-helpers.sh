@@ -196,11 +196,17 @@ prepare_furina_release() {
 
   mkdir -p "$AGY_PERSIST_DATA" "$AGY_USER_MEDIA" "$AGY_FURINA_RELEASES"
   if [ ! -f "$AGY_THEME_CONFIG" ]; then
-    local empty_cfg
-    empty_cfg="$(mktemp)"
-    printf '{}\n' > "$empty_cfg"
-    atomic_write_file "$empty_cfg" "$AGY_THEME_CONFIG" 0644
-    rm -f "$empty_cfg"
+    local default_cfg
+    default_cfg="$(mktemp)"
+    cat > "$default_cfg" <<'EOF'
+{
+  "wpMode": "image",
+  "sketchReveal": false,
+  "bootIntro": false
+}
+EOF
+    atomic_write_file "$default_cfg" "$AGY_THEME_CONFIG" 0644
+    rm -f "$default_cfg"
   fi
 
   if [ -x "$release_dir/target/release/agy-theme-daemon" ] && \
