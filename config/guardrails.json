@@ -1,0 +1,44 @@
+{
+  "guardrails": {
+    "palette": {
+      "value": "host",
+      "reason": "Giữ nguyên nền động và bảng màu của Furina, tránh Studio đổ nền đặc che video"
+    },
+    "glassEffect": {
+      "value": false,
+      "reason": "Nhường hiệu ứng kính mờ pre-bake 60fps cho Furina, tránh trùng lớp blur gây lag GPU"
+    },
+    "composerRestyle": {
+      "value": false,
+      "reason": "Giữ khung nhập liệu kính mờ của Furina thay vì khung tối giản của Claude Studio"
+    },
+    "homeLayout": {
+      "value": "off",
+      "reason": "Giữ màn hình trống, Boot HUD và Custom Greeting của Furina"
+    },
+    "homeRipple": {
+      "value": false,
+      "reason": "Không vẽ sóng ASCII đè lên ảnh/video nền của Furina"
+    },
+    "sidebarRestyle": {
+      "value": false,
+      "reason": "Giữ thanh bên trong suốt và nút Custom theme của Furina"
+    },
+    "sidebarCompact": {
+      "value": false,
+      "reason": "Không thu gọn làm lệch bố cục thanh bên của Furina"
+    },
+    "pinRightPane": {
+      "value": "off",
+      "reason": "Tắt cột Studio thứ 3 bên phải theo chế độ Minimal Overlay"
+    },
+    "autoRelaunchWithCdp": {
+      "value": false,
+      "reason": "Ngăn plugin tự khởi động lại Antigravity xung đột với quản lý launcher của agy-kaze"
+    },
+    "receivePrerelease": {
+      "value": false,
+      "reason": "Tắt cảnh báo bản thử nghiệm để cập nhật có kiểm soát qua agy-kaze"
+    }
+  }
+}

@@ -1,0 +1,442 @@
+#!/usr/bin/env bash
+# Shared transaction, staging, snapshot, state, and GC helpers for setup/update/rollback/uninstall.
+
+write_state_json() {
+  local json_str="$1"
+  local tmp
+  tmp="$(mktemp)"
+  printf '%s\n' "$json_str" > "$tmp"
+  atomic_write_file "$tmp" "$AGY_STATE_FILE" 0644
+  rm -f "$tmp"
+}
+
+get_service_snapshot() {
+  local exists=false enabled=false active=false
+  if [ -f "$AGY_UNIT_PATH" ]; then
+    exists=true
+  fi
+  if systemctl --user is-enabled "$AGY_UNIT_NAME" >/dev/null 2>&1; then
+    enabled=true
+  fi
+  if systemctl --user is-active "$AGY_UNIT_NAME" >/dev/null 2>&1; then
+    active=true
+  fi
+  printf '{"exists":%s,"enabled":%s,"active":%s}' "$exists" "$enabled" "$active"
+}
+
+get_host_plugin_state() {
+  if [ ! -f "$AGY_HOST_CONFIG" ]; then
+    printf 'absent'
+    return 0
+  fi
+  jq -r '
+    if (.plugins | type) == "object" and (.plugins["agy-claude-studio"] | type) == "object" and (.plugins["agy-claude-studio"] | has("enabled"))
+    then (.plugins["agy-claude-studio"].enabled | tostring)
+    else "absent" end
+  ' "$AGY_HOST_CONFIG"
+}
+
+capture_baseline_once() {
+  if [ -f "$AGY_BASELINE_DIR/manifest.json" ]; then
+    return 0
+  fi
+  mkdir -p "$AGY_BASELINE_DIR"
+
+  local svc_json host_plugin_prev desktop_existed=false desktop_had_flag=false
+  svc_json="$(get_service_snapshot)"
+  host_plugin_prev="$(get_host_plugin_state)"
+
+  if [ -f "$AGY_UNIT_PATH" ]; then
+    cp -a "$AGY_UNIT_PATH" "$AGY_BASELINE_DIR/antigravity-custom-theme.service"
+  fi
+  if [ -d "$AGY_PLUGIN_DIR" ] && [ ! -L "$AGY_PLUGIN_DIR" ]; then
+    cp -a "$AGY_PLUGIN_DIR" "$AGY_BASELINE_DIR/plugin"
+  fi
+  if [ -f "$AGY_DESKTOP_FILE" ] && [ ! -L "$AGY_DESKTOP_FILE" ]; then
+    desktop_existed=true
+    cp -a "$AGY_DESKTOP_FILE" "$AGY_BASELINE_DIR/antigravity.desktop.orig"
+    if python3 "$REPO_ROOT/scripts/pin-linux-desktop.py" --status --file "$AGY_DESKTOP_FILE" >/dev/null 2>&1; then
+      desktop_had_flag=true
+    fi
+  fi
+
+  local tmp
+  tmp="$(mktemp)"
+  jq -n \
+    --argjson svc "$svc_json" \
+    --arg hostPrev "$host_plugin_prev" \
+    --argjson dExists "$desktop_existed" \
+    --argjson dHadFlag "$desktop_had_flag" \
+    '{
+      schemaVersion: 2,
+      capturedAt: (now | strftime("%Y-%m-%dT%H:%M:%SZ")),
+      serviceBefore: $svc,
+      hostPluginBefore: $hostPrev,
+      desktopExisted: $dExists,
+      desktopHadFlag: $dHadFlag
+    }' > "$tmp"
+  atomic_write_file "$tmp" "$AGY_BASELINE_DIR/manifest.json" 0644
+  rm -f "$tmp"
+}
+
+check_preexisting_ownership() {
+  local auto_yes="$1"
+  local warnings=()
+
+  if [ ! -f "$AGY_STATE_FILE" ]; then
+    if [ -f "$AGY_UNIT_PATH" ]; then
+      warnings+=("Đã tồn tại systemd unit $AGY_UNIT_PATH ngoài quản lý của agy-kaze.")
+    fi
+    if [ -d "$AGY_PLUGIN_DIR" ]; then
+      warnings+=("Đã tồn tại thư mục plugin $AGY_PLUGIN_DIR ngoài quản lý của agy-kaze.")
+    fi
+  fi
+
+  if [ "${#warnings[@]}" -gt 0 ]; then
+    local w
+    for w in "${warnings[@]}"; do
+      log_warn "$w"
+    done
+    if [ "$auto_yes" -ne 1 ]; then
+      read -r -p "Bạn có muốn agy-kaze tiếp quản và sao lưu tài nguyên trên không? [y/N] " ans
+      case "${ans:-N}" in
+        y|Y|yes|YES) ;;
+        *) die "Đã hủy theo lựa chọn người dùng." ;;
+      esac
+    fi
+  fi
+}
+
+resolve_upstream_pins() {
+  local use_latest="$1"
+  local auto_yes="$2"
+
+  # shellcheck disable=SC1091
+  source "$REPO_ROOT/config/upstream.env"
+
+  RESOLVED_FURINA_REPO="$FURINA_REPO"
+  RESOLVED_FURINA_COMMIT="$FURINA_COMMIT"
+  RESOLVED_EOS_REPO="$EOSGLYPH_REPO"
+  RESOLVED_EOS_VERSION="$EOSGLYPH_VERSION"
+  RESOLVED_EOS_COMMIT="$EOSGLYPH_COMMIT"
+  RESOLVED_EOS_SHA256="$EOSGLYPH_ZIP_SHA256"
+
+  if [ "$use_latest" -ne 1 ]; then
+    return 0
+  fi
+
+  log_info "Đang tra cứu phiên bản mới nhất từ upstream..."
+  local f_json e_rel_json f_new_commit e_new_ver e_new_commit e_sums e_new_sha
+  f_json="$(curl_secure "https://api.github.com/repos/furinamikuvn/antigravity-custom-theme-mod/commits/main")"
+  f_new_commit="$(printf '%s' "$f_json" | jq -r '.sha // empty')"
+  [[ "$f_new_commit" =~ ^[0-9a-f]{40}$ ]] || die "Không lấy được commit SHA hợp lệ cho furinamikuvn."
+
+  e_rel_json="$(curl_secure "https://api.github.com/repos/$EOSGLYPH_REPO/releases/latest")"
+  e_new_ver="$(printf '%s' "$e_rel_json" | jq -r '.tag_name // empty')"
+  [ -n "$e_new_ver" ] || die "Không lấy được tag release mới nhất cho $EOSGLYPH_REPO."
+
+  e_new_commit="$(curl_secure "https://api.github.com/repos/$EOSGLYPH_REPO/commits/$e_new_ver" | jq -r '.sha // empty')"
+  [[ "$e_new_commit" =~ ^[0-9a-f]{40}$ ]] || die "Không lấy được commit SHA cho $EOSGLYPH_REPO@$e_new_ver."
+
+  e_sums="$(curl_secure "https://github.com/$EOSGLYPH_REPO/releases/download/$e_new_ver/SHA256SUMS.txt")"
+  e_new_sha="$(printf '%s\n' "$e_sums" | awk -v f="Claude-Studio-${e_new_ver}-plugin.zip" '$2 == f {print $1}')"
+  [[ "$e_new_sha" =~ ^[0-9a-f]{64}$ ]] || die "Không tìm thấy SHA-256 trong SHA256SUMS.txt cho $e_new_ver."
+
+  printf '\n--- Bộ pin ứng viên (--latest) ---\n'
+  printf '  Furina : %s -> %s\n' "$FURINA_COMMIT" "$f_new_commit"
+  printf '  Studio : %s (%s) -> %s (%s)\n' "$EOSGLYPH_VERSION" "${EOSGLYPH_ZIP_SHA256:0:12}" "$e_new_ver" "${e_new_sha:0:12}"
+  printf '  SHA256 : %s\n\n' "$e_new_sha"
+
+  if [ "$auto_yes" -ne 1 ]; then
+    read -r -p "Xác nhận kích hoạt bộ pin ứng viên này? [y/N] " ans
+    case "${ans:-N}" in
+      y|Y|yes|YES) ;;
+      *) die "Đã hủy cập nhật --latest theo lựa chọn người dùng." ;;
+    esac
+  fi
+
+  RESOLVED_FURINA_COMMIT="$f_new_commit"
+  RESOLVED_EOS_VERSION="$e_new_ver"
+  RESOLVED_EOS_COMMIT="$e_new_commit"
+  RESOLVED_EOS_SHA256="$e_new_sha"
+}
+
+save_pin_to_repo() {
+  local env_file="$REPO_ROOT/config/upstream.env"
+  if command -v git >/dev/null 2>&1 && git -C "$REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    local dirty
+    dirty="$(git -C "$REPO_ROOT" status --porcelain -- config/upstream.env 2>/dev/null || true)"
+    if [ -n "$dirty" ]; then
+      log_warn "config/upstream.env đang có thay đổi chưa commit; bỏ qua --save-pin để tránh ghi đè."
+      return 0
+    fi
+  fi
+
+  local tmp
+  tmp="$(mktemp)"
+  cat > "$tmp" <<EOF
+# Pinned upstream revisions & verified SHA-256 digests for agy-kaze
+FURINA_REPO="$RESOLVED_FURINA_REPO"
+FURINA_COMMIT="$RESOLVED_FURINA_COMMIT"
+
+EOSGLYPH_REPO="$RESOLVED_EOS_REPO"
+EOSGLYPH_VERSION="$RESOLVED_EOS_VERSION"
+EOSGLYPH_COMMIT="$RESOLVED_EOS_COMMIT"
+EOSGLYPH_ZIP_SHA256="$RESOLVED_EOS_SHA256"
+EOF
+  atomic_write_file "$tmp" "$env_file" 0644
+  rm -f "$tmp"
+  log_ok "Đã lưu bộ pin mới vào $env_file"
+}
+
+prepare_furina_release() {
+  local tx_dir="$1"
+  local commit="$2"
+  local release_dir="$AGY_FURINA_RELEASES/$commit"
+
+  mkdir -p "$AGY_PERSIST_DATA" "$AGY_USER_MEDIA" "$AGY_FURINA_RELEASES"
+  if [ ! -f "$AGY_THEME_CONFIG" ]; then
+    local empty_cfg
+    empty_cfg="$(mktemp)"
+    printf '{}\n' > "$empty_cfg"
+    atomic_write_file "$empty_cfg" "$AGY_THEME_CONFIG" 0644
+    rm -f "$empty_cfg"
+  fi
+
+  if [ -x "$release_dir/target/release/agy-theme-daemon" ] && \
+     [ -x "$release_dir/target/release/agy-theme" ] && \
+     [ -f "$release_dir/dist/theme_payload.js" ]; then
+    log_info "Tái sử dụng artifact Furina đã build sẵn ($commit)"
+    ensure_furina_media_link "$release_dir"
+    return 0
+  fi
+
+  local stage_src="$tx_dir/furina-build"
+  rm -rf "$stage_src"
+  log_info "Đang clone & build Furina ($commit) trong staging..."
+  git -c core.hooksPath=/dev/null clone --quiet --no-checkout "$RESOLVED_FURINA_REPO" "$stage_src"
+  git -c core.hooksPath=/dev/null -C "$stage_src" fetch --quiet --depth 1 origin "$commit" || true
+  git -c core.hooksPath=/dev/null -C "$stage_src" checkout --quiet --detach "$commit"
+
+  local actual_head
+  actual_head="$(git -C "$stage_src" rev-parse 'HEAD^{commit}')"
+  if [ "$actual_head" != "$commit" ]; then
+    die "Commit Furina không khớp: yêu cầu $commit, thực tế $actual_head"
+  fi
+
+  (cd "$stage_src" && cargo build --release --locked)
+  (cd "$stage_src" && ./target/release/agy-theme --root "$stage_src" build)
+
+  [ -x "$stage_src/target/release/agy-theme-daemon" ] || die "Thiếu binary agy-theme-daemon sau build."
+  [ -x "$stage_src/target/release/agy-theme" ] || die "Thiếu binary agy-theme sau build."
+  [ -f "$stage_src/dist/theme_payload.js" ] || die "Thiếu dist/theme_payload.js sau build."
+
+  ensure_furina_media_link "$stage_src"
+
+  python3 - "$stage_src" "$release_dir" <<'PY'
+import os, sys
+src, dst = sys.argv[1], sys.argv[2]
+os.makedirs(os.path.dirname(dst), mode=0o755, exist_ok=True)
+os.rename(src, dst)
+dfd = os.open(os.path.dirname(dst), os.O_RDONLY)
+try:
+    os.fsync(dfd)
+finally:
+    os.close(dfd)
+PY
+  log_ok "Đã chốt release Furina bất biến: $release_dir"
+}
+
+ensure_furina_media_link() {
+  local rel_dir="$1"
+  local media_path="$rel_dir/themes/user_media"
+  mkdir -p "$rel_dir/themes" "$AGY_USER_MEDIA"
+
+  if [ -L "$media_path" ]; then
+    local cur_t
+    cur_t="$(realpath -m "$media_path")"
+    if [ "$cur_t" != "$AGY_USER_MEDIA" ]; then
+      atomic_symlink_replace "$AGY_USER_MEDIA" "$media_path"
+    fi
+    return 0
+  fi
+
+  if [ -d "$media_path" ]; then
+    if [ -z "$(ls -A "$media_path")" ]; then
+      rmdir "$media_path"
+    else
+      # Copy non-conflicting upstream media into persistent dir, warn on mismatch
+      python3 - "$media_path" "$AGY_USER_MEDIA" <<'PY'
+import hashlib, os, shutil, sys
+src_d, dst_d = sys.argv[1], sys.argv[2]
+def sha(p):
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        while c := f.read(65536): h.update(c)
+    return h.hexdigest()
+for name in os.listdir(src_d):
+    s = os.path.join(src_d, name)
+    d = os.path.join(dst_d, name)
+    if not os.path.exists(d):
+        if os.path.isdir(s): shutil.copytree(s, d)
+        else: shutil.copy2(s, d)
+    elif os.path.isfile(s) and os.path.isfile(d) and sha(s) != sha(d):
+        sys.stderr.write(f"[agy-kaze WARN] Giữ bản user_media hiện có khi trùng tên: {name}\n")
+PY
+      rm -rf "$media_path"
+    fi
+  fi
+  atomic_symlink_replace "$AGY_USER_MEDIA" "$media_path"
+}
+
+prepare_studio_release() {
+  local tx_dir="$1"
+  local version="$2"
+  local zip_sha="$3"
+  local release_id="$4"
+  local release_dir="$AGY_STUDIO_RELEASES/$release_id"
+
+  mkdir -p "$AGY_STUDIO_RELEASES"
+  if [ -f "$release_dir/plugin.json" ]; then
+    log_info "Tái sử dụng artifact Studio đã kiểm chứng ($release_id)"
+    return 0
+  fi
+
+  local zip_path="$tx_dir/studio-${version}.zip"
+  local dl_url="https://github.com/${RESOLVED_EOS_REPO}/releases/download/${version}/Claude-Studio-${version}-plugin.zip"
+  log_info "Đang tải Claude Studio $version ($dl_url)..."
+  curl_secure -o "$zip_path" "$dl_url"
+
+  python3 "$REPO_ROOT/scripts/extract-studio-zip.py" extract \
+    --zip "$zip_path" \
+    --sha256 "$zip_sha" \
+    --version "$version" \
+    --dest "$release_dir" >/dev/null
+  log_ok "Đã xác thực SHA-256 & giải nén Studio vào $release_dir"
+}
+
+capture_tx_snapshot() {
+  local tx_id="$1"
+  local op="$2"
+  local tx_dir="$AGY_TX_BACKUPS_DIR/$tx_id"
+  mkdir -p "$tx_dir"
+
+  local svc_json host_hash=""
+  svc_json="$(get_service_snapshot)"
+  if [ -f "$AGY_HOST_CONFIG" ]; then
+    host_hash="$(sha256_file "$AGY_HOST_CONFIG")"
+    cp -a "$AGY_HOST_CONFIG" "$tx_dir/host_config.json"
+  fi
+  if [ -f "$AGY_THEME_CONFIG" ]; then
+    cp -a "$AGY_THEME_CONFIG" "$tx_dir/theme_config.json"
+  fi
+  if [ -f "$AGY_STUDIO_CONFIG" ]; then
+    cp -a "$AGY_STUDIO_CONFIG" "$tx_dir/studio_config.json"
+  fi
+  if [ -f "$AGY_UNIT_PATH" ]; then
+    cp -a "$AGY_UNIT_PATH" "$tx_dir/antigravity-custom-theme.service"
+  fi
+  if [ -f "$AGY_DESKTOP_FILE" ]; then
+    cp -a "$AGY_DESKTOP_FILE" "$tx_dir/antigravity.desktop"
+  fi
+  if [ -d "$AGY_PLUGIN_DIR" ] && [ ! -L "$AGY_PLUGIN_DIR" ]; then
+    cp -a "$AGY_PLUGIN_DIR" "$tx_dir/plugin"
+    if [ -d "$AGY_PLUGIN_DIR/scripts/ops" ] && [ ! -L "$AGY_PLUGIN_DIR/scripts/ops" ]; then
+      cp -a "$AGY_PLUGIN_DIR/scripts/ops" "$tx_dir/scripts_ops"
+    fi
+  fi
+
+  local active_json="null" prev_json="null" skip_desk=false ownership_json='{"unit":true,"desktop":true,"plugin":true}'
+  if [ -f "$AGY_STATE_FILE" ]; then
+    active_json="$(jq -c '.active // null' "$AGY_STATE_FILE")"
+    prev_json="$(jq -c '.previous // null' "$AGY_STATE_FILE")"
+    skip_desk="$(jq -r '.skipDesktop // false' "$AGY_STATE_FILE")"
+    ownership_json="$(jq -c '.ownership // {"unit":true,"desktop":true,"plugin":true}' "$AGY_STATE_FILE")"
+  fi
+
+  local tmp_m
+  tmp_m="$(mktemp)"
+  jq -n \
+    --arg tx "$tx_id" \
+    --arg op "$op" \
+    --arg hh "$host_hash" \
+    --argjson svc "$svc_json" \
+    '{schemaVersion: 2, txId: $tx, op: $op, hostConfigSha256: $hh, serviceBefore: $svc}' > "$tmp_m"
+  atomic_write_file "$tmp_m" "$tx_dir/manifest.json" 0644
+  rm -f "$tmp_m"
+
+  local state_str
+  state_str="$(jq -n \
+    --arg d "$AGY_XDG_DATA" \
+    --arg c "$AGY_XDG_CONFIG" \
+    --argjson sd "$skip_desk" \
+    --argjson own "$ownership_json" \
+    --argjson act "$active_json" \
+    --argjson prev "$prev_json" \
+    --arg tx "$tx_id" \
+    --arg op "$op" \
+    --arg txd "backups/tx/$tx_id" \
+    --argjson svc "$svc_json" \
+    '{
+      schemaVersion: 2,
+      xdgRoots: {data: $d, config: $c},
+      skipDesktop: $sd,
+      ownership: $own,
+      active: $act,
+      previous: $prev,
+      pending: {
+        txId: $tx,
+        op: $op,
+        txBackupDir: $txd,
+        serviceBefore: $svc,
+        snapshotReady: true
+      }
+    }')"
+  write_state_json "$state_str"
+}
+
+run_gc_cleanup() {
+  rm -rf "$AGY_STAGING_ROOT"/* 2>/dev/null || true
+
+  local keep_f1 keep_f2 keep_s1 keep_s2
+  keep_f1="$(jq -r '.active.furinaCommit // empty' "$AGY_STATE_FILE" 2>/dev/null || true)"
+  keep_f2="$(jq -r '.previous.furinaCommit // empty' "$AGY_STATE_FILE" 2>/dev/null || true)"
+  keep_s1="$(jq -r '.active.releaseId // empty' "$AGY_STATE_FILE" 2>/dev/null || true)"
+  keep_s2="$(jq -r '.previous.releaseId // empty' "$AGY_STATE_FILE" 2>/dev/null || true)"
+
+  if [ -d "$AGY_FURINA_RELEASES" ]; then
+    local d base
+    for d in "$AGY_FURINA_RELEASES"/*; do
+      [ -d "$d" ] || continue
+      base="$(basename "$d")"
+      if [ "$base" != "$keep_f1" ] && [ "$base" != "$keep_f2" ]; then
+        rm -rf "$d"
+      fi
+    done
+  fi
+
+  if [ -d "$AGY_STUDIO_RELEASES" ]; then
+    local d base
+    for d in "$AGY_STUDIO_RELEASES"/*; do
+      [ -d "$d" ] || continue
+      base="$(basename "$d")"
+      if [ "$base" != "$keep_s1" ] && [ "$base" != "$keep_s2" ]; then
+        rm -rf "$d"
+      fi
+    done
+  fi
+
+  if [ -d "$AGY_TX_BACKUPS_DIR" ]; then
+    local tx_dirs=()
+    while IFS= read -r line; do
+      tx_dirs+=("$line")
+    done < <(ls -1dt "$AGY_TX_BACKUPS_DIR"/*/ 2>/dev/null || true)
+    local idx=0
+    for d in "${tx_dirs[@]}"; do
+      idx=$((idx + 1))
+      if [ "$idx" -gt 2 ]; then
+        rm -rf "$d"
+      fi
+    done
+  fi
+}

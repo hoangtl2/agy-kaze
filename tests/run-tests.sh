@@ -1,0 +1,331 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PASS_COUNT=0
+FAIL_COUNT=0
+
+TMP_ROOT="$(mktemp -d)"
+cleanup() {
+  rm -rf "$TMP_ROOT"
+}
+trap cleanup EXIT
+
+export HOME="$TMP_ROOT/home"
+export XDG_DATA_HOME="$TMP_ROOT/xdg_data"
+export XDG_CONFIG_HOME="$TMP_ROOT/xdg_config"
+export XDG_RUNTIME_DIR="$TMP_ROOT/xdg_runtime"
+export TMPDIR="$TMP_ROOT/tmp"
+export PYTHONPYCACHEPREFIX="$TMP_ROOT/pycache"
+mkdir -p "$HOME" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$TMPDIR" "$PYTHONPYCACHEPREFIX"
+mkdir -m 0700 -p "$XDG_RUNTIME_DIR"
+
+ok() {
+  PASS_COUNT=$((PASS_COUNT + 1))
+  printf '[PASS] %s\n' "$1"
+}
+
+fail() {
+  FAIL_COUNT=$((FAIL_COUNT + 1))
+  printf '[FAIL] %s\n' "$1" >&2
+}
+
+assert_eq() {
+  local expected="$1" actual="$2" label="$3"
+  if [ "$expected" = "$actual" ]; then
+    ok "$label"
+  else
+    fail "$label (expected='$expected', actual='$actual')"
+  fi
+}
+
+# ── 1. Static checks ─────────────────────────────────────────────────────────
+printf '\n=== 1. Static Checks ===\n'
+while IFS= read -r shf; do
+  if bash -n "$shf"; then
+    ok "bash -n $(basename "$shf")"
+  else
+    fail "bash -n $(basename "$shf")"
+  fi
+done < <(find "$REPO_ROOT" -maxdepth 2 -name '*.sh' | sort)
+
+while IFS= read -r pyf; do
+  if python3 -m py_compile "$pyf"; then
+    ok "py_compile $(basename "$pyf")"
+  else
+    fail "py_compile $(basename "$pyf")"
+  fi
+done < <(find "$REPO_ROOT" -maxdepth 2 -name '*.py' | sort)
+
+while IFS= read -r jsf; do
+  if jq empty "$jsf" >/dev/null 2>&1; then
+    ok "jq empty $(basename "$jsf")"
+  else
+    fail "jq empty $(basename "$jsf")"
+  fi
+done < <(find "$REPO_ROOT/config" -name '*.json' | sort)
+
+if command -v shellcheck >/dev/null 2>&1; then
+  if shellcheck -x "$REPO_ROOT"/*.sh "$REPO_ROOT"/scripts/*.sh; then
+    ok "shellcheck passed"
+  else
+    fail "shellcheck reported issues"
+  fi
+else
+  printf '[INFO] shellcheck not installed; skipped\n'
+fi
+
+# ── 2. Desktop Parser Tests ──────────────────────────────────────────────────
+printf '\n=== 2. Desktop Parser (pin-linux-desktop.py) ===\n'
+DPY="$REPO_ROOT/scripts/pin-linux-desktop.py"
+DTEST="$TMP_ROOT/desktop_tests"
+mkdir -p "$DTEST"
+
+# 2a. Standard + %U + Desktop Action preservation + idempotency
+cat > "$DTEST/std.desktop" <<'EOF'
+[Desktop Entry]
+Name=Antigravity
+Exec=/home/user/.local/bin/antigravity %U
+Type=Application
+
+[Desktop Action new-window]
+Name=New Window
+Exec=/home/user/.local/bin/antigravity --new-window
+EOF
+
+python3 "$DPY" --apply --file "$DTEST/std.desktop" --backup "$DTEST/std.orig" >/dev/null
+ACT_HASH="$(sha256sum "$DTEST/std.desktop" | awk '{print $1}')"
+grep -q '^Exec=/home/user/.local/bin/antigravity --remote-debugging-port=0 %U$' "$DTEST/std.desktop" \
+  && ok "desktop: inserts flag before %U" || fail "desktop: inserts flag before %U"
+grep -q '^Exec=/home/user/.local/bin/antigravity --new-window$' "$DTEST/std.desktop" \
+  && ok "desktop: preserves [Desktop Action]" || fail "desktop: preserves [Desktop Action]"
+
+# Second --apply must be idempotent
+OUT2="$(python3 "$DPY" --apply --file "$DTEST/std.desktop" --backup "$DTEST/std.orig" --json)"
+assert_eq "true" "$(printf '%s' "$OUT2" | jq -r '.already_present')" "desktop: second --apply is idempotent"
+
+# Restore from backup when untouched
+python3 "$DPY" --restore --file "$DTEST/std.desktop" --backup "$DTEST/std.orig" --expected-hash "$ACT_HASH" >/dev/null
+grep -q '^Exec=/home/user/.local/bin/antigravity %U$' "$DTEST/std.desktop" \
+  && ok "desktop: restores exact baseline when untouched" || fail "desktop: restores baseline"
+
+# 2b. Spaces in path + quotes + %F + env VAR=VAL + -- separator + surgical restore
+cat > "$DTEST/quoted.desktop" <<'EOF'
+[Desktop Entry]
+Name=Antigravity
+Exec=env FOO=bar "/opt/My Apps/Antigravity/antigravity" --ozone-platform=wayland -- %F
+EOF
+python3 "$DPY" --apply --file "$DTEST/quoted.desktop" --backup "$DTEST/quoted.orig" >/dev/null
+grep -q 'Exec=env FOO=bar "/opt/My Apps/Antigravity/antigravity" --remote-debugging-port=0 --ozone-platform=wayland -- %F' "$DTEST/quoted.desktop" \
+  && ok "desktop: handles env VAR=VAL, quoted spaces, and --" || fail "desktop: quoted/env handling"
+
+# User edits Name= after install -> restore must preserve Name= edit and remove only CDP flag
+sed -i 's/Name=Antigravity/Name=My Custom Antigravity/' "$DTEST/quoted.desktop"
+python3 "$DPY" --restore --file "$DTEST/quoted.desktop" --backup "$DTEST/quoted.orig" --expected-hash "$ACT_HASH" >/dev/null
+grep -q '^Name=My Custom Antigravity$' "$DTEST/quoted.desktop" && \
+! grep -q -- '--remote-debugging-port=0' "$DTEST/quoted.desktop" \
+  && ok "desktop: surgical restore preserves user edits" || fail "desktop: surgical restore"
+
+# 2c. Negative refusals: env -S, DBusActivatable=true, conflicting port
+cat > "$DTEST/env_s.desktop" <<'EOF'
+[Desktop Entry]
+Exec=env -S "FOO=1" /usr/bin/antigravity %U
+EOF
+if python3 "$DPY" --apply --file "$DTEST/env_s.desktop" >/dev/null 2>&1; then
+  fail "desktop: should refuse env -S"
+else
+  ok "desktop: refuses unsupported env -S"
+fi
+
+cat > "$DTEST/dbus.desktop" <<'EOF'
+[Desktop Entry]
+DBusActivatable=true
+Exec=/usr/bin/antigravity %U
+EOF
+if python3 "$DPY" --apply --file "$DTEST/dbus.desktop" >/dev/null 2>&1; then
+  fail "desktop: should refuse DBusActivatable=true"
+else
+  ok "desktop: refuses DBusActivatable=true"
+fi
+
+cat > "$DTEST/conflict.desktop" <<'EOF'
+[Desktop Entry]
+Exec=/usr/bin/antigravity --remote-debugging-port=9222 %U
+EOF
+if python3 "$DPY" --apply --file "$DTEST/conflict.desktop" >/dev/null 2>&1; then
+  fail "desktop: should refuse conflicting port"
+else
+  ok "desktop: refuses conflicting port"
+fi
+
+# ── 3. Config Merge & Guardrails Tests ───────────────────────────────────────
+printf '\n=== 3. Config Merge (apply-config.sh) ===\n'
+ACFG="$REPO_ROOT/scripts/apply-config.sh"
+CTEST="$TMP_ROOT/cfg_tests"
+mkdir -p "$CTEST"
+
+"$ACFG" --init "$CTEST/studio.json" >/dev/null
+"$ACFG" --check "$CTEST/studio.json" >/dev/null && ok "config: --init passes --check" || fail "config: --init"
+
+# Modify user preferences AND drift a guardrail AND add unknown key
+jq '.palette = "claude" | .glassEffect = true | .mascot = "off" | .smoothCaret = false | .customUserKey = 42' \
+  "$CTEST/studio.json" > "$CTEST/studio.tmp" && mv "$CTEST/studio.tmp" "$CTEST/studio.json"
+
+"$ACFG" --enforce-guardrails "$CTEST/studio.json" >/dev/null 2>&1
+assert_eq "host" "$(jq -r '.palette' "$CTEST/studio.json")" "config: guardrail palette enforced to host"
+assert_eq "false" "$(jq -r '.glassEffect' "$CTEST/studio.json")" "config: guardrail glassEffect enforced to false"
+assert_eq "off" "$(jq -r '.mascot' "$CTEST/studio.json")" "config: preserves user mascot=off"
+assert_eq "false" "$(jq -r '.smoothCaret' "$CTEST/studio.json")" "config: preserves user smoothCaret=false"
+assert_eq "42" "$(jq -r '.customUserKey' "$CTEST/studio.json")" "config: preserves unknown user key"
+
+# Malformed JSON / array / unsupported schema must abort
+printf '{bad json' > "$CTEST/bad.json"
+if "$ACFG" --enforce-guardrails "$CTEST/bad.json" >/dev/null 2>&1; then
+  fail "config: should abort on malformed JSON"
+else
+  ok "config: aborts safely on malformed JSON"
+fi
+
+printf '[]' > "$CTEST/arr.json"
+if "$ACFG" --enforce-guardrails "$CTEST/arr.json" >/dev/null 2>&1; then
+  fail "config: should abort on array root"
+else
+  ok "config: aborts safely on array root"
+fi
+
+jq '.configSchemaVersion = 99' "$CTEST/studio.json" > "$CTEST/highver.json"
+if "$ACFG" --enforce-guardrails "$CTEST/highver.json" >/dev/null 2>&1; then
+  fail "config: should abort on higher schemaVersion"
+else
+  ok "config: aborts safely on unsupported configSchemaVersion"
+fi
+
+# Host config preservation
+cat > "$CTEST/host.json" <<'EOF'
+{
+  "sidecars": {"swarm/swarm_board": {"projectId": "abc"}},
+  "userSettings": {"voiceName": "Tari"}
+}
+EOF
+"$ACFG" --set-host-plugin "$CTEST/host.json" true
+assert_eq "true" "$(jq -r '.plugins["agy-claude-studio"].enabled' "$CTEST/host.json")" "config: enables host plugin"
+assert_eq "Tari" "$(jq -r '.userSettings.voiceName' "$CTEST/host.json")" "config: preserves host userSettings"
+"$ACFG" --restore-host-plugin "$CTEST/host.json" absent
+assert_eq "false" "$(jq 'has("plugins")' "$CTEST/host.json")" "config: cleanly removes added plugins key on restore"
+
+# ── 4. Extractor, Zip Slip, Hash & Swap Tests ────────────────────────────────
+printf '\n=== 4. Studio Extractor & Atomic Swap (extract-studio-zip.py) ===\n'
+EPY="$REPO_ROOT/scripts/extract-studio-zip.py"
+ETEST="$TMP_ROOT/ext_tests"
+mkdir -p "$ETEST"
+
+python3 - "$ETEST" <<'PY'
+import json, os, stat, zipfile, sys
+d = sys.argv[1]
+
+# Valid ZIP
+with zipfile.ZipFile(os.path.join(d, "valid.zip"), "w") as zf:
+    zi = zipfile.ZipInfo("agy-claude-studio/plugin.json")
+    zi.external_attr = (stat.S_IFREG | 0o644) << 16
+    zf.writestr(zi, json.dumps({"name": "agy-claude-studio", "version": "2.3.1"}))
+    zi2 = zipfile.ZipInfo("agy-claude-studio/src/hello world.js")
+    zi2.external_attr = (stat.S_IFREG | 0o755) << 16
+    zf.writestr(zi2, b"console.log('hi');\n")
+
+# Zip Slip
+with zipfile.ZipFile(os.path.join(d, "slip.zip"), "w") as zf:
+    zf.writestr("../evil.txt", b"pwned")
+
+# Symlink inside zip
+with zipfile.ZipFile(os.path.join(d, "symlink.zip"), "w") as zf:
+    zi = zipfile.ZipInfo("agy-claude-studio/badlink")
+    zi.external_attr = (stat.S_IFLNK | 0o777) << 16
+    zf.writestr(zi, "/etc/passwd")
+
+# Wrong version
+with zipfile.ZipFile(os.path.join(d, "badver.zip"), "w") as zf:
+    zf.writestr("agy-claude-studio/plugin.json", json.dumps({"name": "agy-claude-studio", "version": "9.9.9"}))
+PY
+
+VALID_SHA="$(sha256sum "$ETEST/valid.zip" | awk '{print $1}')"
+BAD_SHA="0000000000000000000000000000000000000000000000000000000000000000"
+
+if python3 "$EPY" extract --zip "$ETEST/valid.zip" --sha256 "$BAD_SHA" --version "v2.3.1" --dest "$ETEST/rel_badsha" >/dev/null 2>&1; then
+  fail "extract: should fail on SHA mismatch"
+else
+  ok "extract: rejects SHA-256 mismatch"
+fi
+
+for badz in slip.zip symlink.zip badver.zip; do
+  bsha="$(sha256sum "$ETEST/$badz" | awk '{print $1}')"
+  if python3 "$EPY" extract --zip "$ETEST/$badz" --sha256 "$bsha" --version "v2.3.1" --dest "$ETEST/rel_$badz" >/dev/null 2>&1; then
+    fail "extract: should reject $badz"
+  else
+    ok "extract: rejects $badz"
+  fi
+done
+
+python3 "$EPY" extract --zip "$ETEST/valid.zip" --sha256 "$VALID_SHA" --version "v2.3.1" --dest "$ETEST/rel_ok" >/dev/null
+[ -f "$ETEST/rel_ok/plugin.json" ] && ok "extract: valid ZIP flattened cleanly" || fail "extract: valid ZIP"
+
+HASH_C="$(LC_ALL=C python3 "$EPY" hash --dir "$ETEST/rel_ok")"
+HASH_UTF8="$(LC_ALL=en_US.UTF-8 python3 "$EPY" hash --dir "$ETEST/rel_ok")"
+assert_eq "$HASH_C" "$HASH_UTF8" "hash: locale-independent NUL-delimited deployedHash"
+
+# Stage merging scripts/ops including dotfiles + swap
+mkdir -p "$ETEST/user_ops"
+printf 'custom=1\n' > "$ETEST/user_ops/.hidden-rc"
+printf 'echo user\n' > "$ETEST/user_ops/my-op.sh"
+
+python3 "$EPY" stage --release "$ETEST/rel_ok" --stage "$ETEST/stage1" --ops-from "$ETEST/user_ops" >/dev/null
+HASH_WITH_OPS="$(python3 "$EPY" hash --dir "$ETEST/stage1")"
+assert_eq "$HASH_C" "$HASH_WITH_OPS" "hash: excludes user scripts/ops"
+
+python3 "$EPY" swap --stage "$ETEST/stage1" --target "$ETEST/live_plugin"
+[ -f "$ETEST/live_plugin/scripts/ops/.hidden-rc" ] && ok "swap: fresh install preserves hidden ops file" || fail "swap: fresh"
+
+# Second swap onto existing dir
+python3 "$EPY" stage --release "$ETEST/rel_ok" --stage "$ETEST/stage2" --ops-from "$ETEST/user_ops" >/dev/null
+python3 "$EPY" swap --stage "$ETEST/stage2" --target "$ETEST/live_plugin"
+[ -f "$ETEST/live_plugin/scripts/ops/my-op.sh" ] && ok "swap: replaces existing target cleanly" || fail "swap: existing"
+
+# Fail-closed when .agy-old exists
+mkdir -p "$ETEST/live_plugin.agy-old"
+python3 "$EPY" stage --release "$ETEST/rel_ok" --stage "$ETEST/stage3" >/dev/null
+if python3 "$EPY" swap --stage "$ETEST/stage3" --target "$ETEST/live_plugin" >/dev/null 2>&1; then
+  fail "swap: should fail-closed when .agy-old exists"
+else
+  ok "swap: fail-closed when .agy-old exists"
+fi
+
+# ── 5. lib.sh Atomic IO, Escaping & Dry-Run ──────────────────────────────────
+printf '\n=== 5. lib.sh & Dry-Run ===\n'
+source "$REPO_ROOT/scripts/lib.sh"
+init_paths
+
+# atomic_write_file refuses symlink target
+printf 'orig\n' > "$TMP_ROOT/real_target"
+ln -s "$TMP_ROOT/real_target" "$TMP_ROOT/sym_target"
+printf 'new\n' > "$TMP_ROOT/src_payload"
+if atomic_write_file "$TMP_ROOT/src_payload" "$TMP_ROOT/sym_target" >/dev/null 2>&1; then
+  fail "atomic_write_file: should refuse symlink target"
+else
+  ok "atomic_write_file: refuses symlink target (fail-closed)"
+fi
+
+# systemd escaping with spaces, %, $
+render_systemd_unit '/tmp/dir with % and $path' '/tmp/cfg % $1.json' "$TMP_ROOT/test.service"
+grep -q 'WorkingDirectory=/tmp/dir with %% and \$path' "$TMP_ROOT/test.service" \
+  && grep -q 'ExecStart="/tmp/dir with %% and \$\$path/target/release/agy-theme-daemon"' "$TMP_ROOT/test.service" \
+  && ok "render_systemd_unit: escapes % and \$ properly" || fail "render_systemd_unit: escaping"
+
+# setup.sh --dry-run creates zero files in AGY_DATA_DIR
+"$REPO_ROOT/setup.sh" --dry-run >/dev/null
+if [ ! -e "$AGY_DATA_DIR" ] && [ ! -e "$AGY_LOCK_FILE" ]; then
+  ok "setup.sh --dry-run: leaves isolated XDG paths untouched"
+else
+  fail "setup.sh --dry-run: unexpectedly created files"
+fi
+
+printf '\n=== SUMMARY: %d passed, %d failed ===\n' "$PASS_COUNT" "$FAIL_COUNT"
+[ "$FAIL_COUNT" -eq 0 ]
