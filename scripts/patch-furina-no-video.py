@@ -76,15 +76,16 @@ def _load_safe_extra_css(css_path: str) -> str:
     # Strip CSS comments and compact newlines cleanly for payload size
     css = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
     # Injected styles have no stylesheet URL to resolve sibling assets against.
-    def inline_webp(match):
+    def inline_image(match):
         asset = os.path.join(os.path.dirname(css_path), match.group(1))
         if os.path.islink(asset) or not os.path.isfile(asset):
             raise RuntimeError(f"Missing or unsafe CSS asset: {asset}")
         with open(asset, "rb") as image:
             encoded = base64.b64encode(image.read()).decode("ascii")
-        return f'url("data:image/webp;base64,{encoded}")'
+        subtype = "svg+xml" if asset.endswith(".svg") else "webp"
+        return f'url("data:image/{subtype};base64,{encoded}")'
 
-    css = re.sub(r'url\("([\w.-]+\.webp)"\)', inline_webp, css)
+    css = re.sub(r'url\("([\w.-]+\.(?:webp|svg))"\)', inline_image, css)
     lines = [ln.strip() for ln in css.splitlines() if ln.strip()]
     return " ".join(lines)
 
@@ -230,26 +231,43 @@ def patch_core_js(furina_dir: str) -> None:
         src = src.replace(main_hook, main_hook + "\n      " + ornament_hook, 1)
 
     # Delegate once so newly mounted editors work and theme switches detach it.
-    if "window.__agyItachiInput" not in src:
+    if "window.__agyComposerInput" not in src:
+        src = re.sub(
+            r"\n    const spinEye = st\.bubbleName.*?delete window\.__agyItachiInput;\n    }\n",
+            "", src, count=1, flags=re.DOTALL,
+        )
         anchor = extra_rx.search(src)
         if not anchor:
             raise RuntimeError("Missing composer input hook anchor in engine/core.js")
         input_hook = """
-    const spinEye = st.bubbleName === 'Itachi' && st.inputStyle !== 'minimal';
-    if (spinEye && !window.__agyItachiInput) {
-      window.__agyItachiInput = event => {
+    const ornament = st.inputStyle === 'minimal' ? '' : st.bubbleName;
+    if (window.__agyComposerInput?.ornament !== ornament && window.__agyComposerInput) {
+      document.removeEventListener('input', window.__agyComposerInput, true);
+      delete window.__agyComposerInput;
+    }
+    if (!window.__agyComposerInput && (ornament === 'Itachi' || ornament === '1-Liz')) {
+      const pulses = new WeakMap();
+      window.__agyComposerInput = event => {
         const editor = event.target;
         if (!(editor instanceof HTMLElement) ||
             !(editor.isContentEditable || editor.matches('textarea'))) return;
         const frame = editor.closest('.surface-composer');
         if (!frame) return;
+        if (ornament === '1-Liz') {
+          if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+          pulses.get(frame)?.cancel();
+          pulses.set(frame, frame.animate([
+            { transform: 'scale(.66, .36)', opacity: .86 },
+            { transform: 'scale(1, 1)', opacity: 1, offset: .24 },
+            { transform: 'scale(1.06, .12)', opacity: .76 }
+          ], { pseudoElement: '::before', duration: 480, easing: 'ease-out' }));
+          return;
+        }
         const angle = parseFloat(frame.style.getPropertyValue('--itachi-turn')) || 0;
         frame.style.setProperty('--itachi-turn', (angle + 120) + 'deg');
       };
-      document.addEventListener('input', window.__agyItachiInput, true);
-    } else if (!spinEye && window.__agyItachiInput) {
-      document.removeEventListener('input', window.__agyItachiInput, true);
-      delete window.__agyItachiInput;
+      window.__agyComposerInput.ornament = ornament;
+      document.addEventListener('input', window.__agyComposerInput, true);
     }
 """
         src = src[:anchor.end()] + input_hook + src[anchor.end():]

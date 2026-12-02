@@ -1,122 +1,159 @@
-/* 1-Liz Royal Stage Deluxe CSS — zero live blur and zero relational selectors */
-/* The host owns the composer frame and its two ornament pseudo-elements. */
-.surface-composer:focus-within {
-  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.42), 0 0 0 1px #fb7185 !important;
-}
-
-.surface-composer-card {
-  position: relative;
-  box-shadow: inset 0 1px 0 rgba(254, 240, 138, 0.16) !important;
-}
-
-@keyframes lizFocusLight {
-  from { background-position: 100% 50%; }
-  to { background-position: 0% 50%; }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .surface-composer:focus-within .surface-composer-card::after {
-    content: "";
-    position: absolute;
-    inset: 0 12px auto;
-    height: 1px;
-    pointer-events: none;
-    background: linear-gradient(90deg, transparent 30%, #fde8b4 50%, transparent 70%) 0 50% / 300% 100%;
-    animation: lizFocusLight 850ms ease-out;
-  }
-}
-
 .agy-user-bubble-frame {
-  background: rgba(251, 113, 133, 0.38) !important;
-  box-shadow: none !important;
+  padding: 1px !important;
+  border-radius: 21px 21px 6px 21px !important;
+  box-shadow: 0 5px 18px rgba(20, 9, 34, 0.42) !important;
+  transition: box-shadow 220ms ease !important;
+}
+
+.agy-user-bubble-frame:hover {
+  box-shadow: 0 6px 24px rgba(14, 8, 28, 0.52), 0 0 18px rgba(213, 43, 75, 0.30), 0 0 24px rgba(246, 207, 155, 0.16) !important;
+}
+
+.agy-user-bubble-frame::before {
+  max-width: calc(100% - 14px);
+  filter: drop-shadow(0 2px 5px rgba(10, 6, 24, 0.45));
+}
+
+.agy-user-bubble-frame::after {
+  display: none;
 }
 
 .agy-user-bubble {
-  box-shadow: inset 0 1px 0 rgba(254, 240, 138, 0.14) !important;
+  border-radius: 20px 20px 5px 20px !important;
+  padding: 11px 22px !important;
+  box-shadow: inset 0 1px rgba(255, 232, 208, 0.18), inset 0 -3px rgba(34, 10, 34, 0.20) !important;
 }
 
+/* Stage mic crest, symmetrical filigree line, and satin corner stays clear of prose. */
 .agy-shell [data-testid="agent-response"] {
-  background: linear-gradient(150deg, rgba(22, 14, 36, 0.93) 0%, rgba(13, 14, 32, 0.95) 60%, rgba(10, 12, 28, 0.96) 100%) !important;
-  border-color: rgba(167, 139, 250, 0.24) !important;
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.22) !important;
+  padding: 34px 22px 22px !important;
+  border: 1px solid transparent !important;
+  border-radius: 22px 22px 22px 7px !important;
+  color: #f6f0ea !important;
+  background:
+    url("1-liz-mic.svg") center top 5px / 32px auto no-repeat padding-box,
+    linear-gradient(90deg, transparent, #bdabe6 28%, transparent 38% 62%, #f6cf9b 72%, transparent)
+      center 18px / min(176px, 82%) 1px no-repeat padding-box,
+    url("1-liz-satin.svg") right bottom / 206px auto no-repeat padding-box,
+    radial-gradient(ellipse 190px 68px at 50% 0, rgba(168, 126, 238, 0.20), transparent 72%) padding-box,
+    linear-gradient(122deg, #252c48, #181d32 48%, #1f223b) padding-box,
+    linear-gradient(115deg, #e8cfa6, #8a6c9e 28%, #4b426d 65%, #b8b0e2) border-box !important;
+  box-shadow: inset 0 1px rgba(246, 228, 255, 0.10), 0 8px 24px rgba(11, 7, 32, 0.34) !important;
 }
 
 .agy-shell [data-testid="agent-response"] :is(h1, h2) {
-  color: #fff3e0 !important;
+  color: #fff4e4 !important;
   text-shadow: none !important;
 }
 
+.agy-shell [data-testid="agent-response"] h2 {
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(246, 207, 155, 0.18);
+}
+
 .agy-shell [data-testid="agent-response"] :is(h3, h4) {
-  color: #fda4af !important;
+  color: #f7b2c4 !important;
 }
 
 .agy-shell [data-testid="agent-response"] strong {
-  color: #ffe4e6 !important;
+  color: #fce6cb !important;
 }
 
 .agy-shell [data-testid="agent-response"] a {
-  color: #c4b5fd !important;
-  text-decoration-color: rgba(244, 114, 152, 0.55) !important;
+  color: #cbbaff !important;
+  text-decoration-color: rgba(246, 207, 155, 0.48) !important;
 }
 
 .agy-shell [data-testid="agent-response"] a:hover {
-  color: #fda4af !important;
+  color: #ffd9b8 !important;
 }
 
 .agy-shell [data-testid="agent-response"] :not(pre) > code {
-  background: rgba(167, 139, 250, 0.10) !important;
-  border: 1px solid rgba(251, 113, 133, 0.26) !important;
-  color: #ffe4e6 !important;
+  background: rgba(189, 171, 230, 0.13) !important;
+  border: 1px solid rgba(246, 207, 155, 0.28) !important;
+  color: #fce7cf !important;
   border-radius: 5px !important;
   padding: 1px 5px !important;
 }
 
 .agy-shell [data-testid="agent-response"] pre {
-  background: linear-gradient(160deg, rgba(14, 12, 30, 0.86) 0%, rgba(8, 10, 24, 0.90) 100%) !important;
-  border: 1px solid rgba(167, 139, 250, 0.26) !important;
-  border-radius: 10px !important;
-  box-shadow: inset 0 1px 0 rgba(254, 240, 138, 0.10) !important;
+  background:
+    linear-gradient(90deg, #d52b4b, #f6cf9b 50%, #bdabe6) center top / 100% 2px no-repeat padding-box,
+    linear-gradient(160deg, rgba(16, 15, 36, 0.90) 0%, rgba(9, 11, 26, 0.94) 100%) padding-box !important;
+  border: 1px solid rgba(189, 171, 230, 0.24) !important;
+  border-radius: 6px 12px 10px 10px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 204, 0.10), 0 4px 14px rgba(8, 6, 22, 0.30) !important;
 }
 
 .agy-shell [data-testid="agent-response"] blockquote {
-  border-left: 3px solid #f43f5e !important;
-  background: rgba(244, 63, 94, 0.08) !important;
-  border-radius: 0 8px 8px 0 !important;
-  padding: 6px 12px !important;
+  margin-inline-start: 0;
+  border-left: 3px double #e87a96 !important;
+  border-radius: 0 10px 10px 0 !important;
+  padding: 9px 14px 9px 34px !important;
+  background:
+    linear-gradient(135deg, transparent 49%, #ffbeab 50%) 11px 11px / 6px 6px no-repeat,
+    linear-gradient(225deg, transparent 49%, #f6cf9b 50%) 17px 11px / 6px 6px no-repeat,
+    linear-gradient(45deg, transparent 49%, #d52b4b 50%) 11px 17px / 6px 6px no-repeat,
+    linear-gradient(315deg, transparent 49%, #831730 50%) 17px 17px / 6px 6px no-repeat,
+    radial-gradient(circle, rgba(246, 207, 155, 0.24) 0%, transparent 72%) 7px 7px / 20px 20px no-repeat,
+    linear-gradient(90deg, rgba(213, 43, 75, 0.16), rgba(189, 171, 230, 0.05) 55%, transparent) !important;
 }
 
 .agy-shell [data-testid="agent-response"] hr {
   border: none !important;
-  height: 1px !important;
-  background: linear-gradient(90deg, transparent, rgba(251, 113, 133, 0.55), rgba(254, 240, 138, 0.50), rgba(167, 139, 250, 0.55), transparent) !important;
+  height: 11px !important;
+  background:
+    linear-gradient(135deg, transparent 36%, #f6cf9b 37% 44%, #d52b4b 45% 55%, #f6cf9b 56% 63%, transparent 64%) center / 11px 11px no-repeat,
+    linear-gradient(90deg, transparent, rgba(189, 171, 230, 0.56) 38%, transparent 45% 55%, rgba(246, 207, 155, 0.58) 62%, transparent) center / 100% 1px no-repeat !important;
+}
+
+.agy-shell [data-testid="agent-response"] table {
+  border-collapse: collapse;
+  border: 1px solid rgba(189, 171, 230, 0.22) !important;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.agy-shell [data-testid="agent-response"] th {
+  background: linear-gradient(90deg, rgba(72, 34, 58, 0.72), rgba(40, 32, 68, 0.72)) !important;
+  color: #fce6cb !important;
+  border-bottom: 1px solid rgba(246, 207, 155, 0.34) !important;
+}
+
+.agy-shell [data-testid="agent-response"] td {
+  border-color: rgba(189, 171, 230, 0.14) !important;
+}
+
+.agy-shell [data-testid="agent-response"] tbody tr:nth-child(even) {
+  background: rgba(189, 171, 230, 0.04) !important;
 }
 
 .agy-button-custom.border.border-border {
-  background: linear-gradient(135deg, rgba(56, 18, 42, 0.68) 0%, rgba(28, 20, 56, 0.68) 100%) !important;
-  border-color: rgba(251, 113, 133, 0.44) !important;
-  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.35), 0 0 12px rgba(244, 63, 94, 0.24) !important;
+  background: linear-gradient(135deg, rgba(64, 22, 46, 0.72) 0%, rgba(30, 22, 60, 0.72) 100%) !important;
+  border-color: rgba(246, 207, 155, 0.38) !important;
+  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.35), 0 0 12px rgba(213, 43, 75, 0.22) !important;
 }
 
 .agy-button-custom.border.border-border:hover {
-  border-color: rgba(254, 240, 138, 0.55) !important;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45), 0 0 18px rgba(244, 63, 94, 0.40) !important;
+  border-color: rgba(255, 228, 176, 0.62) !important;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45), 0 0 18px rgba(213, 43, 75, 0.36), 0 0 14px rgba(189, 171, 230, 0.22) !important;
 }
 
 .agy-shell .bg-sidebar a:hover {
-  box-shadow: inset 2px 0 0 rgba(251, 113, 133, 0.72) !important;
+  box-shadow: inset 2px 0 0 rgba(246, 207, 155, 0.72) !important;
 }
 
 .agy-shell [data-agy-greeting]::after {
-  color: #fff5f7 !important;
-  text-shadow: 0 2px 18px rgba(244, 63, 94, 0.45), 0 1px 6px rgba(167, 139, 250, 0.35), 0 2px 8px rgba(0, 0, 0, 0.85) !important;
+  color: #fff6f2 !important;
+  text-shadow: 0 2px 18px rgba(213, 43, 75, 0.42), 0 1px 6px rgba(189, 171, 230, 0.38), 0 2px 8px rgba(0, 0, 0, 0.85) !important;
 }
 
 .agy-shell ::selection {
-  background: rgba(244, 63, 94, 0.40) !important;
-  color: #fff1f2 !important;
+  background: rgba(213, 43, 75, 0.42) !important;
+  color: #fff6f2 !important;
 }
 
 .agy-shell .overflow-y-auto::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, rgba(244, 63, 94, 0.48), rgba(167, 139, 250, 0.48)) !important;
+  background: linear-gradient(180deg, rgba(213, 43, 75, 0.48), rgba(246, 207, 155, 0.44), rgba(189, 171, 230, 0.48)) !important;
   border-radius: 9999px !important;
 }

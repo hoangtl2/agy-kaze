@@ -1,79 +1,192 @@
+<div align="center">
+
 # agy-kaze
 
-Bộ điều phối siêu gọn cho **Antigravity Desktop trên Fedora Linux** (chỉ giữ tinh gọn lớp wrapper, không chép code hay video upstream vào Git):
+**Giao diện chat tùy biến cho Antigravity Desktop trên Linux**
 
-- **Lớp 1 — [furinamikuvn/antigravity-custom-theme-mod](https://github.com/furinamikuvn/antigravity-custom-theme-mod):**
-  Ảnh nền tĩnh trên Fedora, hiệu ứng kính mờ pre-bake, **khung nhập liệu kính mờ**, Boot HUD (màn hình khởi động + voice), Sketch Reveal, Custom Greeting và nút `Custom theme` (chạy daemon Rust qua `systemd --user`).
-- **Lớp 2 — [eosglyph/agy-claude-studio](https://github.com/eosglyph/agy-claude-studio) (Minimal Overlay):**
-  Chỉ bật mặc định 3 điểm nhấn trên khung chat: **con cua pixel Clawd** (`mascot: "crab"`), **thanh kéo suy luận ChatGPT Starry Nebula** (`Low / Medium / High / XHigh`), và **con trỏ gõ mượt** (`smoothCaret: true`). Tắt toàn bộ nền đặc, dock phải, thống kê và auto-relaunch để hòa hợp với lớp 1.
-- **Lớp 3 — `agy-kaze`:**
-  Cài đặt an toàn theo commit/SHA-256 đã pin, cập nhật chủ động không mất `theme_config.json` / `user_media/`, quay lui tức thì (`rollback.sh`), và gắn cờ `--remote-debugging-port=0` vào launcher desktop.
+Ảnh nền tĩnh nhẹ nhàng, hai bộ preset thiết kế riêng (**1-Liz** & **Itachi**), kết hợp các điểm nhấn chọn lọc từ Claude Studio.
 
----
+[![Linux](https://img.shields.io/badge/Linux-systemd--user-242d40?style=for-the-badge&logo=linux&logoColor=f0d28a)](#cài-lần-đầu)
+[![Rust](https://img.shields.io/badge/Rust-daemon-242d40?style=for-the-badge&logo=rust&logoColor=ffab86)](#phát-triển-và-ghi-nhận)
+[![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B-242d40?style=for-the-badge&logo=nodedotjs&logoColor=8eda84)](#2-kiểm-tra-công-cụ)
+[![Python](https://img.shields.io/badge/Python-3-242d40?style=for-the-badge&logo=python&logoColor=ffd066)](#cài-lần-đầu)
+[![Bash](https://img.shields.io/badge/Bash-scripts-242d40?style=for-the-badge&logo=gnubash&logoColor=8cdfb0)](#cập-nhật)
+[![CSS](https://img.shields.io/badge/CSS-no%20live%20blur-242d40?style=for-the-badge&logo=css&logoColor=c0a6ff)](#preset-đi-kèm)
+[![MIT License](https://img.shields.io/badge/License-MIT-242d40?style=for-the-badge)](LICENSE)
 
-## Yêu cầu hệ thống (Fedora Linux)
+[Preset](#preset-đi-kèm) · [Cập nhật](#cập-nhật) · [Cài lần đầu](#cài-lần-đầu) · [Khắc phục sự cố](#khắc-phục-sự-cố) · [Gỡ cài đặt](#dữ-liệu-và-gỡ-cài-đặt)
 
-- `git`, `cargo` / `rustc`, `node >= 22`, `curl`, `sha256sum`, `jq`, `python3`, `flock`, `systemctl --user`.
-- Toàn bộ dữ liệu runtime được tách ra `~/.local/share/agy-kaze/`, nên di chuyển thư mục repo `agy-kaze` không làm hỏng dịch vụ nền.
+<br>
 
----
+![Hai preset 1-Liz và Itachi với ảnh nền và biểu tượng của từng bộ](docs/presets.webp)
 
-## Cách sử dụng
+</div>
 
-1. **Kiểm tra trước khi cài (không sửa hệ thống):**
-   ```bash
-   ./setup.sh --dry-run
-   ```
-2. **Cài đặt hoàn chỉnh (đóng hẳn Antigravity trước khi chạy):**
-   ```bash
-   ./setup.sh
-   ```
-   Sau khi cài xong, **mở Antigravity từ menu ứng dụng**.
-3. **Kiểm tra sức khỏe 4 tầng:**
-   ```bash
-   ./status.sh
-   ```
-4. **Cập nhật khi Antigravity hoặc 2 repo gốc có bản mới:**
-   - Sau khi lấy bản mới của agy-kaze, chạy lệnh dưới đây. Thay đổi CSS, ảnh, preset hoặc script patch sẽ tạo bản build Furina mới, kể cả khi pin upstream giữ nguyên.
-     ```bash
-     ./update.sh
-     ```
-   - Kéo bản mới nhất từ upstream (hiển thị diff & SHA-256 trước khi duyệt):
-     ```bash
-     ./update.sh --latest
-     ```
-     *(Thêm `--save-pin` nếu muốn lưu mốc mới vào `config/upstream.env`.)*
-5. **Quay lui về bản trước (chạy được hoàn toàn offline):**
-   ```bash
-   ./rollback.sh
-   ```
-6. **Gỡ cài đặt:**
-   ```bash
-   ./uninstall.sh          # Giữ lại ảnh/video & config cá nhân
-   ./uninstall.sh --purge  # Xóa sạch cả dữ liệu cá nhân (có hỏi xác nhận)
-   ```
-7. **Chạy bộ kiểm thử tự động cô lập:**
-   ```bash
-   ./tests/run-tests.sh
-   ```
+## Preset đi kèm
+
+| Preset | Concept | Điểm nhấn giao diện |
+| --- | --- | --- |
+| **1-Liz** *(mặc định)* | *Velvet Encore · Ruby & Champagne* | Ảnh nền sân khấu bokeh tím, khung nhập liệu viền ánh champagne–tím có **vương miện ruby** và **sóng âm sáng theo nhịp gõ**; thẻ trả lời gắn **micro sân khấu** và họa tiết **lụa satin**. |
+| **Itachi** | *Tsukuyomi · Trăng máu và đàn quạ* | Ảnh nền trăng máu tối giản, khung nhập liệu có **đàn quạ**, lông vũ và **Mangekyou Sharingan tự xoay theo nhịp gõ**; thẻ trả lời gắn huy hiệu **Susanoo** và **gia huy quạt Uchiha** ở khung trích dẫn. |
+
+Mở **Custom theme** ngay trong Antigravity để chuyển nhanh giữa `1-Liz`, `Itachi` hoặc ảnh nền cá nhân của bạn.
+
+### Vì sao dùng agy-kaze?
+
+- **Nhẹ và ổn định trên Linux / Wayland:** chỉ dùng ảnh nền tĩnh (loại bỏ video MP4 gây đen màn hình), không dùng `backdrop-filter: blur()` thời gian thực hay `:has()`, daemon Rust chạy gọn qua `systemd --user`.
+- **Phối hợp sạch hai lớp:** bộ máy theme [Furina](https://github.com/furinamikuvn/antigravity-custom-theme-mod) đi cùng 3 điểm nhấn chọn lọc của [Claude Studio](https://github.com/eosglyph/agy-claude-studio) (cua Clawd, thanh chọn mức suy luận, con trỏ mượt) được khóa guardrail chống xung đột.
+- **Cập nhật an toàn, quay lui offline:** pin phiên bản theo commit & SHA-256 trong [config/upstream.env](config/upstream.env), giữ nguyên preset và ảnh cá nhân, hỗ trợ `./rollback.sh` khi không có mạng và kiểm tra sức khỏe 4 tầng bằng `./status.sh`.
 
 ---
 
-## Lưu ý thực tế trên Fedora
+## Cập nhật
 
-- **Menu ứng dụng vs Terminal CLI:** `agy-kaze` chỉ gắn `--remote-debugging-port=0` vào `~/.local/share/applications/antigravity.desktop` và giữ nguyên `~/.local/bin/antigravity`. Nếu mở từ terminal, hãy chạy `antigravity --remote-debugging-port=0`.
-- **Chế độ nền an toàn trên Fedora Wayland (`niri` / hybrid GPU):** Khi build Furina, `agy-kaze` tự động loại bỏ toàn bộ video MP4 và vô hiệu hóa chế độ video (`scripts/patch-furina-no-video.py`), chỉ giữ nền **Ảnh tĩnh** để tránh lỗi giải mã phần cứng H.264 gây đen màn hình khi chuyển preset. Mặc định khi cài mới đặt `wpMode: "image"`, `sketchReveal: false`, `bootIntro: false` trong `~/.local/share/agy-kaze/data/theme_config.json`.
-- **Bộ gõ tiếng Việt (IBus / Fcitx5):** Nếu thấy `smoothCaret: true` làm mất gạch chân preedit hoặc lệch dấu khi gõ tiếng Việt, hãy đổi `"smoothCaret": false` trong `~/.gemini/antigravity/plugin_data/agy-claude-studio/config.json` (lần `./update.sh` sau sẽ vẫn giữ nguyên tùy chỉnh này của bạn).
-- **Checklist kiểm tra giao diện sau khi mở app:**
-  - Nền ảnh tĩnh + khung nhập liệu kính mờ của Furina hiển thị đầy đủ, không bị đen màn hình.
-  - Ở màn hình chào, kiểm tra ảnh nền, vương miện và Clawd. Thu hẹp cửa sổ rồi gõ tiếng Việt để kiểm tra dấu đang soạn và vị trí hai vật trang trí.
-  - Mở hội thoại có code và bảng. Các tin nhắn cũ có viền tĩnh. Khi đưa focus vào ô nhập, một vệt sáng ngắn xuất hiện nếu hệ thống cho phép chuyển động.
-  - Thanh kéo Effort chuyển mượt qua 4 mức `Low / Medium / High / XHigh`.
+> [!IMPORTANT]
+> Đóng hẳn Antigravity trước khi chạy `./update.sh` hoặc `./rollback.sh`, và chạy lệnh bằng đúng tài khoản đang dùng Antigravity.
+
+Mở terminal trong thư mục repo và chạy:
+
+```bash
+git pull --ff-only && ./update.sh
+```
+
+Mở lại Antigravity **từ menu ứng dụng**, rồi chạy `./status.sh` để kiểm tra 4 tầng kết nối. Bản cập nhật luôn giữ nguyên preset đang chọn và ảnh cá nhân.
+
+> [!TIP]
+> Nếu bạn đang tự sửa CSS hoặc preset trên máy, chỉ cần chạy riêng `./update.sh` để áp dụng các file cục bộ. Nếu Git báo xung đột khi kéo bản mới, hãy lưu thay đổi của bạn trước khi thử lại.
+
+<details>
+<summary><strong>Xem trước, cập nhật upstream hoặc quay lui</strong></summary>
+
+| Mục đích | Lệnh trong thư mục repo |
+| --- | --- |
+| So sánh bản đang cài và bản sắp cài | `./update.sh --dry-run` |
+| Xem và duyệt phiên bản mới từ Furina và Claude Studio | `./update.sh --latest` |
+| Lưu các phiên bản vừa duyệt cho lần cập nhật sau | `./update.sh --latest --save-pin` |
+| Quay về bản trước khi còn bản dự phòng, kể cả khi offline | `./rollback.sh` |
+
+Mặc định, script dùng phiên bản đã pin trong [config/upstream.env](config/upstream.env). Với `--latest`, hãy kiểm tra kỹ commit và mã SHA-256 trước khi xác nhận; thêm `--save-pin` để ghi mốc mới vào repo.
+
+</details>
 
 ---
 
-## Giấy phép & Ghi nhận
+## Cài lần đầu
 
-Phát hành theo giấy phép **MIT** (xem [LICENSE](LICENSE)), xây dựng trên hai dự án mã nguồn mở MIT:
-- [furinamikuvn/antigravity-custom-theme-mod](https://github.com/furinamikuvn/antigravity-custom-theme-mod)
-- [eosglyph/agy-claude-studio](https://github.com/eosglyph/agy-claude-studio)
+### 1. Chuẩn bị môi trường Linux
+
+Cài sẵn **Antigravity Desktop** và mở terminal trong phiên desktop có `systemd --user`. Fedora Workstation là môi trường đã kiểm thử đầy đủ; các bản phân phối Linux khác dùng `systemd --user` đều chạy chung script khi cài đủ các công cụ bên dưới.
+
+Chọn nhóm phù hợp (chỉ dùng `sudo` cho trình quản lý gói):
+
+<details>
+<summary><strong>Ubuntu · Debian · Linux Mint · Pop!_OS</strong> — APT</summary>
+
+```bash
+sudo apt update
+sudo apt install build-essential git curl ca-certificates jq python3 util-linux coreutils
+```
+
+Nếu chưa có Rust hoặc Node.js 22+, cài thêm theo bước 2. Một số bản Ubuntu LTS và Debian mặc định dùng Node.js cũ hơn 22.
+
+</details>
+
+<details>
+<summary><strong>Fedora Workstation</strong> — DNF</summary>
+
+```bash
+sudo dnf install gcc git curl ca-certificates jq python3 util-linux coreutils rust cargo nodejs
+```
+
+Nếu bạn tự quản lý Rust hoặc Node.js (qua `rustup`, `nvm`, ...), có thể bỏ hai gói tương ứng khỏi lệnh trên.
+
+</details>
+
+<details>
+<summary><strong>Arch Linux · EndeavourOS · Manjaro</strong> — pacman</summary>
+
+Lệnh sau đồng thời cập nhật gói hệ thống. Nếu đã dùng `rustup`, bỏ `rust` khỏi danh sách.
+
+```bash
+sudo pacman -Syu --needed base-devel git curl ca-certificates jq python util-linux coreutils rust nodejs
+```
+
+</details>
+
+<details>
+<summary><strong>Linux khác có systemd</strong></summary>
+
+Cài các gói tương đương bằng trình quản lý gói của hệ điều hành: Bash, Git, `curl`, `jq`, Python 3, GNU `coreutils`, `util-linux`, trình liên kết C, Rust/Cargo và Node.js 22+. Antigravity phải chạy trong cùng phiên người dùng với dịch vụ theme.
+
+</details>
+
+### 2. Kiểm tra công cụ
+
+```bash
+node --version
+rustc --version
+cargo --version
+systemctl --user is-system-running
+```
+
+- **Node.js từ 22 trở lên:** nếu thiếu hoặc quá cũ, cài bản LTS cho Linux theo [hướng dẫn Node.js](https://nodejs.org/en/download).
+- **Rust stable và Cargo:** nếu thiếu, cài theo [hướng dẫn rustup](https://rustup.rs/) hoặc chạy `rustup update stable`, rồi mở lại terminal để kiểm tra.
+- **`systemd --user`:** script chấp nhận trạng thái `running` hoặc `degraded` miễn kết nối được với phiên người dùng.
+
+### 3. Cài đặt và kích hoạt
+
+```bash
+git clone https://github.com/hoangtl2/agy-kaze.git
+cd agy-kaze
+./setup.sh --dry-run
+```
+
+Bước `--dry-run` hiển thị đường dẫn và phiên bản sẽ cài mà không sửa hệ thống. Khi đã sẵn sàng, **đóng hẳn Antigravity** rồi chạy:
+
+```bash
+./setup.sh
+```
+
+Mở lại Antigravity **từ menu ứng dụng**, chọn **Custom theme → 1-Liz hoặc Itachi** (mặc định khi cài mới là **1-Liz**), rồi chạy `./status.sh` để xác nhận kết nối.
+
+---
+
+## Khắc phục sự cố
+
+| Hiện tượng | Cách xử lý |
+| --- | --- |
+| Thiếu công cụ khi cập nhật | Xem lại [Cài lần đầu](#cài-lần-đầu), bổ sung gói theo bản Linux đang dùng rồi chạy lại `./update.sh`. |
+| Theme chưa hiện hoặc báo `stale_port_file` | Thoát hẳn Antigravity, mở lại từ menu ứng dụng rồi chạy `./status.sh`. Nếu thiếu launcher người dùng, mở bằng `antigravity --remote-debugging-port=0`. |
+| Không kết nối được `systemd --user` | Mở terminal ngay trong phiên desktop của tài khoản chạy Antigravity. Kiểm tra bằng `systemctl --user status antigravity-custom-theme.service`. |
+| Sửa CSS mà Furina lại clone và build | Mã bản build gồm commit Furina và mã kiểm tra của preset, ảnh, CSS và script patch. Script tự dùng lại bản đã build khi mã khớp và đủ file. |
+| Gõ tiếng Việt bị lệch dấu với IBus/Fcitx5 | Đặt `"smoothCaret": false` trong file cấu hình Claude Studio bên dưới rồi mở lại ứng dụng (`./update.sh` sẽ giữ nguyên tùy chỉnh này). |
+| Cập nhật bị gián đoạn và yêu cầu phục hồi | Đóng hẳn Antigravity rồi chạy `./rollback.sh` trong thư mục repo. |
+
+---
+
+## Dữ liệu và gỡ cài đặt
+
+| Dữ liệu | Đường dẫn mặc định |
+| --- | --- |
+| Preset đang dùng | `~/.local/share/agy-kaze/data/theme_config.json` |
+| Ảnh cá nhân | `~/.local/share/agy-kaze/data/user_media/` |
+| Tùy chọn Claude Studio | `~/.gemini/antigravity/plugin_data/agy-claude-studio/config.json` |
+| Launcher được thêm cờ kết nối | `~/.local/share/applications/antigravity.desktop` |
+
+Đóng hẳn Antigravity trước khi gỡ cài đặt:
+
+```bash
+./uninstall.sh          # Gỡ cài đặt và giữ lại dữ liệu cá nhân
+./uninstall.sh --purge  # Xóa sạch cả dữ liệu cá nhân (có hỏi xác nhận)
+```
+
+---
+
+## Phát triển và ghi nhận
+
+- Preset được khai báo trong [config/custom-themes.json](config/custom-themes.json), mã pin upstream trong [config/upstream.env](config/upstream.env), ảnh và CSS trong [assets/](assets/).
+- Chạy `./tests/run-tests.sh` để chạy bộ kiểm thử tự động trong môi trường cô lập.
+- [Furina](https://github.com/furinamikuvn/antigravity-custom-theme-mod) cung cấp bộ máy theme nền; `agy-kaze` dùng ảnh tĩnh và chạy dịch vụ qua `systemd --user`.
+- [Claude Studio](https://github.com/eosglyph/agy-claude-studio) bổ sung cua Clawd, thanh chọn mức suy luận và con trỏ gõ mượt.
+
+Mã nguồn `agy-kaze` được phát hành theo [giấy phép MIT](LICENSE).

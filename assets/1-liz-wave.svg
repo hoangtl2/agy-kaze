@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 246 24">
+  <defs>
+    <linearGradient id="light" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#9e9cf5"/>
+      <stop offset=".36" stop-color="#d7cef7"/>
+      <stop offset=".72" stop-color="#f6cf9b"/>
+      <stop offset="100%" stop-color="#f27c98"/>
+    </linearGradient>
+    <g id="bars" stroke="url(#light)" stroke-width="2" stroke-linecap="butt">
+      <path d="M4 12H23M28 11v2M33 9v6M38 7v10M43 10v4M48 11v2M53 8v8M58 6v12M63 2v20M68 5v14M73 9v6M78 6v12M83 8v8M88 10v4M93 11v2"/>
+    </g>
+    <path id="tipstar" d="M0-3L.8-.8 3 0 .8.8 0 3-.8.8-3 0-.8-.8Z" fill="#ffe7bd"/>
+  </defs>
+  <use href="#bars"/><use href="#bars" transform="translate(246) scale(-1 1)"/>
+  <use href="#tipstar" transform="translate(5 12)"/>
+  <use href="#tipstar" transform="translate(241 12)"/>
+</svg>

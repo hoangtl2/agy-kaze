@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 30">
+  <path fill="#171b2e" d="M1 5L17 15 25 0 33 15 49 5 39 25 25 30 11 25Z"/>
+  <defs>
+    <g id="blade">
+      <path fill="#f2cf94" d="M1 5L19 17 14 17 20 22 11 20Z"/>
+      <path fill="#fff4da" d="M1 5L14 17 19 17Z"/>
+      <path fill="#b28257" d="M1 5L11 20 14 17Z"/>
+      <path fill="#c8d5ed" d="M10 22L25 26V29L13 25Z M12 7L18 13 16 13Z"/>
+      <path fill="#ffe8be" d="M5 10L7 12 5 14 3 12Z" opacity=".9"/>
+    </g>
+  </defs>
+  <use href="#blade"/><use href="#blade" transform="translate(50) scale(-1 1)"/>
+  <path fill="none" stroke="#bdabe6" stroke-width=".9" stroke-opacity=".8" d="M13 24.5Q25 28.5 37 24.5"/>
+  <path fill="#f8e3b6" d="M25 0L32 15 25 25 18 15Z"/>
+  <path fill="#d52b4b" d="M25 5L30 15 25 22 20 15Z"/>
+  <path fill="#ffbeab" d="M25 5L24 14 20 15Z"/>
+  <path fill="#7a122a" d="M24 14L30 15 25 22Z"/>
+  <circle cx="23.6" cy="11.2" r="1.05" fill="#fff7eb"/>
+</svg>
