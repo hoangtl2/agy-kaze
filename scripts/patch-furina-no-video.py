@@ -107,12 +107,13 @@ def patch_themes_json(furina_dir: str, custom_themes_path: str = "", custom_asse
             cfg["wallpaperVideo"] = ""
             if cfg.get("mediaType") == "video" or "mediaType" in cfg:
                 cfg["mediaType"] = "image"
-            extra_file = cfg.pop("extraCssFile", "")
-            if extra_file:
-                resolved_css = _resolve_extra_css_path(
-                    extra_file, furina_dir, custom_themes_path, custom_assets_dir
-                )
-                cfg["extraCss"] = _load_safe_extra_css(resolved_css)
+            for field in ("extraCss", "composerCss"):
+                css_file = cfg.pop(field + "File", "")
+                if css_file:
+                    resolved_css = _resolve_extra_css_path(
+                        css_file, furina_dir, custom_themes_path, custom_assets_dir
+                    )
+                    cfg[field] = _load_safe_extra_css(resolved_css)
 
     out = json.dumps(merged, indent=2, ensure_ascii=False) + "\n"
     # Validate serialized JSON parses cleanly before writing
@@ -210,6 +211,12 @@ def patch_core_js(furina_dir: str) -> None:
         if not extra_rx.search(src):
             raise RuntimeError("Could not locate styleEl.textContent closing anchor in engine/core.js")
         src = extra_rx.sub("\n      ${mainTheme.extraCss || ''}" + r"\1", src, count=1)
+
+    # The composer follows the selected bubble, including in mixed presets.
+    ornament_hook = "${st.inputStyle !== 'minimal' ? (bubbleTheme.composerCss || '') : ''}"
+    if ornament_hook not in src:
+        main_hook = "${mainTheme.extraCss || ''}"
+        src = src.replace(main_hook, main_hook + "\n      " + ornament_hook, 1)
 
     atomic_write_text(core_path, src)
     node_check(core_path)

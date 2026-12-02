@@ -1,0 +1,36 @@
+/* A dedicated crest above the controls. Both ornaments stay inside the frame. */
+.surface-composer {
+  padding-top: 28px !important;
+}
+
+.surface-composer::after {
+  top: 3px;
+  bottom: auto;
+  left: calc(50% - 12px);
+  width: 24px;
+  height: 24px;
+  opacity: 1;
+  border-radius: 50%;
+  background-color: #24131c;
+  box-shadow: 0 0 0 1px #f4d6bd, 0 2px 4px #160c14aa;
+}
+
+.surface-composer::before {
+  top: 2px;
+  left: 12px;
+  width: 80px;
+  height: 24px;
+  transform-origin: center left;
+}
+
+/* A single turn of the eye when the composer receives focus. */
+@media (prefers-reduced-motion: no-preference) {
+  .surface-composer:focus-within::after {
+    animation: itachi-eye-turn 480ms ease-out;
+  }
+}
+
+@keyframes itachi-eye-turn {
+  from { rotate: -120deg; }
+  to { rotate: 0deg; }
+}

@@ -1,0 +1,71 @@
+/* Angular lacquer frame with a pale edge like the rim of the moon. */
+.surface-composer:focus-within {
+  box-shadow: 0 0 0 1px #f37b84, 0 5px 20px #100c10 !important;
+}
+
+.agy-user-bubble-frame {
+  border-radius: 3px 14px 3px 14px !important;
+  box-shadow: 0 3px 12px #100b0e88 !important;
+}
+
+.agy-user-bubble {
+  border-radius: 2px 13px 2px 13px !important;
+}
+
+.agy-shell [data-testid="agent-response"] {
+  background: linear-gradient(115deg, #211d22f5, #161519f5 70%) !important;
+  border-color: #57434b !important;
+  border-inline-start: 2px solid #b74c5c !important;
+  border-radius: 3px 12px 12px 3px !important;
+}
+
+.agy-shell [data-testid="agent-response"] :is(h1, h2, strong) {
+  color: #f7e6da !important;
+}
+
+.agy-shell [data-testid="agent-response"] :is(h3, h4, a) {
+  color: #ffa6ae !important;
+}
+
+.agy-shell [data-testid="agent-response"] blockquote {
+  margin-inline-start: 0;
+  border-inline-start: 3px double #ed828c !important;
+  /* The Uchiha fan is painted in the quote gutter, clear of the text. */
+  background:
+    radial-gradient(circle at 50% 100%, #e25968 6px, transparent 6.6px) 10px 10px / 14px 7px no-repeat,
+    radial-gradient(circle at 50% 0, #efe2d6 6px, transparent 6.6px) 10px 18px / 14px 7px no-repeat,
+    linear-gradient(#efe2d6, #efe2d6) 16px 22px / 2px 6px no-repeat,
+    linear-gradient(90deg, #472a34, transparent) !important;
+  padding: 8px 14px 8px 34px !important;
+}
+
+.agy-shell [data-testid="agent-response"] :not(pre) > code {
+  color: #ffd1c5 !important;
+  background: #38262e !important;
+  border-radius: 3px;
+  padding: 1px 4px;
+}
+
+.agy-shell [data-testid="agent-response"] pre {
+  background: #141317 !important;
+  border: 1px solid #4f4149 !important;
+  border-top: 2px solid #875361 !important;
+  border-radius: 4px 9px 4px 4px !important;
+}
+
+.agy-shell [data-testid="agent-response"] hr {
+  height: 9px !important;
+  border: 0 !important;
+  background: linear-gradient(135deg, transparent 30%, #cf797e 31% 46%, transparent 47% 53%, #cf797e 54% 69%, transparent 70%) center / 16px 7px no-repeat,
+    linear-gradient(90deg, transparent, #98606b 45%, transparent 49% 51%, #98606b 55%, transparent) center / 100% 1px no-repeat !important;
+}
+
+.agy-shell [data-testid="agent-response"] th {
+  background: #38262d !important;
+  color: #ffe7da !important;
+}
+
+.agy-shell ::selection {
+  background: #834251 !important;
+  color: #fff5ef !important;
+}
