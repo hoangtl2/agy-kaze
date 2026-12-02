@@ -1,0 +1,74 @@
+/* One continuous velvet stage across the toolbar and editor. */
+.surface-composer {
+  --liz-rim: linear-gradient(115deg, #9caec6, #5c6180 24%, #f6cf9b 50%, #7d68ad 75%, #cbb6f7);
+  padding: 14px 0 0 !important;
+  border: 1px solid transparent !important;
+  border-radius: 24px !important;
+  background:
+    radial-gradient(ellipse 170px 52px at 50% 0, rgba(246, 207, 155, 0.18), transparent 72%) padding-box,
+    radial-gradient(ellipse 96px 32px at 50% 2px, rgba(213, 43, 75, 0.16), transparent 74%) padding-box,
+    linear-gradient(116deg, #25273a, #161b2b 45%, #20233c) padding-box,
+    var(--liz-rim) border-box !important;
+  box-shadow: inset 0 0 0 3px rgba(247, 211, 255, 0.05), 0 10px 28px rgba(9, 7, 30, 0.44) !important;
+  transition: box-shadow 220ms ease !important;
+}
+
+.surface-composer:focus-within {
+  --liz-rim: linear-gradient(110deg, #d6e2f4, #9aa6c4 22%, #ffe8bc 48%, #f48ca3 64%, #cbb8ff);
+  background:
+    radial-gradient(ellipse 190px 58px at 50% 0, rgba(255, 224, 174, 0.24), transparent 72%) padding-box,
+    radial-gradient(ellipse 110px 36px at 50% 2px, rgba(213, 43, 75, 0.22), transparent 74%) padding-box,
+    linear-gradient(116deg, #282a40, #171c2e 45%, #222542) padding-box,
+    var(--liz-rim) border-box !important;
+  box-shadow: inset 0 0 0 3px rgba(255, 232, 200, 0.08), 0 6px 26px rgba(172, 113, 228, 0.22), 0 0 20px rgba(213, 43, 75, 0.20) !important;
+}
+
+.surface-composer-card {
+  border: 0 !important;
+  border-radius: 0 0 23px 23px !important;
+  background: linear-gradient(90deg, transparent, rgba(246, 207, 155, 0.24) 16%, rgba(220, 194, 255, 0.22) 84%, transparent)
+    center top / 96% 1px no-repeat !important;
+  box-shadow: none !important;
+  caret-color: #f6cf9b;
+}
+
+.surface-composer :is([data-testid="project-selector-trigger"], [data-testid="branch-pill-trigger"], [aria-label="Select Environment"]) {
+  box-shadow: none !important;
+  border-color: rgba(214, 175, 240, 0.24) !important;
+}
+
+/* Animate the sound bars independently of the tiara on input. */
+.surface-composer::before {
+  left: 5%;
+  top: -12px;
+  width: 90%;
+  height: 24px;
+  background: url("1-liz-wave.svg") center / contain no-repeat;
+  opacity: .76;
+  transform: scaleY(.12);
+  transform-origin: center;
+}
+
+.surface-composer::after {
+  top: -15px;
+  bottom: auto;
+  left: calc(50% - 25px);
+  width: 50px;
+  height: 30px;
+  background: url("1-liz-tiara.svg") center / contain no-repeat;
+  filter: drop-shadow(0 2px 6px rgba(10, 6, 24, 0.55));
+  transform: none;
+  opacity: 1;
+  z-index: 31;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .surface-composer::after {
+    transition: transform 240ms ease, filter 240ms ease;
+  }
+
+  .surface-composer:focus-within::after {
+    transform: translateY(-1px) scale(1.04);
+    filter: drop-shadow(0 2px 8px rgba(246, 207, 155, 0.42)) drop-shadow(0 0 10px rgba(213, 43, 75, 0.36));
+  }
+}
