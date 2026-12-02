@@ -1,36 +1,66 @@
-/* A dedicated crest above the controls. Both ornaments stay inside the frame. */
+/* Mount the eye on the rim, within the host's 16px top margin. */
 .surface-composer {
-  padding-top: 28px !important;
+  padding: 15px 1px 1px !important;
+  border-radius: 18px !important;
+  background: linear-gradient(115deg, #38212a, #251920 52%, #1c191e) !important;
+  box-shadow: inset 0 0 0 1px #974959, 0 8px 24px #0006 !important;
+}
+
+.surface-composer:focus-within {
+  box-shadow: inset 0 0 0 1px #ec6773, 0 8px 24px #0006 !important;
+}
+
+.surface-composer-card {
+  background: linear-gradient(115deg, #1b181d, #151519) !important;
+  border: 0 !important;
+  border-radius: 12px 12px 17px 17px !important;
+  box-shadow: inset 0 1px #ffffff0d !important;
+}
+
+.surface-composer :is([data-testid="project-selector-trigger"], [data-testid="branch-pill-trigger"], [aria-label="Select Environment"]) {
+  box-shadow: none !important;
+}
+
+/* Three crows and paired feathers sit in the same clearance as the eye. */
+.surface-composer::before {
+  top: -15px;
+  left: 3%;
+  width: 94%;
+  height: 30px;
+  transform: none;
+  opacity: .94;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 276 30'%3E%3Cdefs%3E%3Cpath id='raven' d='M1 2Q12 4 18 13L22 12Q25 10 27 12L32 14L26 15Q21 20 15 19L6 24L8 19L3 20L11 15L5 11L9 11L3 6L7 7Z M18 13Q21 6 29 2L26 7L28 6L23 13'/%3E%3C/defs%3E%3Cg fill='%23210e19' stroke='%23e4a19a' stroke-width='1' stroke-linejoin='round'%3E%3Cuse href='%23raven' transform='translate%2847 1%29'/%3E%3Cuse href='%23raven' transform='translate%2821 10%29 scale%28.63%29'/%3E%3Cuse href='%23raven' transform='translate%28218 3%29 scale%28.82%29'/%3E%3C/g%3E%3Cg id='quill' fill='%23da6c79'%3E%3Cpath d='M120 15L84 8L108 16L99 16L113 19Z'/%3E%3Cpath fill='%23f0b5a5' d='M119 15L84 8L111 15Z'/%3E%3C/g%3E%3Cuse href='%23quill' transform='translate%28276%29 scale%28-1 1%29'/%3E%3Cpath fill='%23ed9a85' d='M199 14l4-2-3 4-5 1z M250 18l7-3-4 4z M12 12l4-2-2 3z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.surface-composer:focus-within::before {
+  opacity: 1;
+}
+
+.surface-composer-card :is(textarea, [contenteditable="true"]) {
+  caret-color: #ff8b92;
 }
 
 .surface-composer::after {
-  top: 3px;
+  top: -13px;
   bottom: auto;
-  left: calc(50% - 12px);
-  width: 24px;
-  height: 24px;
+  left: calc(50% - 13px);
+  width: 26px;
+  height: 26px;
+  z-index: 31;
   opacity: 1;
   border-radius: 50%;
-  background-color: #24131c;
-  box-shadow: 0 0 0 1px #f4d6bd, 0 2px 4px #160c14aa;
+  background-color: #20191e;
+  box-shadow: 0 0 0 2px #20191e;
 }
 
-.surface-composer::before {
-  top: 2px;
-  left: 12px;
-  width: 80px;
-  height: 24px;
-  transform-origin: center left;
+.surface-composer:focus-within::after {
+  box-shadow: 0 0 0 2px #20191e, 0 0 18px #ff405eaa;
 }
 
-/* A single turn of the eye when the composer receives focus. */
+/* CSS retargets the turn smoothly during bursts of typing. */
 @media (prefers-reduced-motion: no-preference) {
-  .surface-composer:focus-within::after {
-    animation: itachi-eye-turn 480ms ease-out;
+  .surface-composer::after {
+    rotate: var(--itachi-turn, 0deg);
+    transition: rotate 320ms ease-out;
   }
-}
-
-@keyframes itachi-eye-turn {
-  from { rotate: -120deg; }
-  to { rotate: 0deg; }
 }

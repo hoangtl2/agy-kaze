@@ -1,22 +1,37 @@
-/* Angular lacquer frame with a pale edge like the rim of the moon. */
-.surface-composer:focus-within {
-  box-shadow: 0 0 0 1px #f37b84, 0 5px 20px #100c10 !important;
-}
-
 .agy-user-bubble-frame {
-  border-radius: 3px 14px 3px 14px !important;
+  border-radius: 14px 14px 5px 14px !important;
   box-shadow: 0 3px 12px #100b0e88 !important;
 }
 
+/* Keep the host's Mangekyo ornament in a separate text gutter. */
+.agy-user-bubble-frame::after {
+  top: 10px;
+  left: 10px;
+  width: 19px;
+  height: 19px;
+  opacity: 1;
+}
+
+.agy-user-bubble-frame::before {
+  max-width: calc(100% - 16px);
+}
+
 .agy-user-bubble {
-  border-radius: 2px 13px 2px 13px !important;
+  padding-left: 35px !important;
+  border-radius: 13px 13px 4px 13px !important;
 }
 
 .agy-shell [data-testid="agent-response"] {
-  background: linear-gradient(115deg, #211d22f5, #161519f5 70%) !important;
-  border-color: #57434b !important;
-  border-inline-start: 2px solid #b74c5c !important;
-  border-radius: 3px 12px 12px 3px !important;
+  --crest-width: 36px;
+  padding: calc(var(--crest-width) + 4px) 16px 16px !important;
+  background:
+    url("itachi-susanoo.webp") center top 4px / var(--crest-width) auto no-repeat,
+    linear-gradient(90deg, transparent, #653e39 30%, transparent 38% 62%, #653e39 70%, transparent)
+      center calc(var(--crest-width) * .56) / min(144px, 88%) 1px no-repeat,
+    linear-gradient(110deg, #251c22, #18161b 65%) !important;
+  border-color: #694043 !important;
+  box-shadow: inset 0 1px #cf704a55, 0 4px 16px #0003 !important;
+  border-radius: 14px !important;
 }
 
 .agy-shell [data-testid="agent-response"] :is(h1, h2, strong) {
