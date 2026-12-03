@@ -448,7 +448,7 @@ assert_eq "true" "$(jq -r '.["1-Liz"].isOrnament' "$FTEST/themes/themes.json")" 
 assert_eq "false" "$(jq -r '.["1-Liz"] | has("extraCssFile")' "$FTEST/themes/themes.json")" "patch-no-video: resolves extraCssFile"
 jq -e '.["1-Liz"].extraCss | length > 100' "$FTEST/themes/themes.json" >/dev/null \
   && ok "patch-no-video: inlines extraCss into themes.json" || fail "patch-no-video: extraCss inline"
-if python3 - "$FTEST/themes/themes.json" "$REPO_ROOT/assets/itachi-rim.svg" "$REPO_ROOT/assets/itachi-amaterasu.svg" "$REPO_ROOT/assets/itachi-crow-rig.webp" <<'PY'
+if python3 - "$FTEST/themes/themes.json" "$REPO_ROOT/assets/itachi-rim.svg" "$REPO_ROOT/assets/itachi-amaterasu.svg" "$REPO_ROOT/assets/itachi-mangekyo.svg" "$REPO_ROOT/assets/itachi-crow-rig.webp" <<'PY'
 import base64
 import json
 from pathlib import Path
@@ -493,7 +493,7 @@ class Observer {
   disconnect() { live.observers.delete(this); }
 }
 const composer = {querySelector() { return [...live.flames][0]; }, append(el) { live.flames.add(el); }};
-const host = {closest() { return composer; }, dataset: {animation:'typing'}, append(el) { live.rigs.add(el); }};
+const host = {closest() { return composer; }, dataset: {animation:'typing'}, append(...nodes) { nodes.forEach(el => live.rigs.add(el)); }};
 const context = {
   window: {}, syncTitleBarOverlay() {}, MutationObserver: Observer,
   setTimeout(fn) { live.timers.add(fn); return fn; },
@@ -504,7 +504,7 @@ const context = {
   }; },
   document: {
     querySelectorAll() { return [host]; },
-    createElement() { return {dataset:{}, append() {}, setAttribute() {}, remove() { live.rigs.delete(this); live.flames.delete(this); }}; },
+    createElement() { return {dataset:{}, addEventListener(type, fn) { this[type] = fn; }, removeEventListener(type) { delete this[type]; }, append() {}, setAttribute() {}, remove() { live.rigs.delete(this); live.flames.delete(this); }}; },
     addEventListener() {}, removeEventListener() {}
   }
 };
@@ -514,7 +514,11 @@ for (const [bubbleName,inputStyle,count] of [
   ['Itachi','sync',1], ['Itachi','minimal',0]
 ]) {
   context.window.applyFixtureTheme({bubbleName,inputStyle}, '', {}, {});
-  for (const resources of Object.values(live)) assert.equal(resources.size,count);
+  if (count) [...live.rigs].find(el => el.className === 'itachi-crow-hit').click({stopPropagation() {}});
+  for (const [key, resources] of Object.entries(live)) {
+    const expected = {rigs: 3, timers: 2}[key] || 1;
+    assert.equal(resources.size, count * expected);
+  }
 }
 JS
 then

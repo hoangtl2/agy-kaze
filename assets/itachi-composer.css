@@ -69,7 +69,7 @@
   width: 26px;
   height: 26px;
   z-index: 31;
-  transform: none;
+  transform: rotate(0deg);
   transform-origin: center;
   opacity: .80;
   border-radius: 50%;
@@ -164,17 +164,18 @@
 @media (prefers-reduced-motion: no-preference) {
   .surface-composer {
     --itachi-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --itachi-ignition: cubic-bezier(0.22, 0.61, 0.36, 1);
   }
 
   .surface-composer::after {
     transition-property: transform, opacity;
-    transition-timing-function: var(--itachi-ease-out);
-    transition-duration: 160ms;
+    transition-timing-function: var(--itachi-ignition);
+    transition-duration: 650ms;
   }
 
   .surface-composer:focus-within::after {
-    transform: rotate(40deg);
-    transition-duration: 240ms;
+    transform: rotate(360deg);
+    transition-duration: 1.7s;
   }
 
   .itachi-crow {
@@ -271,16 +272,22 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .itachi-amaterasu {
-    transition: transform 160ms var(--itachi-ease-out), opacity 160ms var(--itachi-ease-out);
+    transition: transform 450ms var(--itachi-ignition), opacity 450ms var(--itachi-ignition);
   }
-  .surface-composer:focus-within .itachi-amaterasu,
-  .itachi-amaterasu[data-flame="smolder"] { transition-duration: 240ms; }
+  .surface-composer:focus-within .itachi-amaterasu {
+    transition-duration: 1.5s;
+    transition-delay: 150ms;
+  }
+  .itachi-amaterasu[data-flame="smolder"] {
+    transition-duration: 1.1s;
+    transition-delay: 0ms;
+  }
   .itachi-amaterasu[data-flame="smolder"] > span {
     animation: itachi-ash-sway 2.1s cubic-bezier(.45,0,.55,1) infinite alternate;
   }
   .itachi-amaterasu[data-flame="smolder"] .ash-right { animation-direction: alternate-reverse; animation-duration: 1.85s; }
   .itachi-amaterasu[data-flame="smolder"] .ash-embers { animation: itachi-ash-rise 2.2s cubic-bezier(.45,0,.55,1) infinite; }
-  .itachi-amaterasu[data-flame="flare"] { animation: itachi-ash-ignite 180ms var(--itachi-ease-out) 1; }
+  .itachi-amaterasu[data-flame="flare"] { animation: itachi-ash-ignite 950ms var(--itachi-ignition) 1; }
   @keyframes itachi-ash-sway {
     from { transform: scaleY(.96) skewX(-2deg); }
     to { transform: scaleY(1.02) skewX(2deg); }
@@ -295,5 +302,43 @@
     0% { transform: translateX(-50%) scaleY(.55); }
     65% { transform: translateX(-50%) scaleY(1.06); opacity: 1; }
     100% { transform: translateX(-50%) scaleY(1); opacity: .96; }
+  }
+}
+
+.itachi-crow-hit {
+  position: absolute;
+  left: calc(42px - var(--crow-size) * .76);
+  bottom: -2px;
+  width: calc(var(--crow-size) * .74);
+  height: calc(var(--crow-size) * .88);
+  z-index: 11;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.itachi-mangekyo {
+  position: absolute;
+  left: calc(42px - var(--crow-size) * .248);
+  bottom: calc(-2px + var(--crow-size) * .777);
+  width: calc(var(--crow-size) * .5);
+  height: calc(var(--crow-size) * .5);
+  transform: translate(-50%, 50%) scale(1);
+  z-index: 12;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  background: url("itachi-mangekyo.svg") center / contain no-repeat;
+  box-shadow: 0 0 14px 2px rgba(225,24,48,.58), 0 0 26px rgba(170,12,32,.34);
+}
+.itachi-mangekyo[data-active] { opacity: 1; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .itachi-mangekyo[data-active] {
+    animation: itachi-pupil-cast 1050ms cubic-bezier(.23,1,.32,1) forwards;
+  }
+  @keyframes itachi-pupil-cast {
+    0% { transform: translate(-50%, 50%) scale(.16) rotate(-75deg); opacity: 0; }
+    17% { transform: translate(-50%, 50%) scale(1.05) rotate(0deg); opacity: 1; }
+    70% { transform: translate(-50%, 50%) scale(1) rotate(55deg); opacity: 1; }
+    100% { transform: translate(-50%, 50%) scale(1.12) rotate(80deg); opacity: 0; }
   }
 }
