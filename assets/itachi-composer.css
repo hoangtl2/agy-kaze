@@ -63,4 +63,43 @@
     rotate: var(--itachi-turn, 0deg);
     transition: rotate 320ms ease-out;
   }
+
+  .agy-shell .ag-cs-crab::before {
+    transition: transform 240ms ease, filter 240ms ease;
+  }
+
+  .surface-composer:focus-within .ag-cs-crab::before {
+    transform: translateY(-1.5px) scale(1.04);
+    filter: drop-shadow(0 2px 8px rgba(239, 82, 100, 0.45));
+  }
+}
+
+/* Itachi's perched Sharingan crow alongside Clawd crab. */
+.agy-shell .ag-cs-crab::before {
+  content: "";
+  position: absolute;
+  left: -18px;
+  bottom: -2px;
+  width: 58px;
+  height: 56px;
+  pointer-events: none;
+  background: url("itachi-crow-pet.webp") center bottom / contain no-repeat;
+  filter: drop-shadow(0 2px 6px rgba(10, 6, 12, 0.65));
+  transform-origin: center bottom;
+}
+
+.agy-shell .ag-cs-crab-sprite {
+  filter: drop-shadow(0 2px 6px rgba(176, 34, 54, 0.28));
+}
+
+.agy-shell .ag-cs-crab-strip::after {
+  background: #e2b8be !important;
+}
+
+@media (max-width: 540px) {
+  .agy-shell .ag-cs-crab::before {
+    left: -6px;
+    width: 46px;
+    height: 44px;
+  }
 }
