@@ -239,3 +239,61 @@
     --crow-size: 60px;
   }
 }
+
+.itachi-amaterasu {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  width: 128px;
+  height: 28px;
+  transform: translateX(-50%) scaleY(.55);
+  transform-origin: center bottom;
+  opacity: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+.itachi-amaterasu > span {
+  position: absolute;
+  inset: 0;
+  background: url("itachi-amaterasu.svg") center / contain no-repeat;
+  transform-origin: center bottom;
+}
+.ash-left { clip-path: inset(5px 50% 0 0); }
+.ash-right { clip-path: inset(5px 0 0 50%); }
+.ash-embers { clip-path: inset(0 0 23px); }
+.surface-composer:focus-within .itachi-amaterasu,
+.itachi-amaterasu:is([data-flame="smolder"], [data-flame="flare"]) {
+  transform: translateX(-50%) scaleY(1);
+  opacity: .82;
+}
+.surface-composer .itachi-amaterasu[data-flame="smolder"] { opacity: .92; }
+.surface-composer .itachi-amaterasu[data-flame="flare"] { opacity: .96; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .itachi-amaterasu {
+    transition: transform 160ms var(--itachi-ease-out), opacity 160ms var(--itachi-ease-out);
+  }
+  .surface-composer:focus-within .itachi-amaterasu,
+  .itachi-amaterasu[data-flame="smolder"] { transition-duration: 240ms; }
+  .itachi-amaterasu[data-flame="smolder"] > span {
+    animation: itachi-ash-sway 2.1s cubic-bezier(.45,0,.55,1) infinite alternate;
+  }
+  .itachi-amaterasu[data-flame="smolder"] .ash-right { animation-direction: alternate-reverse; animation-duration: 1.85s; }
+  .itachi-amaterasu[data-flame="smolder"] .ash-embers { animation: itachi-ash-rise 2.2s cubic-bezier(.45,0,.55,1) infinite; }
+  .itachi-amaterasu[data-flame="flare"] { animation: itachi-ash-ignite 180ms var(--itachi-ease-out) 1; }
+  @keyframes itachi-ash-sway {
+    from { transform: scaleY(.96) skewX(-2deg); }
+    to { transform: scaleY(1.02) skewX(2deg); }
+  }
+  @keyframes itachi-ash-rise {
+    0%, 100% { opacity: 0; }
+    0% { transform: translateY(3px); }
+    40% { opacity: .85; }
+    100% { transform: translateY(-2px); }
+  }
+  @keyframes itachi-ash-ignite {
+    0% { transform: translateX(-50%) scaleY(.55); }
+    65% { transform: translateX(-50%) scaleY(1.06); opacity: 1; }
+    100% { transform: translateX(-50%) scaleY(1); opacity: .96; }
+  }
+}

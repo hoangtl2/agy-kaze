@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 28">
+  <defs>
+    <linearGradient id="coal" x2=".3" y2="1">
+      <stop stop-color="#1a0a13"/>
+      <stop offset="1" stop-color="#0c060b"/>
+    </linearGradient>
+  </defs>
+  <!-- Broken ash lines catch only the windward edges of the ink. -->
+  <g fill="url(#coal)" stroke="#df485c" stroke-width=".55" stroke-linejoin="miter">
+    <path d="M49 23Q40 24 32 21L21 20 27 19Q17 17 12 12L21 15Q12 9 10 5Q19 12 24 12L21 8Q30 16 34 15Q30 11 30 6Q34 13 40 15L38 10Q43 14 45 18Z"/>
+    <path d="M80 23Q86 17 85 12L89 16Q95 12 94 6Q98 10 93 16Q103 12 107 5Q107 10 102 14L115 9Q110 15 100 18L109 17Q99 22 89 21Z"/>
+  </g>
+  <g fill="#0c060b">
+    <path d="M24 15Q33 22 43 21L39 18 41 20Q33 19 24 15Z"/>
+    <path d="M87 21Q97 19 101 15L97 17 98 14Z"/>
+  </g>
+  <g fill="none" stroke="#f39ca0" stroke-width=".45">
+    <path d="M14 9L21 13M30.8 8.6Q32 12 34 13.5M42 16L45 20"/>
+    <path d="M95 9Q95 12 93 14M102 13L106 8M96 21L100 20"/>
+  </g>
+  <!-- A separate top strip lets CSS lift the three splinters together. -->
+  <g fill="#913341" stroke="#df485c" stroke-width=".25">
+    <path d="M22 4L19 1l4 2zM37 3l-1-2 2 1zM100 4l3-3-1 3z"/>
+  </g>
+</svg>
