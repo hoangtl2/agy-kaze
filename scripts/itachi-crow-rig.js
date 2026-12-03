@@ -68,10 +68,28 @@ function mountItachiCrowRig(root = document) {
       }
       composer.append(flame);
     }
-    const entry = {rig, flame, composer, timer: 0, state: ''};
+    const hit = document.createElement('span');
+    const mangekyo = document.createElement('span');
+    hit.className = 'itachi-crow-hit';
+    mangekyo.className = 'itachi-mangekyo';
+    for (const el of [hit, mangekyo]) el.setAttribute('aria-hidden', 'true');
+    const entry = {rig, flame, composer, hit, mangekyo, mangekyoTimer: 0, timer: 0, state: ''};
+    entry.stopPointer = event => event.stopPropagation();
+    entry.cast = event => {
+      event.stopPropagation();
+      clearTimeout(entry.mangekyoTimer);
+      if (mangekyo.dataset.active) {
+        delete mangekyo.dataset.active;
+        void mangekyo.offsetWidth; // Commit the reset before replaying the same CSS animation.
+      }
+      mangekyo.dataset.active = '1';
+      entry.mangekyoTimer = setTimeout(() => delete mangekyo.dataset.active, motion.matches ? 1050 : 900);
+    };
+    hit.addEventListener('pointerdown', entry.stopPointer);
+    hit.addEventListener('click', entry.cast);
     hosts.set(host, entry);
     setPose(host, entry);
-    host.append(rig);
+    host.append(rig, hit, mangekyo);
   }
 
   function detach(host, entry) {
@@ -81,6 +99,11 @@ function mountItachiCrowRig(root = document) {
       if ([...hosts.values()].some(other => other.flame === entry.flame)) syncFlame(entry.flame);
       else entry.flame.remove();
     }
+    clearTimeout(entry.mangekyoTimer);
+    entry.hit.removeEventListener('click', entry.cast);
+    entry.hit.removeEventListener('pointerdown', entry.stopPointer);
+    entry.hit.remove();
+    entry.mangekyo.remove();
     entry.rig.remove();
   }
 

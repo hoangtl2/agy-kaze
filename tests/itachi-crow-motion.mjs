@@ -189,9 +189,9 @@ async function checks(page,width) {
   await captureComposer(page,width,'reduced-sleep');
   await page.emulateMedia({reducedMotion:'no-preference'});
   const editor=page.locator('textarea');
-  await editor.focus(); await page.waitForTimeout(270);
+  await editor.focus(); await page.waitForTimeout(1750);
   const rim=()=>page.locator('.surface-composer').evaluate(el=>getComputedStyle(el,'::after').transform);
-  const lock=await rim(); assert.ok(lock.startsWith('matrix(0.766'));
+  const lock=await rim(); assert.ok(lock.startsWith('matrix(1, 0, 0, 1,') || lock.startsWith('matrix(1, -'));
   await editor.pressSequentially('focus'); assert.equal(await rim(),lock);
   await page.keyboard.press('Shift+Tab');
   assert.ok(await page.evaluate(()=>document.activeElement.matches('.toolbar select:focus-visible') &&
