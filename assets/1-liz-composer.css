@@ -71,4 +71,43 @@
     transform: translateY(-1px) scale(1.04);
     filter: drop-shadow(0 2px 8px rgba(246, 207, 155, 0.42)) drop-shadow(0 0 10px rgba(213, 43, 75, 0.36));
   }
+
+  .agy-shell .ag-cs-crab::before {
+    transition: transform 240ms ease, filter 240ms ease;
+  }
+
+  .surface-composer:focus-within .ag-cs-crab::before {
+    transform: translateY(-2px) scale(1.05);
+    filter: drop-shadow(0 2px 8px rgba(246, 207, 155, 0.45)) drop-shadow(0 0 8px rgba(213, 43, 75, 0.30));
+  }
+}
+
+/* Liz stage kitty companion perched alongside Clawd crab. */
+.agy-shell .ag-cs-crab::before {
+  content: "";
+  position: absolute;
+  left: -16px;
+  bottom: -2px;
+  width: 56px;
+  height: 56px;
+  pointer-events: none;
+  background: url("1-liz-mascot.webp") center bottom / contain no-repeat;
+  filter: drop-shadow(0 2px 6px rgba(12, 8, 28, 0.58));
+  transform-origin: center bottom;
+}
+
+.agy-shell .ag-cs-crab-sprite {
+  filter: drop-shadow(0 2px 6px rgba(213, 43, 75, 0.25));
+}
+
+.agy-shell .ag-cs-crab-strip::after {
+  background: #f6cf9b !important;
+}
+
+@media (max-width: 540px) {
+  .agy-shell .ag-cs-crab::before {
+    left: -6px;
+    width: 44px;
+    height: 44px;
+  }
 }

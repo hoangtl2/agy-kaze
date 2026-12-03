@@ -26,8 +26,8 @@
 
 | Preset | Concept | Điểm nhấn giao diện |
 | --- | --- | --- |
-| **1-Liz** *(mặc định)* | *Velvet Encore · Ruby & Champagne* | Ảnh nền sân khấu bokeh tím, khung nhập liệu viền ánh champagne–tím có **vương miện ruby** và **sóng âm sáng theo nhịp gõ**; thẻ trả lời gắn **micro sân khấu** và họa tiết **lụa satin**. |
-| **Itachi** | *Tsukuyomi · Trăng máu và đàn quạ* | Ảnh nền trăng máu tối giản, khung nhập liệu có **đàn quạ**, lông vũ và **Mangekyou Sharingan tự xoay theo nhịp gõ**; thẻ trả lời gắn huy hiệu **Susanoo** và **gia huy quạt Uchiha** ở khung trích dẫn. |
+| **1-Liz** *(mặc định)* | *Velvet Encore · Ruby & Champagne* | Ảnh nền sân khấu bokeh tím, khung nhập liệu viền ánh champagne–tím có **vương miện ruby** và **sóng âm sáng theo nhịp gõ**, thêm **mèo hoàng gia sân khấu** đậu cạnh cua Clawd; thẻ trả lời gắn **micro sân khấu** và họa tiết **lụa satin**. |
+| **Itachi** | *Tsukuyomi · Trăng máu và đàn quạ* | Ảnh nền trăng máu tối giản, khung nhập liệu có **đàn quạ**, lông vũ và **Mangekyou Sharingan tự xoay theo nhịp gõ**, thêm **quạ mắt Sharingan** đậu cạnh cua Clawd; thẻ trả lời gắn huy hiệu **Susanoo** và **gia huy quạt Uchiha** ở khung trích dẫn. |
 
 Mở **Custom theme** ngay trong Antigravity để chuyển nhanh giữa `1-Liz`, `Itachi` hoặc ảnh nền cá nhân của bạn.
 
