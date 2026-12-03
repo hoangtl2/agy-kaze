@@ -1,34 +1,22 @@
-.agy-user-bubble-frame {
-  border-radius: 14px 14px 5px 14px !important;
-  box-shadow: 0 3px 12px #100b0e88 !important;
-}
-
-/* Keep the host's Mangekyo ornament in a separate text gutter. */
-.agy-user-bubble-frame::after {
-  top: 10px;
-  left: 10px;
-  width: 19px;
-  height: 19px;
-  opacity: 1;
+/* Furina selects the corner with the bubble preset, independently of the page. */
+.agy-user-bubble {
+  padding-left: 26px !important;
 }
 
 .agy-user-bubble-frame::before {
   max-width: calc(100% - 16px);
-}
-
-.agy-user-bubble {
-  padding-left: 35px !important;
-  border-radius: 13px 13px 4px 13px !important;
+  transition: none;
 }
 
 .agy-shell [data-testid="agent-response"] {
-  --crest-width: 36px;
-  padding: calc(var(--crest-width) + 4px) 16px 16px !important;
+  --crest-width: 24px;
+  color: #f7efeb !important;
+  padding: 30px 16px 18px !important;
   background:
     url("itachi-susanoo.webp") center top 4px / var(--crest-width) auto no-repeat,
     linear-gradient(90deg, transparent, #653e39 30%, transparent 38% 62%, #653e39 70%, transparent)
       center calc(var(--crest-width) * .56) / min(144px, 88%) 1px no-repeat,
-    linear-gradient(110deg, #251c22, #18161b 65%) !important;
+    linear-gradient(110deg, #282027, #211c20 60%, #1c191d) !important;
   border-color: #694043 !important;
   box-shadow: inset 0 1px #cf704a55, 0 4px 16px #0003 !important;
   border-radius: 14px !important;
@@ -43,7 +31,8 @@
 }
 
 .agy-shell [data-testid="agent-response"] blockquote {
-  margin-inline-start: 0;
+  margin-inline: 0;
+  color: #cdbec2;
   border-inline-start: 3px double #ed828c !important;
   /* The Uchiha fan is painted in the quote gutter, clear of the text. */
   background:
@@ -54,7 +43,7 @@
   padding: 8px 14px 8px 34px !important;
 }
 
-.agy-shell [data-testid="agent-response"] :not(pre) > code {
+.agy-shell [data-testid="agent-response"] code:not(pre code) {
   color: #ffd1c5 !important;
   background: #38262e !important;
   border-radius: 3px;
@@ -62,6 +51,10 @@
 }
 
 .agy-shell [data-testid="agent-response"] pre {
+  padding: 12px !important;
+  overflow-x: auto;
+  white-space: pre;
+  font: .9rem/1.5 ui-monospace, monospace;
   background: #141317 !important;
   border: 1px solid #4f4149 !important;
   border-top: 2px solid #875361 !important;
@@ -71,8 +64,8 @@
 .agy-shell [data-testid="agent-response"] hr {
   height: 9px !important;
   border: 0 !important;
-  background: linear-gradient(135deg, transparent 30%, #cf797e 31% 46%, transparent 47% 53%, #cf797e 54% 69%, transparent 70%) center / 16px 7px no-repeat,
-    linear-gradient(90deg, transparent, #98606b 45%, transparent 49% 51%, #98606b 55%, transparent) center / 100% 1px no-repeat !important;
+  background: linear-gradient(135deg, transparent 30%, #b26b77 31% 46%, transparent 47% 53%, #b26b77 54% 69%, transparent 70%) center / 16px 7px no-repeat,
+    linear-gradient(90deg, transparent, #92536188 45%, transparent 49% 51%, #92536188 55%, transparent) center / 100% 1px no-repeat !important;
 }
 
 .agy-shell [data-testid="agent-response"] th {
@@ -83,4 +76,41 @@
 .agy-shell ::selection {
   background: #834251 !important;
   color: #fff5ef !important;
+}
+
+.agy-shell [data-testid="agent-response"] a {
+  text-decoration: underline !important;
+  text-underline-offset: .17em;
+}
+
+.agy-shell [data-testid="agent-response"] a:hover {
+  color: #ffe0d9 !important;
+}
+
+.agy-shell [data-testid="agent-response"] :is(th, td) {
+  font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid #514149 !important;
+}
+
+/* Limit continuous reading only. The host table wrappers own horizontal scrolling. */
+.agy-shell [data-testid="agent-response"] :is(p, li, blockquote) {
+  max-width: 72ch;
+  font-size: 1rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.agy-shell [data-testid="agent-response"] :is(h1, h2, h3, h4) {
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.agy-shell [data-testid="agent-response"] pre code {
+  font: inherit;
+}
+
+.agy-shell :is(.bg-sidebar a, [data-testid="agent-response"] a, .agy-button-custom):focus-visible,
+.surface-composer :is([data-testid="project-selector-trigger"], [data-testid="branch-pill-trigger"], [aria-label="Select Environment"]):focus-visible {
+  outline: 2px solid #ec6773 !important;
+  outline-offset: 2px;
 }

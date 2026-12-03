@@ -1,5 +1,26 @@
+/* This sheet follows the selected bubble even when the reading preset changes. */
+.agy-user-bubble-frame {
+  padding: 1px !important;
+  border-radius: 18px 18px 6px 18px !important;
+  box-shadow: 0 3px 12px #100b0e66 !important;
+}
+
+.agy-user-bubble-frame::after {
+  top: 2px;
+  left: 2px;
+  width: 26px;
+  height: 26px;
+  opacity: 1;
+}
+
+.agy-user-bubble {
+  padding: 10px 18px 10px 28px !important;
+  border-radius: 17px 17px 5px 17px !important;
+}
+
 /* One continuous velvet stage across the toolbar and editor. */
 .surface-composer {
+  container: agy-composer / inline-size;
   --liz-rim: linear-gradient(115deg, #9caec6, #5c6180 24%, #f6cf9b 50%, #7d68ad 75%, #cbb6f7);
   padding: 14px 0 0 !important;
   border: 1px solid transparent !important;
@@ -10,7 +31,6 @@
     linear-gradient(116deg, #25273a, #161b2b 45%, #20233c) padding-box,
     var(--liz-rim) border-box !important;
   box-shadow: inset 0 0 0 3px rgba(247, 211, 255, 0.05), 0 10px 28px rgba(9, 7, 30, 0.44) !important;
-  transition: box-shadow 220ms ease !important;
 }
 
 .surface-composer:focus-within {
@@ -20,7 +40,7 @@
     radial-gradient(ellipse 110px 36px at 50% 2px, rgba(213, 43, 75, 0.22), transparent 74%) padding-box,
     linear-gradient(116deg, #282a40, #171c2e 45%, #222542) padding-box,
     var(--liz-rim) border-box !important;
-  box-shadow: inset 0 0 0 3px rgba(255, 232, 200, 0.08), 0 6px 26px rgba(172, 113, 228, 0.22), 0 0 20px rgba(213, 43, 75, 0.20) !important;
+  box-shadow: inset 0 0 0 1px #f6cf9b, 0 6px 20px #100c2355 !important;
 }
 
 .surface-composer-card {
@@ -33,6 +53,7 @@
 }
 
 .surface-composer :is([data-testid="project-selector-trigger"], [data-testid="branch-pill-trigger"], [aria-label="Select Environment"]) {
+  transition: none !important;
   box-shadow: none !important;
   border-color: rgba(214, 175, 240, 0.24) !important;
 }
@@ -62,26 +83,6 @@
   z-index: 31;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .surface-composer::after {
-    transition: transform 240ms ease, filter 240ms ease;
-  }
-
-  .surface-composer:focus-within::after {
-    transform: translateY(-1px) scale(1.04);
-    filter: drop-shadow(0 2px 8px rgba(246, 207, 155, 0.42)) drop-shadow(0 0 10px rgba(213, 43, 75, 0.36));
-  }
-
-  .agy-shell .ag-cs-crab::before {
-    transition: transform 240ms ease, filter 240ms ease;
-  }
-
-  .surface-composer:focus-within .ag-cs-crab::before {
-    transform: translateY(-2px) scale(1.05);
-    filter: drop-shadow(0 2px 8px rgba(246, 207, 155, 0.45)) drop-shadow(0 0 8px rgba(213, 43, 75, 0.30));
-  }
-}
-
 /* Liz stage kitty companion perched alongside Clawd crab. */
 .agy-shell .ag-cs-crab::before {
   content: "";
@@ -93,7 +94,6 @@
   pointer-events: none;
   background: url("1-liz-mascot.webp") center bottom / contain no-repeat;
   filter: drop-shadow(0 2px 6px rgba(12, 8, 28, 0.58));
-  transform-origin: center bottom;
 }
 
 .agy-shell .ag-cs-crab-sprite {
@@ -104,7 +104,15 @@
   background: #f6cf9b !important;
 }
 
-@media (max-width: 540px) {
+/* Studio perches Clawd just above the editor card, in the toolbar row. */
+:is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > [data-testid="input-box-bottom-toolbar"],
+:is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] {
+  max-width: calc(100% - clamp(116px, 22cqi, 128px));
+  padding-inline-end: 4px;
+  flex-wrap: wrap;
+}
+
+@container agy-composer (max-width: 540px) {
   .agy-shell .ag-cs-crab::before {
     left: -6px;
     width: 44px;

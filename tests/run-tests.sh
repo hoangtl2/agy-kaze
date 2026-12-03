@@ -73,13 +73,36 @@ while IFS= read -r svgf; do
   fi
 done < <(find "$REPO_ROOT/assets" -name '*.svg' | sort)
 
-if [ -f "$REPO_ROOT/assets/1-liz-extra.css" ] && \
-   ! grep -q ':has(' "$REPO_ROOT/assets/1-liz-extra.css" && \
-   ! grep -Eiq 'backdrop-filter\s*:\s*[^;]*blur\(' "$REPO_ROOT/assets/1-liz-extra.css"; then
-  ok "extraCss zero :has() and zero live blur"
-else
-  fail "extraCss safety check"
-fi
+for css_file in "$REPO_ROOT"/assets/*.css; do
+  if python3 - "$css_file" <<'PY'
+from pathlib import Path
+import re
+import sys
+
+css = Path(sys.argv[1]).read_text(encoding="utf-8")
+if re.search(r":has\(", css, re.I):
+    sys.exit("Forbidden :has() selector")
+# Ignore punctuation in comments, strings (including image URLs), and escapes.
+literal = r'''/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\\.'''
+css = re.sub(literal, " ", css, flags=re.S)
+if re.search(r"backdrop-filter\s*:[^;{}]*\bblur\(", css, re.I):
+    sys.exit("Forbidden live backdrop blur")
+if re.search(r",\s*}", css):
+    sys.exit("Dangling comma before closing brace")
+depth = 0
+for brace in re.findall(r"[{}]", css):
+    depth += 1 if brace == "{" else -1
+    if depth < 0:
+        sys.exit("Unexpected closing brace")
+if depth:
+    sys.exit("Missing closing brace")
+PY
+  then
+    ok "CSS syntax, selector and blur guardrails: $(basename "$css_file")"
+  else
+    fail "CSS syntax, selector and blur guardrails: $(basename "$css_file")"
+  fi
+done
 
 if command -v shellcheck >/dev/null 2>&1; then
   if shellcheck -x "$REPO_ROOT"/*.sh "$REPO_ROOT"/scripts/*.sh; then
@@ -416,6 +439,21 @@ assert_eq "true" "$(jq -r '.["1-Liz"].isOrnament' "$FTEST/themes/themes.json")" 
 assert_eq "false" "$(jq -r '.["1-Liz"] | has("extraCssFile")' "$FTEST/themes/themes.json")" "patch-no-video: resolves extraCssFile"
 jq -e '.["1-Liz"].extraCss | length > 100' "$FTEST/themes/themes.json" >/dev/null \
   && ok "patch-no-video: inlines extraCss into themes.json" || fail "patch-no-video: extraCss inline"
+if python3 - "$REPO_ROOT/assets/itachi-rim.svg" "$FTEST/themes/themes.json" <<'PY'
+import base64
+import json
+from pathlib import Path
+import sys
+
+encoded = base64.b64encode(Path(sys.argv[1]).read_bytes()).decode("ascii")
+composer = json.loads(Path(sys.argv[2]).read_text())["Itachi"]["composerCss"]
+sys.exit(0 if f'url("data:image/svg+xml;base64,{encoded}")' in composer else 1)
+PY
+then
+  ok "patch-no-video: inlines the Itachi rim SVG into composerCss"
+else
+  fail "patch-no-video: Itachi composer rim"
+fi
 assert_eq "" "$(jq -r '.["1-Liz"].wallpaperVideo' "$FTEST/themes/themes.json")" "patch-no-video: 1-Liz has empty wallpaperVideo"
 assert_eq "" "$(jq -r '.["Gemini-chan Live"].wallpaperVideo' "$FTEST/themes/themes.json")" "patch-no-video: clears wallpaperVideo"
 assert_eq "image" "$(jq -r '.["Gemini-chan Live"].mediaType' "$FTEST/themes/themes.json")" "patch-no-video: sets mediaType=image"

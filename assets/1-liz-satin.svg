@@ -1,25 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 92" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 54" fill="none">
   <defs>
-    <linearGradient id="threadA" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop stop-color="#f6c0dc" stop-opacity="0"/>
-      <stop offset=".58" stop-color="#c4abfc" stop-opacity=".46"/>
-      <stop offset="1" stop-color="#ffddb5" stop-opacity=".78"/>
+    <linearGradient id="selvedge">
+      <stop stop-color="#bdabe6" stop-opacity="0"/>
+      <stop offset=".72" stop-color="#bdabe6" stop-opacity=".32"/>
+      <stop offset="1" stop-color="#f6cf9b" stop-opacity=".5"/>
     </linearGradient>
-    <linearGradient id="threadB" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop stop-color="#d52b4b" stop-opacity="0"/>
-      <stop offset=".55" stop-color="#f27c98" stop-opacity=".35"/>
-      <stop offset="1" stop-color="#f6cf9b" stop-opacity=".62"/>
-    </linearGradient>
-    <path id="spark" d="M0-6Q1-1 5 0Q1 1 0 6Q-1 1-5 0Q-1-1 0-6"/>
   </defs>
-  <path fill="#d52b4b" fill-opacity=".08" d="M36 92C165 88 242 94 300 36V92Z"/>
-  <path fill="#bf96ff" fill-opacity=".09" d="M0 92C142 86 243 98 300 24V92Z"/>
-  <path stroke="url(#threadA)" stroke-width="1.15" d="M0 92C142 86 243 98 302 22"/>
-  <path stroke="url(#threadB)" stroke-width="1" d="M84 92Q265 96 302 48"/>
-  <circle cx="282" cy="40" r="8" fill="#a78bfa" fill-opacity=".14"/>
-  <circle cx="262" cy="78" r="5" fill="#f43f5e" fill-opacity=".13"/>
-  <circle cx="235" cy="70" r="4" fill="#f6cf9b" fill-opacity=".12"/>
-  <use href="#spark" fill="#f6cf9b" transform="translate(274 63)"/>
-  <use href="#spark" fill="#d8c4ff" transform="translate(251 77) scale(.62)"/>
-  <use href="#spark" fill="#fda4af" transform="translate(288 49) scale(.46)"/>
+  <path fill="#b18ab9" fill-opacity=".10" d="M0 54Q146 53 180 16V54Z"/>
+  <path fill="#db8f9e" fill-opacity=".07" d="M55 54Q158 51 180 30V54Z"/>
+  <path stroke="url(#selvedge)" d="M0 53Q146 53 181 15M55 54Q158 51 181 29"/>
 </svg>

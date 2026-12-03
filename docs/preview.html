@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>agy-kaze · Xem trước preset</title>
+  <style>
+    :root { color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; background: #15161a; color: #f4f1ef; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    [hidden] { display: none !important; }
+    button, select, textarea { font: inherit; color: inherit; }
+    select { background-color: #26272d; border: 1px solid #62616a; border-radius: 5px; padding: 4px; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 10px 20px; font-size: .875rem; }
+    .controls label { display: inline-flex; align-items: center; gap: 6px; }
+    .agy-shell { display: grid; grid-template-columns: minmax(140px, 16%) minmax(0, 1fr); min-height: calc(100vh - 56px);
+      background: linear-gradient(var(--veil), var(--veil)), var(--wallpaper) var(--position) / cover fixed; }
+    .bg-sidebar { background: var(--sidebar); padding: 24px 12px; }
+    .bg-sidebar a { display: block; color: inherit; text-decoration: none; border-radius: 6px; padding: 8px 12px; }
+    .bg-sidebar a:is(:hover, [aria-current="page"]) { background: var(--hover); }
+    .workspace { min-width: 0; padding: 32px clamp(10px, 3vw, 48px); }
+    main { display: flow-root; max-width: 100%; width: var(--pane, 860px); margin-inline: auto; }
+    .agy-user-bubble-frame { position: relative; width: fit-content; max-width: 94%; margin: 18px 0 18px auto;
+      padding: 1px; border-radius: 14px; background: var(--frame); }
+    .agy-user-bubble { background: var(--bubble-bg); color: var(--bubble-text); border-radius: 13px; padding: 8px 16px; overflow-wrap: anywhere; }
+    .agy-user-bubble-frame::before, .agy-user-bubble-frame::after,
+    .surface-composer::before, .surface-composer::after {
+      content: ""; position: absolute; pointer-events: none;
+      background-position: center; background-repeat: no-repeat; background-size: contain;
+    }
+    .agy-user-bubble-frame::before { background-image: var(--sticker); width: var(--sticker-w); height: var(--sticker-h);
+      top: var(--sticker-top); right: var(--sticker-right); }
+    .agy-user-bubble-frame::after { background-image: var(--corner); width: 16px; height: 16px; top: 3px; left: 3px; }
+    [data-testid="agent-response"] { min-width: 0; background: var(--card); border: 1px solid var(--border); padding: 12px 16px; }
+    [data-testid="agent-response"] > :first-child { margin-block-start: 0; }
+    [data-testid="agent-response"] > :last-child { margin-block-end: 0; }
+    .md-table-scroll, .agy-table-scroll-wrap { overflow-x: auto; width: 100%; }
+    .md-table-frame { width: fit-content; min-width: 100%; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: start; padding: 8px 12px; }
+    pre { margin-block: 1em; overflow-x: auto; padding: 10px; }
+    .keyword { color: #ccaff3; }
+    .literal { color: #c4dfbc; }
+    [data-agy-greeting] { text-align: center; }
+    [data-agy-greeting]::after { content: attr(data-agy-greeting); }
+    .surface-composer { position: relative; margin-top: 24px; padding: 2px; border-radius: 16px; background: var(--frame); }
+    .surface-composer::before { background-image: var(--sticker); left: 18px; top: var(--sticker-top); z-index: 2; }
+    .surface-composer::after { background-image: var(--corner); left: 4px; bottom: 3px; transform: rotate(180deg); }
+    .surface-composer-card { position: relative; padding: 10px 12px; background: var(--input); border-radius: 14px; }
+    .surface-composer-card textarea { width: 100%; display: block; min-height: 3.4em; resize: vertical;
+      background: transparent; border: 0; padding: 6px; }
+    textarea::placeholder { color: #c7bfcc; }
+    .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 6px 12px; }
+    .toolbar select { min-width: 0; max-width: 100%; border-radius: 999px; padding-inline: 8px; font-size: .8rem;
+      border: 1px solid var(--pill-border); background: var(--pill); }
+    .toolbar select:hover { background: var(--pill-hover); }
+    .ag-cs-crab { position: absolute; right: 6px; bottom: 100%; width: 104px; height: 72px; pointer-events: none; }
+    .ag-cs-crab-sprite { position: absolute; left: 48px; top: 40px; width: 48px; height: 32px; }
+    .minimal .surface-composer::before, .minimal .surface-composer::after { display: none; }
+    @media (max-width: 650px) {
+      .agy-shell { display: block; }
+      .bg-sidebar { display: flex; flex-wrap: wrap; padding: 6px; font-size: .85rem; }
+      .workspace { padding: 18px 8px; }
+    }
+  </style>
+  <link id="main-css" rel="stylesheet">
+  <link id="composer-css" rel="stylesheet">
+</head>
+<body>
+  <form class="controls" aria-label="Xem trước preset">
+    <label>Giao diện <select name="main"></select></label>
+    <label>Bong bóng <select name="bubble"></select></label>
+    <label>Khung chat <select name="width">
+      <option value="auto">Tự động</option><option value="540">540 px</option><option value="320">320 px</option>
+    </select></label>
+    <label><input type="checkbox" name="minimal"> Khung nhập tối giản</label>
+  </form>
+  <p id="error" role="alert" hidden></p>
+  <div class="agy-shell">
+    <nav class="bg-sidebar" aria-label="Hội thoại mẫu">
+      <a href="#long" data-scene="long">Kiểm tra bản dựng</a>
+      <a href="#short" data-scene="short">Trả lời ngắn</a>
+      <a href="#home" data-scene="home">Hội thoại mới</a>
+    </nav>
+    <div class="workspace">
+      <main data-testid="conversation-view" data-ag-cs-convo-crab="1">
+        <h1 data-view="home" data-agy-greeting="Hôm nay mình làm gì?" hidden></h1>
+        <section data-view="short" hidden aria-label="Trả lời ngắn">
+          <div class="agy-user-bubble-frame"><div class="agy-user-bubble">Xong chưa?</div></div>
+          <article data-testid="agent-response"><p>Bản dựng đã sẵn sàng.</p></article>
+        </section>
+        <section data-view="long" aria-label="Kiểm tra bản dựng">
+          <div class="agy-user-bubble-frame"><div class="agy-user-bubble">Kiểm tra bản dựng trên Linux giúp mình nhé.</div></div>
+          <article data-testid="agent-response">
+            <h2>Kết quả kiểm tra</h2>
+            <p>Hai preset đã tải được ảnh nền và biểu tượng từ thư mục <code>assets/</code>.
+              Mở <a href="#results">bảng kết quả</a> để đối chiếu từng cấu hình.</p>
+            <blockquote>Đóng Antigravity trước khi áp dụng bản cập nhật.</blockquote>
+            <h3>Đối chiếu cấu hình</h3>
+            <pre tabindex="0" aria-label="Ví dụ cấu hình"><span><code><span class="keyword">const</span> presets = [<span class="literal">"1-Liz"</span>, <span class="literal">"Itachi"</span>];
+<span class="keyword">const</span> active = presets.filter(name =&gt; themes[name].mediaType === <span class="literal">"image"</span>);</code></span></pre>
+            <hr>
+            <div class="md-table-scroll" tabindex="0" role="region" aria-label="Kết quả theo preset" id="results">
+              <div class="md-table-frame"><table>
+                <thead><tr><th>Preset</th><th>Khung chat</th><th>Ảnh nền</th><th>Tệp giao diện</th><th>Trạng thái</th></tr></thead>
+                <tbody><tr><td>1-Liz</td><td>540 px</td><td>1-liz.webp</td><td>1-liz-composer.css</td><td>Sẵn sàng</td></tr>
+                  <tr><td>Itachi</td><td>320 px</td><td>itachi.webp</td><td>itachi-composer.css</td><td>Sẵn sàng</td></tr></tbody>
+              </table></div>
+            </div>
+          </article>
+        </section>
+        <div class="surface-composer">
+          <div class="toolbar" data-testid="input-box-bottom-toolbar">
+            <select data-testid="project-selector-trigger" aria-label="Dự án"><option>agy-kaze</option><option>docs</option></select>
+            <select data-testid="branch-pill-trigger" aria-label="Nhánh"><option>main</option><option>preview</option></select>
+            <select aria-label="Select Environment"><option>Linux</option><option>Wayland</option></select>
+          </div>
+          <div class="surface-composer-card" data-ag-cs-crab-anchor="composer">
+            <div class="ag-cs-crab" aria-hidden="true">
+              <!-- A static stand-in occupies Studio's idle sprite bounds. -->
+              <svg class="ag-cs-crab-sprite" viewBox="0 0 24 16" shape-rendering="crispEdges">
+                <path fill="#dc9779" d="M4 2h16v4h3v5h-3v2h-2v3h-2v-3H9v3H7v-3H4v-2H1V6h3z"/>
+                <path fill="#362522" d="M7 4h2v3H7zm8 0h2v3h-2z"/>
+              </svg>
+            </div>
+            <textarea aria-label="Tin nhắn" placeholder="Nhập tin nhắn…" rows="2"></textarea>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script type="module">
+    const form = document.querySelector("form");
+    const controls = form.elements;
+    const shell = document.querySelector(".agy-shell");
+    const composer = document.querySelector(".surface-composer");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const params = new URLSearchParams(location.search);
+    let pulse;
+    function showScene() {
+      const hash = location.hash.slice(1);
+      const scene = ["short", "home"].includes(hash) ? hash : "long";
+      for (const view of document.querySelectorAll("[data-view]")) view.hidden = view.dataset.view !== scene;
+      for (const link of document.querySelectorAll("[data-scene]")) {
+        if (link.dataset.scene === scene) link.setAttribute("aria-current", "page");
+        else link.removeAttribute("aria-current");
+      }
+    }
+    function resetMotion() {
+      pulse?.cancel();
+      composer.style.removeProperty("--itachi-turn");
+    }
+    reduced.addEventListener("change", event => {
+      if (event.matches) resetMotion();
+    });
+    window.addEventListener("hashchange", showScene);
+    showScene();
+
+    try {
+      const response = await fetch("../config/custom-themes.json");
+      if (!response.ok) throw new Error(response.statusText);
+      const themes = await response.json();
+      for (const key of ["main", "bubble"]) {
+        const select = controls.namedItem(key);
+        for (const name of Object.keys(themes)) select.add(new Option(name, name));
+        if (Object.hasOwn(themes, params.get(key))) select.value = params.get(key);
+      }
+      if (["320", "540"].includes(params.get("width"))) controls.width.value = params.get("width");
+      controls.minimal.checked = params.get("minimal") === "1";
+      const asset = path => 'url("../' + path + '")';
+      function apply() {
+        const main = themes[controls.main.value];
+        const bubble = themes[controls.bubble.value];
+        const minimal = controls.minimal.checked;
+        document.querySelector("#main-css").href = "../" + main.extraCssFile;
+        const sheet = document.querySelector("#composer-css");
+        if (minimal) sheet.removeAttribute("href");
+        else sheet.href = "../" + bubble.composerCssFile;
+        shell.classList.toggle("minimal", minimal);
+        const values = {
+          wallpaper: asset(main.wallpaper), position: main.bgPosition, veil: 'rgba(' + main.overlayRgb + ', .66)',
+          sidebar: main.sidebarBg, hover: main.sidebarHoverBg, card: main.aiCardBg, border: main.aiCardBorder,
+          frame: bubble.frameBg, "bubble-bg": bubble.bg, "bubble-text": bubble.textColor, corner: asset(bubble.cornerSvg),
+          sticker: asset(bubble.sticker), "sticker-w": bubble.stickerW + "px", "sticker-h": bubble.stickerH + "px",
+          "sticker-top": bubble.stickerTop + "px", "sticker-right": bubble.stickerRight + "px", input: bubble.inputCardBg,
+          pill: main.pillBg, "pill-hover": main.pillHoverBg, "pill-border": main.pillBorder,
+          pane: controls.width.value === "auto" ? "860px" : controls.width.value + "px"
+        };
+        for (const [name, value] of Object.entries(values)) shell.style.setProperty("--" + name, value);
+        resetMotion();
+        const url = new URL(location.href);
+        for (const key of ["main", "bubble", "width"]) url.searchParams.set(key, controls.namedItem(key).value);
+        if (minimal) url.searchParams.set("minimal", "1");
+        else url.searchParams.delete("minimal");
+        history.replaceState(null, "", url);
+      }
+      form.addEventListener("change", apply);
+      apply();
+      // Mirror the patcher's two typing signals without loading the desktop runtime.
+      composer.querySelector("textarea").addEventListener("input", () => {
+        if (controls.minimal.checked || reduced.matches) return;
+        if (controls.bubble.value === "Itachi") {
+          const turn = parseFloat(composer.style.getPropertyValue("--itachi-turn")) || 0;
+          composer.style.setProperty("--itachi-turn", (turn + 120) + "deg");
+        } else if (controls.bubble.value === "1-Liz") {
+          pulse?.cancel();
+          pulse = composer.animate([
+            { transform: "scale(.66, .36)", opacity: .86 },
+            { transform: "scale(1)", opacity: 1, offset: .24 },
+            { transform: "scale(1.06, .12)", opacity: .76 }
+          ], { pseudoElement: "::before", duration: 480, easing: "ease-out" });
+        }
+      });
+    } catch (error) {
+      const notice = document.querySelector("#error");
+      notice.hidden = false;
+      notice.textContent = "Không tải được preset. Chạy python3 -m http.server --bind 127.0.0.1 từ thư mục agy-kaze rồi mở /docs/preview.html.";
+      console.error(error);
+    }
+  </script>
+</body>
+</html>
