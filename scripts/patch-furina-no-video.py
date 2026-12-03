@@ -230,6 +230,13 @@ def patch_core_js(furina_dir: str) -> None:
         main_hook = "${mainTheme.extraCss || ''}"
         src = src.replace(main_hook, main_hook + "\n      " + ornament_hook, 1)
 
+    minimal_path = os.path.join(os.path.dirname(__file__), "../assets/minimal-composer.css")
+    minimal_css = json.dumps(_load_safe_extra_css(minimal_path))
+    # Keep the legacy composer hook recognizable on repeated patching.
+    minimal_prefix = "${st.inputStyle === 'minimal' ? "
+    src = re.sub(r"\n      \$\{st\.inputStyle === 'minimal' \? [^\n]+? : ''\}", "", src, count=1)
+    src = src.replace(ornament_hook, ornament_hook + "\n      " + minimal_prefix + minimal_css + " : ''}", 1)
+
     # Replace the previously injected dual-theme listener on existing installs.
     if "--itachi-turn" in src and "window.__agyComposerInput" in src:
         legacy_hook = re.compile(
@@ -277,6 +284,32 @@ def patch_core_js(furina_dir: str) -> None:
     }
 """
         src = src[:anchor.end()] + input_hook + src[anchor.end():]
+
+    # Replace the installed helper even when only the atlas controller changed.
+    start_marker = "    /* agy crow rig start */"
+    end_marker = "    /* agy crow rig end */"
+    if start_marker in src:
+        start = src.index(start_marker)
+        end = src.index(end_marker, start) + len(end_marker)
+        src = src[:start] + src[end + 1:]
+    anchor = extra_rx.search(src)
+    if not anchor:
+        raise RuntimeError("Missing crow rig theme apply anchor")
+    with open(os.path.join(os.path.dirname(__file__), "itachi-crow-rig.js"), encoding="utf-8") as rig_file:
+        rig = rig_file.read()
+    hook = (start_marker + "\n" + rig +
+            "\n    window.__agyUnmountCrow?.();\n"
+            "    delete window.__agyUnmountCrow;\n"
+            "    if (st.inputStyle !== 'minimal' && st.bubbleName === 'Itachi') {\n"
+            "      window.__agyUnmountCrow = mountItachiCrowRig();\n"
+            "    }\n" + end_marker + "\n")
+    pos = anchor.end() + 1
+    src = src[:pos] + hook + src[pos:]
+
+    remove_anchor = "  function removeCustomTheme() {"
+    remove_hook = remove_anchor + "\n    window.__agyUnmountCrow?.();\n    delete window.__agyUnmountCrow;"
+    if remove_hook not in src:
+        src = src.replace(remove_anchor, remove_hook, 1)
 
     atomic_write_text(core_path, src)
     node_check(core_path)

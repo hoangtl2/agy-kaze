@@ -54,8 +54,9 @@
     .toolbar select { min-width: 0; max-width: 100%; border-radius: 999px; padding-inline: 8px; font-size: .8rem;
       border: 1px solid var(--pill-border); background: var(--pill); }
     .toolbar select:hover { background: var(--pill-hover); }
-    .ag-cs-crab { position: absolute; right: 6px; bottom: 100%; width: 104px; height: 72px; pointer-events: none; }
+    .ag-cs-crab { position: absolute; z-index: 8; right: 6px; bottom: 100%; width: 104px; height: 72px; pointer-events: none; }
     .ag-cs-crab-sprite { position: absolute; left: 48px; top: 40px; width: 48px; height: 32px; }
+    .ag-cs-crab-hit { position: absolute; left: 48px; top: 40px; width: 48px; height: 32px; pointer-events: auto; }
     .minimal .surface-composer::before, .minimal .surface-composer::after { display: none; }
     @media (max-width: 650px) {
       .agy-shell { display: block; }
@@ -138,6 +139,7 @@
                 <path fill="#dc9779" d="M4 2h16v4h3v5h-3v2h-2v3h-2v-3H9v3H7v-3H4v-2H1V6h3z"/>
                 <path fill="#362522" d="M7 4h2v3H7zm8 0h2v3h-2z"/>
               </svg>
+              <span class="ag-cs-crab-hit"></span>
             </div>
             <textarea aria-label="Tin nhắn" placeholder="Nhập tin nhắn…" rows="2"></textarea>
           </div>
@@ -145,6 +147,7 @@
       </main>
     </div>
   </div>
+  <script src="../scripts/itachi-crow-rig.js"></script>
   <script type="module">
     const form = document.querySelector("form");
     const controls = form.elements;
@@ -154,6 +157,7 @@
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const params = new URLSearchParams(location.search);
     let pulse;
+    let unmountCrow;
     function showScene() {
       const hash = location.hash.slice(1);
       const scene = ["short", "home"].includes(hash) ? hash : "long";
@@ -186,18 +190,27 @@
       if (mascotStates.includes(params.get("mascot"))) controls.mascot.value = params.get("mascot");
       controls.minimal.checked = params.get("minimal") === "1";
       const asset = path => 'url("../' + path + '")';
-      function apply() {
+      function apply(event) {
+        if (event?.target === controls.mascot) {
+          crab.dataset.animation = controls.mascot.value;
+          const url = new URL(location.href);
+          url.searchParams.set("mascot", controls.mascot.value);
+          history.replaceState(null, "", url);
+          return;
+        }
+        unmountCrow?.();
+        unmountCrow = undefined;
         const main = themes[controls.main.value];
         const bubble = themes[controls.bubble.value];
         const minimal = controls.minimal.checked;
         const mascot = controls.mascot.value;
         document.querySelector("#main-css").href = "../" + main.extraCssFile;
         const sheet = document.querySelector("#composer-css");
-        if (minimal) sheet.removeAttribute("href");
-        else sheet.href = "../" + bubble.composerCssFile;
+        sheet.href = minimal ? "../assets/minimal-composer.css" : "../" + bubble.composerCssFile;
         shell.classList.toggle("minimal", minimal);
         crab.setAttribute("data-animation", mascot);
         crab.setAttribute("data-ready", "");
+        if (!minimal && controls.bubble.value === "Itachi") unmountCrow = mountItachiCrowRig(shell);
         const values = {
           wallpaper: asset(main.wallpaper), position: main.bgPosition, veil: 'rgba(' + main.overlayRgb + ', .66)',
           sidebar: main.sidebarBg, hover: main.sidebarHoverBg, card: main.aiCardBg, border: main.aiCardBorder,

@@ -49,6 +49,12 @@ while IFS= read -r shf; do
   fi
 done < <(find "$REPO_ROOT" -maxdepth 2 -name '*.sh' | sort)
 
+if node --check "$REPO_ROOT/scripts/itachi-crow-rig.js"; then
+  ok "node --check itachi-crow-rig.js"
+else
+  fail "node --check itachi-crow-rig.js"
+fi
+
 while IFS= read -r pyf; do
   if python3 -m py_compile "$pyf"; then
     ok "py_compile $(basename "$pyf")"
@@ -87,6 +93,8 @@ literal = r'''/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\\.'''
 css = re.sub(literal, " ", css, flags=re.S)
 if re.search(r"backdrop-filter\s*:[^;{}]*\bblur\(", css, re.I):
     sys.exit("Forbidden live backdrop blur")
+if re.search(r"transition(?:-property)?\s*:[^;{}]*\b(?:filter|all)\b", css, re.I):
+    sys.exit("Forbidden filter or unbounded transition")
 if re.search(r",\s*}", css):
     sys.exit("Dangling comma before closing brace")
 depth = 0
@@ -412,6 +420,7 @@ cat > "$FTEST/engine/core.js" <<'EOF'
     syncTitleBarOverlay(st);
     return { isVideoMode, styleEl };
   }
+  window.applyFixtureTheme = applyTheme;
 })();
 EOF
 
@@ -439,7 +448,7 @@ assert_eq "true" "$(jq -r '.["1-Liz"].isOrnament' "$FTEST/themes/themes.json")" 
 assert_eq "false" "$(jq -r '.["1-Liz"] | has("extraCssFile")' "$FTEST/themes/themes.json")" "patch-no-video: resolves extraCssFile"
 jq -e '.["1-Liz"].extraCss | length > 100' "$FTEST/themes/themes.json" >/dev/null \
   && ok "patch-no-video: inlines extraCss into themes.json" || fail "patch-no-video: extraCss inline"
-if python3 - "$FTEST/themes/themes.json" "$REPO_ROOT/assets/itachi-rim.svg" "$REPO_ROOT/assets/itachi-crow-pet.webp" <<'PY'
+if python3 - "$FTEST/themes/themes.json" "$REPO_ROOT/assets/itachi-rim.svg" "$REPO_ROOT/assets/itachi-crow-rig.webp" <<'PY'
 import base64
 import json
 from pathlib import Path
@@ -450,13 +459,13 @@ missing = []
 for asset in map(Path, sys.argv[2:]):
     subtype = {".svg": "svg+xml", ".webp": "webp"}[asset.suffix]
     encoded = base64.b64encode(asset.read_bytes()).decode("ascii")
-    if f'url("data:image/{subtype};base64,{encoded}")' not in composer:
+    if composer.count(f'url("data:image/{subtype};base64,{encoded}")') != 1:
         missing.append(asset.name)
 if missing:
     sys.exit(f"Missing inlined assets: {missing}")
 PY
 then
-  ok "patch-no-video: inlines Itachi rim SVG and illustrated crow WebP into composerCss"
+  ok "patch-no-video: inlines Itachi rim SVG and single crow WebP atlas into composerCss"
 else
   fail "patch-no-video: Itachi asset inlining"
 fi
@@ -472,6 +481,46 @@ grep -q '\${mainTheme\.extraCss' "$FTEST/engine/core.js" \
 grep -q 'id="agy-mode-video" type="button" style="display: none;' "$FTEST/engine/studio.js" \
   && grep -q 'accept="image/\*"' "$FTEST/engine/studio.js" \
   && ok "patch-no-video: hides video button and restricts upload in studio.js" || fail "patch-no-video: studio.js"
+
+# Exercise the generated applyTheme hook itself, including reapplication mid-wingbeat.
+if node - "$FTEST/engine/core.js" <<'JS'
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const live = {observers: new Set(), timers: new Set(), listeners: new Set(), rigs: new Set()};
+class Observer {
+  observe() { live.observers.add(this); }
+  disconnect() { live.observers.delete(this); }
+}
+const host = {dataset: {animation:'typing'}, append(el) { live.rigs.add(el); }};
+const context = {
+  window: {}, syncTitleBarOverlay() {}, MutationObserver: Observer,
+  setTimeout(fn) { live.timers.add(fn); return fn; },
+  clearTimeout(fn) { live.timers.delete(fn); },
+  matchMedia() { return {matches:true,
+    addEventListener(_, fn) { live.listeners.add(fn); },
+    removeEventListener(_, fn) { live.listeners.delete(fn); }
+  }; },
+  document: {
+    querySelectorAll() { return [host]; },
+    createElement() { return {dataset:{}, append() {}, setAttribute() {}, remove() { live.rigs.delete(this); }}; },
+    addEventListener() {}, removeEventListener() {}
+  }
+};
+vm.runInNewContext(fs.readFileSync(process.argv[2], 'utf8'), context);
+for (const [bubbleName,inputStyle,count] of [
+  ['Itachi','sync',1], ['Itachi','sync',1], ['1-Liz','sync',0],
+  ['Itachi','sync',1], ['Itachi','minimal',0]
+]) {
+  context.window.applyFixtureTheme({bubbleName,inputStyle}, '', {}, {});
+  for (const resources of Object.values(live)) assert.equal(resources.size,count);
+}
+JS
+then
+  ok "patch-no-video: applyTheme releases crow timers, observers, listeners and nodes"
+else
+  fail "patch-no-video: crow lifecycle"
+fi
 
 # Second run must be idempotent
 python3 "$FPATCH" --dir "$FTEST" \

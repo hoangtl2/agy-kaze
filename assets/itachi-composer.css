@@ -83,49 +83,92 @@
 }
 
 .agy-shell .ag-cs-crab {
-  --crow-size: 66px;
+  --crow-size: 76px;
 }
 
-.agy-shell .ag-cs-crab::before {
-  content: "";
+/* The atlas has five columns and two rows of registered 192px tiles.
+   Keep crop coordinates fixed. All joints rotate in the same local space. */
+.itachi-crow {
+  display: block;
   position: absolute;
-  left: calc(40px - var(--crow-size));
+  left: calc(42px - var(--crow-size));
   bottom: -2px;
   width: var(--crow-size);
   height: var(--crow-size);
   pointer-events: none;
-  background: url("itachi-crow-pet.webp") center / contain no-repeat;
-  transform-origin: 55% 75%;
+  overflow: hidden;
+  --wing-angle: -88deg;
+  --wing-x: .64;
+  --wing-y: .38;
+  --tail: 0deg;
+  --head: 0deg;
+  --lean: 0deg;
 }
 
-.agy-shell .ag-cs-crab[data-animation="sleeping"]::before {
-  opacity: .62;
+.itachi-crow > span {
+  position: absolute;
+  inset: 0;
+  transition: none;
+  background: url("itachi-crow-rig.webp") no-repeat 0 0 / 500% 200%;
+  pointer-events: none;
+}
+.itachi-crow .crow-tail { transform-origin: 54% 69%; transform: rotate(var(--tail)); }
+.itachi-crow .crow-far { background-position: 25% 0; }
+.itachi-crow .crow-feet { background-position: 50% 0; }
+.itachi-crow .crow-body { background-position: 75% 0; }
+.itachi-crow :is(.crow-head, .crow-eye) { background-position: 100% 0; }
+.itachi-crow .crow-eye {
+  clip-path: ellipse(2.3% 1.6% at 75.2% 22.3%);
+  mix-blend-mode: screen;
+  opacity: 0;
+}
+.itachi-crow:is([data-pose="thinking"], [data-pose="waking"]) .crow-eye { opacity: .92; }
+.itachi-crow .crow-lid { background-position: 0 100%; opacity: 0; }
+.itachi-crow .crow-tips { background-position: 25% 100%; }
+.itachi-crow .crow-wing { background-position: 50% 100%; }
+.itachi-crow .crow-cover { background-position: 75% 100%; }
+.itachi-crow .crow-feather { background-position: 100% 100%; opacity: 0; }
+
+.itachi-crow :is(.crow-wing, .crow-far, .crow-tips) {
+  transform-origin: 60.42% 45.83%;
+  transform: rotate(var(--wing-angle)) scale(var(--wing-x), var(--wing-y));
+}
+.itachi-crow .crow-far {
+  transform: rotate(calc(var(--wing-angle) * .86)) scale(var(--wing-x), var(--wing-y));
+}
+.itachi-crow :is(.crow-head, .crow-eye, .crow-lid) {
+  transform-origin: 69% 40%;
+  transform: translateY(var(--nod, 0%)) rotate(var(--head));
+}
+.itachi-crow :is(.crow-body, .crow-cover) {
+  transform-origin: 58% 75%;
+  transform: rotate(var(--lean)) scaleY(var(--chest, 1));
 }
 
-.agy-shell .ag-cs-crab[data-animation="error"]::before {
-  opacity: .78;
-}
-
-.agy-shell .ag-cs-crab[data-animation="tickle"]::before {
-  opacity: .32;
-}
-
-.agy-shell .ag-cs-crab[data-animation="drag"]::before {
-  opacity: .48;
-}
+/* Each base pose is also the reduced-motion drawing. */
+.itachi-crow[data-pose="idle-look"] { --head: -8deg; --lean: -1deg; }
+.itachi-crow[data-pose="idle-wave"] { --wing-angle: -62deg; --wing-y: .52; }
+.itachi-crow[data-pose="idle-laptop"] { --head: 12deg; --nod: .9%; }
+.itachi-crow[data-pose="thinking"] { --head: 15deg; --nod: 2%; --lean: 3deg; --tail: -4deg; }
+.itachi-crow[data-pose="typing"] { --wing-angle: -44deg; --wing-x: .83; --wing-y: .7; --head: 3deg; }
+.itachi-crow[data-pose="happy"] { --wing-angle: -74deg; --head: -9deg; --chest: 1.02; }
+.itachi-crow[data-pose="sleeping"] { --head: 21deg; --nod: 2%; --chest: .98; }
+.itachi-crow[data-pose="sleeping"] .crow-lid { opacity: 1; }
+.itachi-crow[data-pose="waking"] { --head: -6deg; --chest: 1.02; }
+.itachi-crow[data-pose="error"] { --head: -13deg; --lean: -3deg; --wing-angle: -65deg; }
+.itachi-crow[data-pose="poke-left"] { --head: -10deg; --lean: -4deg; --tail: 5deg; }
+.itachi-crow[data-pose="poke-right"] { --head: 9deg; --lean: 4deg; --tail: -5deg; }
+.itachi-crow[data-pose="tickle"] { --wing-angle: -69deg; --wing-y: .58; --head: -4deg; }
+.itachi-crow[data-pose="drag"] { --wing-angle: -56deg; --wing-y: .65; --head: 6deg; --tail: -9deg; }
 
 @media (prefers-reduced-motion: no-preference) {
   .surface-composer {
     --itachi-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   }
 
-  .surface-composer::after,
-  .agy-shell .ag-cs-crab::before {
+  .surface-composer::after {
     transition-property: transform, opacity;
     transition-timing-function: var(--itachi-ease-out);
-  }
-
-  .surface-composer::after {
     transition-duration: 160ms;
   }
 
@@ -134,68 +177,44 @@
     transition-duration: 240ms;
   }
 
-  .agy-shell .ag-cs-crab::before {
-    transition-duration: 180ms;
+  .itachi-crow {
+    --joint-time: 180ms;
+    --sweep: cubic-bezier(.77, 0, .175, 1);
+    --curve: cubic-bezier(.23, 1, .32, 1);
   }
-
-  .agy-shell .ag-cs-crab[data-animation="idle-look"]::before {
-    transform: translateY(-1px) rotate(-6deg);
+  .itachi-crow > span {
+    transition: transform var(--joint-time) var(--curve), opacity 100ms var(--curve);
   }
-
-  .agy-shell .ag-cs-crab[data-animation="idle-wave"]::before {
-    transform: translateY(-3px) rotate(4deg);
+  .itachi-crow .crow-body { transition-delay: 35ms; }
+  .itachi-crow .crow-far { transition-delay: 30ms; }
+  .itachi-crow .crow-tips { transition-delay: 6ms; }
+  .itachi-crow .crow-tail { transition-delay: 35ms; }
+  .itachi-crow[data-pose^="poke-"] { --joint-time: 125ms; }
+  .itachi-crow[data-pose="drag"] { --joint-time: 140ms; }
+  .itachi-crow[data-pose="thinking"] { --joint-time: 200ms; }
+  .itachi-crow[data-pose="sleeping"] { --joint-time: 240ms; }
+  .itachi-crow[data-pose="typing"] { --curve: var(--sweep); }
+  .itachi-crow[data-beat="down"] {
+    --wing-angle: -82deg; --wing-x: .78; --wing-y: .58;
+    --joint-time: 210ms; --chest: 1.018; --head: 0deg; --tail: 4deg;
   }
-
-  .agy-shell .ag-cs-crab[data-animation="idle-laptop"]::before {
-    transform: rotate(-3deg);
+  .itachi-crow[data-beat="up"] {
+    --wing-angle: -6deg; --wing-x: .98; --wing-y: .95;
+    --joint-time: 390ms; --head: 4deg; --tail: -3deg;
   }
-
-  .agy-shell .ag-cs-crab[data-animation="sleeping"]::before {
-    transform: translateY(4px) rotate(5deg) scale(.95);
-    transition-duration: 260ms;
+  .itachi-crow[data-beat="accent"] { --wing-angle: -38deg; --wing-x: .85; --wing-y: .75; --joint-time: 140ms; }
+  .itachi-crow[data-pose="happy"][data-beat="accent"] { --wing-angle: -10deg; --wing-y: .93; --joint-time: 200ms; }
+  .itachi-crow[data-pose="happy"] .crow-feather { animation: itachi-feather 650ms var(--sweep) both; }
+  .itachi-crow:is([data-beat="inhale"], [data-beat="exhale"]) .crow-body {
+    transition: transform 2.4s var(--sweep);
   }
-
-  .agy-shell .ag-cs-crab[data-animation="waking"]::before {
-    transform: translateY(-2px) scale(1.02);
-    transition-duration: 160ms;
+  .itachi-crow[data-beat="inhale"] .crow-body {
+    transform: scaleY(calc(var(--chest, 1) + .014));
   }
-
-  .agy-shell .ag-cs-crab[data-animation="thinking"]::before {
-    transform: translateY(-4px) rotate(6deg) scale(1.04);
-    transition-duration: 220ms;
-  }
-
-  .agy-shell .ag-cs-crab[data-animation="typing"]::before {
-    transform: translateY(-6px) rotate(-4deg) scale(1.03);
-  }
-
-  .agy-shell .ag-cs-crab[data-animation="happy"]::before {
-    transform: translateY(-5px) scale(1.04);
-  }
-
-  .agy-shell .ag-cs-crab[data-animation="error"]::before {
-    transform: translateX(-5px) rotate(-6deg);
-    transition-duration: 120ms;
-  }
-
-  .agy-shell .ag-cs-crab[data-animation="poke-left"]::before {
-    transform: translateX(-6px) rotate(-6deg);
-    transition-duration: 140ms;
-  }
-
-  .agy-shell .ag-cs-crab[data-animation="poke-right"]::before {
-    transform: translateX(4px) rotate(5deg);
-    transition-duration: 140ms;
-  }
-
-  .agy-shell .ag-cs-crab[data-animation="tickle"]::before {
-    transform: translateY(-6px) scale(1.06);
-    transition-duration: 160ms;
-  }
-
-  .agy-shell .ag-cs-crab[data-animation="drag"]::before {
-    transform: translateY(-5px) scale(1.04);
-    transition-duration: 160ms;
+  @keyframes itachi-feather {
+    0% { transform: translate(6%, -4%) rotate(-10deg); opacity: 0; }
+    22% { opacity: .85; }
+    100% { transform: translate(-18%, 9%) rotate(21deg); opacity: 0; }
   }
 }
 
@@ -210,13 +229,13 @@
 /* Studio perches Clawd just above the editor card, in the toolbar row. */
 :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > [data-testid="input-box-bottom-toolbar"],
 :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] {
-  max-width: calc(100% - 144px);
+  max-width: calc(100% - 148px);
   padding-inline-end: 4px;
   flex-wrap: wrap;
 }
 
 @container agy-composer (max-width: 540px) {
   .agy-shell .ag-cs-crab {
-    --crow-size: 54px;
+    --crow-size: 60px;
   }
 }
