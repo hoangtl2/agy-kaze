@@ -448,7 +448,7 @@ assert_eq "true" "$(jq -r '.["1-Liz"].isOrnament' "$FTEST/themes/themes.json")" 
 assert_eq "false" "$(jq -r '.["1-Liz"] | has("extraCssFile")' "$FTEST/themes/themes.json")" "patch-no-video: resolves extraCssFile"
 jq -e '.["1-Liz"].extraCss | length > 100' "$FTEST/themes/themes.json" >/dev/null \
   && ok "patch-no-video: inlines extraCss into themes.json" || fail "patch-no-video: extraCss inline"
-if python3 - "$FTEST/themes/themes.json" "$REPO_ROOT/assets/itachi-rim.svg" "$REPO_ROOT/assets/itachi-crow-rig.webp" <<'PY'
+if python3 - "$FTEST/themes/themes.json" "$REPO_ROOT/assets/itachi-rim.svg" "$REPO_ROOT/assets/itachi-amaterasu.svg" "$REPO_ROOT/assets/itachi-crow-rig.webp" <<'PY'
 import base64
 import json
 from pathlib import Path
@@ -487,12 +487,13 @@ if node - "$FTEST/engine/core.js" <<'JS'
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const live = {observers: new Set(), timers: new Set(), listeners: new Set(), rigs: new Set()};
+const live = {observers: new Set(), timers: new Set(), listeners: new Set(), rigs: new Set(), flames: new Set()};
 class Observer {
   observe() { live.observers.add(this); }
   disconnect() { live.observers.delete(this); }
 }
-const host = {dataset: {animation:'typing'}, append(el) { live.rigs.add(el); }};
+const composer = {querySelector() { return [...live.flames][0]; }, append(el) { live.flames.add(el); }};
+const host = {closest() { return composer; }, dataset: {animation:'typing'}, append(el) { live.rigs.add(el); }};
 const context = {
   window: {}, syncTitleBarOverlay() {}, MutationObserver: Observer,
   setTimeout(fn) { live.timers.add(fn); return fn; },
@@ -503,7 +504,7 @@ const context = {
   }; },
   document: {
     querySelectorAll() { return [host]; },
-    createElement() { return {dataset:{}, append() {}, setAttribute() {}, remove() { live.rigs.delete(this); }}; },
+    createElement() { return {dataset:{}, append() {}, setAttribute() {}, remove() { live.rigs.delete(this); live.flames.delete(this); }}; },
     addEventListener() {}, removeEventListener() {}
   }
 };

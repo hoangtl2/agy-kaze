@@ -5,10 +5,22 @@ function mountItachiCrowRig(root = document) {
   const selector = '.ag-cs-crab';
   const parts = ['tail', 'far', 'feet', 'body', 'head', 'eye', 'lid', 'tips', 'wing', 'cover', 'feather'];
 
+  function syncFlame(flame) {
+    if (!flame) return;
+    let mode = 'off';
+    for (const entry of hosts.values()) {
+      if (entry.flame !== flame) continue;
+      if (entry.state === 'error') { mode = 'flare'; break; }
+      if (entry.state === 'thinking') mode = 'smolder';
+    }
+    flame.dataset.flame = mode;
+  }
+
   function setPose(host, entry) {
     clearTimeout(entry.timer);
     const state = host.dataset.animation || 'idle';
     entry.state = state;
+    syncFlame(entry.flame);
     entry.rig.dataset.pose = state;
     delete entry.rig.dataset.beat;
     if (!motion.matches) return;
@@ -43,7 +55,20 @@ function mountItachiCrowRig(root = document) {
       layer.className = 'crow-' + name;
       rig.append(layer);
     }
-    const entry = {rig, timer: 0, state: ''};
+    const composer = host.closest('.surface-composer');
+    let flame = composer?.querySelector(':scope > .itachi-amaterasu');
+    if (composer && !flame) {
+      flame = document.createElement('span');
+      flame.className = 'itachi-amaterasu';
+      flame.setAttribute('aria-hidden', 'true');
+      for (const part of ['left', 'right', 'embers']) {
+        const layer = document.createElement('span');
+        layer.className = 'ash-' + part;
+        flame.append(layer);
+      }
+      composer.append(flame);
+    }
+    const entry = {rig, flame, composer, timer: 0, state: ''};
     hosts.set(host, entry);
     setPose(host, entry);
     host.append(rig);
@@ -52,6 +77,10 @@ function mountItachiCrowRig(root = document) {
   function detach(host, entry) {
     clearTimeout(entry.timer);
     hosts.delete(host);
+    if (entry.flame) {
+      if ([...hosts.values()].some(other => other.flame === entry.flame)) syncFlame(entry.flame);
+      else entry.flame.remove();
+    }
     entry.rig.remove();
   }
 
@@ -63,7 +92,7 @@ function mountItachiCrowRig(root = document) {
 
   const observer = new MutationObserver(records => {
     for (const [host, entry] of hosts) {
-      if (!root.contains(host) || entry.rig.parentNode !== host) {
+      if (!root.contains(host) || entry.rig.parentNode !== host || host.closest('.surface-composer') !== entry.composer) {
         detach(host, entry);
         if (root.contains(host)) attach(host);
       }
