@@ -83,7 +83,11 @@ function mountItachiCrowRig(root = document) {
         void mangekyo.offsetWidth; // Commit the reset before replaying the same CSS animation.
       }
       mangekyo.dataset.active = '1';
-      entry.mangekyoTimer = setTimeout(() => delete mangekyo.dataset.active, motion.matches ? 1050 : 900);
+      rig.dataset.cast = '1';
+      entry.mangekyoTimer = setTimeout(() => {
+        delete mangekyo.dataset.active;
+        delete rig.dataset.cast;
+      }, motion.matches ? 1200 : 900);
     };
     hit.addEventListener('pointerdown', entry.stopPointer);
     hit.addEventListener('click', entry.cast);
