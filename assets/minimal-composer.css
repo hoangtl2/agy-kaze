@@ -1,0 +1,6 @@
+/* Studio's visible Clawd hit area occupies the last 62px of the card. */
+:is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > [data-testid="input-box-bottom-toolbar"],
+:is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] {
+  max-width: calc(100% - 64px);
+  flex-wrap: wrap;
+}
