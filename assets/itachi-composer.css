@@ -69,35 +69,134 @@
   width: 26px;
   height: 26px;
   z-index: 31;
-  opacity: 1;
+  transform: none;
+  transform-origin: center;
+  opacity: .80;
   border-radius: 50%;
   background-color: #20191e;
   box-shadow: 0 0 0 2px #20191e;
 }
 
 .surface-composer:focus-within::after {
+  opacity: 1;
   box-shadow: 0 0 0 2px #20191e, 0 2px 6px #8b354950;
 }
 
-/* CSS retargets the turn smoothly during bursts of typing. */
-@media (prefers-reduced-motion: no-preference) {
-  .surface-composer::after {
-    rotate: var(--itachi-turn, 0deg);
-    transition: rotate 320ms ease-out;
-  }
+.agy-shell .ag-cs-crab {
+  --crow-size: 66px;
 }
 
-/* Itachi's perched Sharingan crow alongside Clawd crab. */
 .agy-shell .ag-cs-crab::before {
   content: "";
   position: absolute;
-  left: -18px;
+  left: calc(40px - var(--crow-size));
   bottom: -2px;
-  width: 58px;
-  height: 56px;
+  width: var(--crow-size);
+  height: var(--crow-size);
   pointer-events: none;
-  background: url("itachi-crow-pet.webp") center bottom / contain no-repeat;
-  filter: drop-shadow(0 2px 6px rgba(10, 6, 12, 0.65));
+  background: url("itachi-crow-pet.webp") center / contain no-repeat;
+  transform-origin: 55% 75%;
+}
+
+.agy-shell .ag-cs-crab[data-animation="sleeping"]::before {
+  opacity: .62;
+}
+
+.agy-shell .ag-cs-crab[data-animation="error"]::before {
+  opacity: .78;
+}
+
+.agy-shell .ag-cs-crab[data-animation="tickle"]::before {
+  opacity: .32;
+}
+
+.agy-shell .ag-cs-crab[data-animation="drag"]::before {
+  opacity: .48;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .surface-composer {
+    --itachi-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  .surface-composer::after,
+  .agy-shell .ag-cs-crab::before {
+    transition-property: transform, opacity;
+    transition-timing-function: var(--itachi-ease-out);
+  }
+
+  .surface-composer::after {
+    transition-duration: 160ms;
+  }
+
+  .surface-composer:focus-within::after {
+    transform: rotate(40deg);
+    transition-duration: 240ms;
+  }
+
+  .agy-shell .ag-cs-crab::before {
+    transition-duration: 180ms;
+  }
+
+  .agy-shell .ag-cs-crab[data-animation="idle-look"]::before {
+    transform: translateY(-1px) rotate(-6deg);
+  }
+
+  .agy-shell .ag-cs-crab[data-animation="idle-wave"]::before {
+    transform: translateY(-3px) rotate(4deg);
+  }
+
+  .agy-shell .ag-cs-crab[data-animation="idle-laptop"]::before {
+    transform: rotate(-3deg);
+  }
+
+  .agy-shell .ag-cs-crab[data-animation="sleeping"]::before {
+    transform: translateY(4px) rotate(5deg) scale(.95);
+    transition-duration: 260ms;
+  }
+
+  .agy-shell .ag-cs-crab[data-animation="waking"]::before {
+    transform: translateY(-2px) scale(1.02);
+    transition-duration: 160ms;
+  }
+
+  .agy-shell .ag-cs-crab[data-animation="thinking"]::before {
+    transform: translateY(-4px) rotate(6deg) scale(1.04);
+    transition-duration: 220ms;
+  }
+
+  .agy-shell .ag-cs-crab[data-animation="typing"]::before {
+    transform: translateY(-6px) rotate(-4deg) scale(1.03);
+  }
+
+  .agy-shell .ag-cs-crab[data-animation="happy"]::before {
+    transform: translateY(-5px) scale(1.04);
+  }
+
+  .agy-shell .ag-cs-crab[data-animation="error"]::before {
+    transform: translateX(-5px) rotate(-6deg);
+    transition-duration: 120ms;
+  }
+
+  .agy-shell .ag-cs-crab[data-animation="poke-left"]::before {
+    transform: translateX(-6px) rotate(-6deg);
+    transition-duration: 140ms;
+  }
+
+  .agy-shell .ag-cs-crab[data-animation="poke-right"]::before {
+    transform: translateX(4px) rotate(5deg);
+    transition-duration: 140ms;
+  }
+
+  .agy-shell .ag-cs-crab[data-animation="tickle"]::before {
+    transform: translateY(-6px) scale(1.06);
+    transition-duration: 160ms;
+  }
+
+  .agy-shell .ag-cs-crab[data-animation="drag"]::before {
+    transform: translateY(-5px) scale(1.04);
+    transition-duration: 160ms;
+  }
 }
 
 .agy-shell .ag-cs-crab-sprite {
@@ -111,15 +210,13 @@
 /* Studio perches Clawd just above the editor card, in the toolbar row. */
 :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > [data-testid="input-box-bottom-toolbar"],
 :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] {
-  max-width: calc(100% - clamp(116px, 22cqi, 128px));
+  max-width: calc(100% - 144px);
   padding-inline-end: 4px;
   flex-wrap: wrap;
 }
 
 @container agy-composer (max-width: 540px) {
-  .agy-shell .ag-cs-crab::before {
-    left: -6px;
-    width: 46px;
-    height: 44px;
+  .agy-shell .ag-cs-crab {
+    --crow-size: 54px;
   }
 }

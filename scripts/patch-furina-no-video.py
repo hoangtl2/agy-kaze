@@ -230,7 +230,18 @@ def patch_core_js(furina_dir: str) -> None:
         main_hook = "${mainTheme.extraCss || ''}"
         src = src.replace(main_hook, main_hook + "\n      " + ornament_hook, 1)
 
-    # Delegate once so newly mounted editors work and theme switches detach it.
+    # Replace the previously injected dual-theme listener on existing installs.
+    if "--itachi-turn" in src and "window.__agyComposerInput" in src:
+        legacy_hook = re.compile(
+            r"\n    const ornament = st\.inputStyle === 'minimal' \? '' : st\.bubbleName;\n"
+            r"    if \(window\.__agyComposerInput\?\.ornament.*?"
+            r"document\.addEventListener\('input', window\.__agyComposerInput, true\);\n    }\n",
+            re.DOTALL,
+        )
+        src, replaced = legacy_hook.subn("", src, count=1)
+        if not replaced:
+            raise RuntimeError("Could not locate the legacy composer input listener")
+
     if "window.__agyComposerInput" not in src:
         src = re.sub(
             r"\n    const spinEye = st\.bubbleName.*?delete window\.__agyItachiInput;\n    }\n",
@@ -245,7 +256,7 @@ def patch_core_js(furina_dir: str) -> None:
       document.removeEventListener('input', window.__agyComposerInput, true);
       delete window.__agyComposerInput;
     }
-    if (!window.__agyComposerInput && (ornament === 'Itachi' || ornament === '1-Liz')) {
+    if (!window.__agyComposerInput && ornament === '1-Liz') {
       const pulses = new WeakMap();
       window.__agyComposerInput = event => {
         const editor = event.target;
@@ -253,18 +264,13 @@ def patch_core_js(furina_dir: str) -> None:
             !(editor.isContentEditable || editor.matches('textarea'))) return;
         const frame = editor.closest('.surface-composer');
         if (!frame) return;
-        if (ornament === '1-Liz') {
-          if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-          pulses.get(frame)?.cancel();
-          pulses.set(frame, frame.animate([
-            { transform: 'scale(.66, .36)', opacity: .86 },
-            { transform: 'scale(1, 1)', opacity: 1, offset: .24 },
-            { transform: 'scale(1.06, .12)', opacity: .76 }
-          ], { pseudoElement: '::before', duration: 480, easing: 'ease-out' }));
-          return;
-        }
-        const angle = parseFloat(frame.style.getPropertyValue('--itachi-turn')) || 0;
-        frame.style.setProperty('--itachi-turn', (angle + 120) + 'deg');
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        pulses.get(frame)?.cancel();
+        pulses.set(frame, frame.animate([
+          { transform: 'scale(.66, .36)', opacity: .86 },
+          { transform: 'scale(1, 1)', opacity: 1, offset: .24 },
+          { transform: 'scale(1.06, .12)', opacity: .76 }
+        ], { pseudoElement: '::before', duration: 480, easing: 'ease-out' }));
       };
       window.__agyComposerInput.ornament = ornament;
       document.addEventListener('input', window.__agyComposerInput, true);

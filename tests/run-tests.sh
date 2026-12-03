@@ -439,20 +439,26 @@ assert_eq "true" "$(jq -r '.["1-Liz"].isOrnament' "$FTEST/themes/themes.json")" 
 assert_eq "false" "$(jq -r '.["1-Liz"] | has("extraCssFile")' "$FTEST/themes/themes.json")" "patch-no-video: resolves extraCssFile"
 jq -e '.["1-Liz"].extraCss | length > 100' "$FTEST/themes/themes.json" >/dev/null \
   && ok "patch-no-video: inlines extraCss into themes.json" || fail "patch-no-video: extraCss inline"
-if python3 - "$REPO_ROOT/assets/itachi-rim.svg" "$FTEST/themes/themes.json" <<'PY'
+if python3 - "$FTEST/themes/themes.json" "$REPO_ROOT/assets/itachi-rim.svg" "$REPO_ROOT/assets/itachi-crow-pet.webp" <<'PY'
 import base64
 import json
 from pathlib import Path
 import sys
 
-encoded = base64.b64encode(Path(sys.argv[1]).read_bytes()).decode("ascii")
-composer = json.loads(Path(sys.argv[2]).read_text())["Itachi"]["composerCss"]
-sys.exit(0 if f'url("data:image/svg+xml;base64,{encoded}")' in composer else 1)
+composer = json.loads(Path(sys.argv[1]).read_text())["Itachi"]["composerCss"]
+missing = []
+for asset in map(Path, sys.argv[2:]):
+    subtype = {".svg": "svg+xml", ".webp": "webp"}[asset.suffix]
+    encoded = base64.b64encode(asset.read_bytes()).decode("ascii")
+    if f'url("data:image/{subtype};base64,{encoded}")' not in composer:
+        missing.append(asset.name)
+if missing:
+    sys.exit(f"Missing inlined assets: {missing}")
 PY
 then
-  ok "patch-no-video: inlines the Itachi rim SVG into composerCss"
+  ok "patch-no-video: inlines Itachi rim SVG and illustrated crow WebP into composerCss"
 else
-  fail "patch-no-video: Itachi composer rim"
+  fail "patch-no-video: Itachi asset inlining"
 fi
 assert_eq "" "$(jq -r '.["1-Liz"].wallpaperVideo' "$FTEST/themes/themes.json")" "patch-no-video: 1-Liz has empty wallpaperVideo"
 assert_eq "" "$(jq -r '.["Gemini-chan Live"].wallpaperVideo' "$FTEST/themes/themes.json")" "patch-no-video: clears wallpaperVideo"
@@ -471,6 +477,32 @@ grep -q 'id="agy-mode-video" type="button" style="display: none;' "$FTEST/engine
 python3 "$FPATCH" --dir "$FTEST" \
   --custom-themes "$REPO_ROOT/config/custom-themes.json" \
   --custom-assets "$REPO_ROOT/assets" >/dev/null && ok "patch-no-video: idempotent on second run" || fail "patch-no-video: idempotency"
+
+# Simulate a prior install with the dual-theme listener already injected.
+cp "$FTEST/engine/core.js" "$FTEST/core.expected.js"
+python3 - "$FTEST/engine/core.js" <<'PYFIX'
+from pathlib import Path
+import sys
+
+core = Path(sys.argv[1])
+src = core.read_text().replace("&& ornament === '1-Liz'", "&& (ornament === 'Itachi' || ornament === '1-Liz')")
+anchor = "        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;"
+src = src.replace(anchor, """        if (ornament === 'Itachi') {
+          const angle = parseFloat(frame.style.getPropertyValue('--itachi-turn')) || 0;
+          frame.style.setProperty('--itachi-turn', (angle + 120) + 'deg');
+          return;
+        }
+""" + anchor)
+core.write_text(src)
+PYFIX
+if ! cmp -s "$FTEST/core.expected.js" "$FTEST/engine/core.js" &&
+  python3 "$FPATCH" --dir "$FTEST" --custom-themes "$REPO_ROOT/config/custom-themes.json" \
+    --custom-assets "$REPO_ROOT/assets" >/dev/null &&
+  cmp -s "$FTEST/core.expected.js" "$FTEST/engine/core.js"; then
+  ok "patch-no-video: migrates legacy Itachi listener to fresh-install output"
+else
+  fail "patch-no-video: legacy composer listener migration"
+fi
 
 if bash "$REPO_ROOT/tests/lifecycle-fixture.sh" "$REPO_ROOT" "$TMP_ROOT/lifecycle" > "$TMP_ROOT/lifecycle.log" 2>&1; then
   ok "lifecycle: failed setup recovery, legacy update, offline rollback, and repeat uninstall"
