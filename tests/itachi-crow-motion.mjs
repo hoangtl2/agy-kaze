@@ -133,6 +133,24 @@ async function film(page,width,kind) {
   await strip(page,frames,crop,width+' px · '+(typing?'Typing · 600 ms cycle':'Idle → thinking → happy'),labels,width+'-'+kind+'.png');
 }
 
+async function filmBunshin(page, width) {
+  const tick = await compositor(page);
+  const {crop, size} = await page.evaluate(geometry);
+  // Include the full flock above and on either side of its perch.
+  crop.x -= Math.ceil(size * 1.6);
+  crop.y -= Math.ceil(size * 1.5);
+  crop.w += Math.ceil(size * 2.7);
+  crop.h += Math.ceil(size * 1.6);
+  await page.locator('.itachi-crow-hit').dispatchEvent('dblclick');
+  const marks = [90, 490, 620, 1100, 1260, 1510];
+  const frames = [];
+  for (const [i, mark] of marks.entries()) {
+    frames.push(await tick(mark - (marks[i - 1] || 0), true));
+    assert.ok((await page.evaluate(geometry)).clear);
+  }
+  await strip(page, frames, crop, width + ' px · Karasu Bunshin', marks.map(t => t + ' ms'), width + '-karasu.png');
+}
+
 async function captureComposer(page, width, tag) {
   const r=await page.locator('.surface-composer').boundingBox();
   await page.screenshot({path:path.join(out,width+'-'+tag+'.png'),clip:{
@@ -179,6 +197,13 @@ async function checks(page,width) {
   assert.equal(await page.locator('.crow-lid').evaluate(el => getComputedStyle(el).opacity), '0');
   await page.locator('.itachi-crow').evaluate(el => { delete el.dataset.blink; });
   assert.equal(await burst.count(), 1);
+  const strokes = () => page.locator('.bunshin-clone .crow-wing').evaluateAll(nodes =>
+    nodes.map(el => getComputedStyle(el).transform));
+  const beforeStroke = await strokes();
+  assert.equal(beforeStroke.length, 5);
+  await page.waitForTimeout(65);
+  (await strokes()).forEach((matrix, i) => assert.notEqual(matrix, beforeStroke[i]));
+  assert.equal(await page.locator('.surface-composer').getAttribute('data-bunshin'), '1');
   assert.ok((await page.evaluate(geometry)).clear);
   assert.ok(await page.locator('.itachi-crow').evaluate(el => Number(getComputedStyle(el).opacity) < .65));
   await captureComposer(page,width,'bunshin');
@@ -195,9 +220,14 @@ async function checks(page,width) {
   });
   assert.ok(interruption<.01,'mid-stroke snap: '+interruption);
   await captureComposer(page,width,'interrupt-drag');
+  await state(page,'thinking');
   await hit.dblclick();
+  await state(page,'error');
+  assert.equal(await page.locator('.itachi-amaterasu').getAttribute('data-flame'), 'flare');
   await page.emulateMedia({reducedMotion:'reduce'});
   await burst.waitFor({state:'detached'});
+  assert.equal(await page.locator('[data-bunshin]').count(), 0);
+  assert.equal(await page.locator('.itachi-amaterasu').getAttribute('data-flame'), 'flare');
   await hit.dblclick();
   assert.equal(await burst.count(), 0);
   for (const name of await page.locator('[name=mascot] option').evaluateAll(nodes=>nodes.map(n=>n.value))) {
@@ -234,33 +264,39 @@ async function checks(page,width) {
   return {contrast:contrasts,size:g.size,hitGap:g.hitGap,pillGap:g.pillGap,interruptionMatrixDelta:interruption};
 }
 
-async function trace(browser,width) {
+async function trace(browser,width,kind) {
   const page=await preview(browser,width);
-  await state(page,'typing');
+  if (kind === 'typing') await state(page,'typing');
   await page.waitForTimeout(720);
   const cdp=await page.context().newCDPSession(page);
   const events=[];
   cdp.on('Tracing.dataCollected',({value})=>events.push(...value));
   await cdp.send('Tracing.start',{categories:'devtools.timeline,cc,benchmark',transferMode:'ReportEvents'});
-  const times=await page.evaluate(()=>new Promise(resolve=>{
+  const times=await page.evaluate(kind=>new Promise(resolve=>{
     const values=[];
     function frame(t) {
+      if (kind === 'bunshin' && values.length === 1) {
+        document.querySelector('.itachi-crow-hit').dispatchEvent(new MouseEvent('dblclick'));
+      }
       values.push(t);
-      if (values.length<181) requestAnimationFrame(frame);
+      const sampling = kind === 'bunshin'
+        ? values.length < 2 || t - values[1] < 1500
+        : values.length < 181;
+      if (sampling) requestAnimationFrame(frame);
       else resolve(values);
     }
     requestAnimationFrame(frame);
-  }));
+  }),kind);
   const done=new Promise(resolve=>cdp.once('Tracing.tracingComplete',resolve));
   await cdp.send('Tracing.end'); await done;
-  await writeFile(path.join(out,width+'-typing-trace.json'),JSON.stringify({traceEvents:events}));
+  await writeFile(path.join(out,width+'-'+kind+'-trace.json'),JSON.stringify({traceEvents:events}));
   const delta=times.slice(1).map((t,i)=>t-times[i]).sort((a,b)=>a-b);
   const draws=events.filter(e=>e.name==='DirectRenderer::DrawFrame' && e.ph==='X');
   const drawTimes=draws.map(e=>e.dur/1000).sort((a,b)=>a-b);
   const reports=events.filter(e=>e.name==='PipelineReporter' && e.ph==='b' &&
     e.args.frame_reporter?.has_compositor_animation);
   await page.close();
-  return {samples:delta.length,medianMs:delta[90],p95Ms:delta[170],maxMs:delta.at(-1),
+  return {samples:delta.length,medianMs:delta[Math.floor(delta.length * .5)],p95Ms:delta[Math.floor(delta.length * .95)],maxMs:delta.at(-1),
     over16_7ms:delta.filter(ms=>ms>16.701).length,over25ms:delta.filter(ms=>ms>25).length,
     drawFrames:draws.length,drawP95Ms:drawTimes[Math.floor(drawTimes.length*.95)],
     animatedFramesReported:reports.length,animatedFramesDropped:reports.filter(e=>e.args.frame_reporter.state==='STATE_DROPPED').length};
@@ -268,9 +304,10 @@ async function trace(browser,width) {
 
 try {
   for (const width of [860,540,320]) {
-    for (const kind of ['typing','sequence']) {
+    for (const kind of ['typing','sequence','bunshin']) {
       const page=await preview(browser,width);
-      await film(page,width,kind);
+      if (kind === 'bunshin') await filmBunshin(page,width);
+      else await film(page,width,kind);
       await page.close();
     }
   }
@@ -283,7 +320,14 @@ try {
     await page.close();
   }
   report.chromium=realtime.version();
-  for (const width of [860,540,320]) report.widths[width].trace=await trace(realtime,width);
+  for (const width of [860,540,320]) {
+    report.widths[width].trace=await trace(realtime,width,'typing');
+    report.widths[width].bunshin=await trace(realtime,width,'bunshin');
+  }
   await writeFile(path.join(out,'results.json'),JSON.stringify(report,null,2));
+  for (const [width, {bunshin}] of Object.entries(report.widths)) {
+    assert.ok(bunshin.animatedFramesReported > 0 && bunshin.drawP95Ms < 1000/60, JSON.stringify(bunshin));
+    assert.equal(bunshin.animatedFramesDropped, 0, width + 'px Bunshin trace');
+  }
   console.log(out,report);
 } finally { await realtime.close(); }

@@ -59,7 +59,17 @@ function mountItachiCrowRig(root = document) {
     }
   }
 
+  function endResonance(entry) {
+    clearTimeout(entry.resonanceTimer);
+    entry.resonating = false;
+    const composer = entry.composer;
+    if (composer?.dataset && ![...hosts.values()].some(other => other.composer === composer && other.resonating)) {
+      delete composer.dataset.bunshin;
+    }
+  }
+
   function clearBunshin(entry) {
+    endResonance(entry);
     clearTimeout(entry.bunshinTimer);
     entry.burst?.remove();
     entry.burst = null;
@@ -77,10 +87,15 @@ function mountItachiCrowRig(root = document) {
     void entry.rig.offsetWidth;
     entry.rig.dataset.bunshin = '1';
     entry.mangekyo.dataset.bunshin = '1';
+    if (entry.composer?.dataset) {
+      entry.resonating = true;
+      entry.composer.dataset.bunshin = '1';
+      entry.resonanceTimer = setTimeout(() => endResonance(entry), 850);
+    }
     const burst = document.createElement('span');
     burst.className = 'itachi-bunshin';
     burst.setAttribute('aria-hidden', 'true');
-    for (const direction of ['left', 'up', 'right']) {
+    for (const direction of ['distant-left', 'distant-right', 'left', 'up', 'right']) {
       const clone = document.createElement('span');
       clone.className = 'bunshin-clone';
       clone.dataset.flight = direction;
@@ -91,14 +106,15 @@ function mountItachiCrowRig(root = document) {
       }
       burst.append(clone);
     }
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 6; i++) {
       const feather = document.createElement('span');
       feather.className = 'bunshin-feather';
+      feather.dataset.plume = String(i);
       burst.append(feather);
     }
     entry.burst = burst;
     host.append(burst);
-    entry.bunshinTimer = setTimeout(() => clearBunshin(entry), 1250);
+    entry.bunshinTimer = setTimeout(() => clearBunshin(entry), 1500);
   }
 
   function attach(host) {

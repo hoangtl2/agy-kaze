@@ -385,19 +385,26 @@
   .itachi-crow[data-blink]:not([data-bunshin]) .crow-lid { opacity: 1; transition-duration: 55ms; }
   .itachi-crow[data-bunshin] {
     transform-origin: 58% 80%;
-    animation: itachi-reform 1250ms ease-in-out;
+    animation: itachi-reform 1500ms ease-in-out;
   }
-  .itachi-crow[data-bunshin] .crow-eye { opacity: 1; }
+  .itachi-crow[data-bunshin] .crow-eye { animation: itachi-eye-strike 1500ms ease-out; }
   .itachi-crow[data-bunshin] :is(.crow-tips, .crow-wing, .crow-far) {
-    animation: itachi-unfurl 1250ms ease-in-out;
+    animation: itachi-unfurl 1500ms ease-in-out;
   }
   @keyframes itachi-reform {
     0%, 100% { opacity: 1; transform: none; }
-    9.6% { opacity: 1; transform: translateY(2%) scaleY(.94); }
-    28%, 60% { opacity: .08; transform: translateY(-4%); }
+    4% { transform: translateX(-5%) skewX(-7deg); }
+    7% { opacity: 1; transform: translateX(5%) skewX(9deg); }
+    13%, 68% { opacity: .03; transform: translateY(-4%) scale(.92); }
+    82% { opacity: 1; transform: translateY(2%) scaleY(.96); }
+  }
+  @keyframes itachi-eye-strike {
+    4%, 84% { opacity: 1; }
+    16%, 71%, 94% { opacity: 0; }
   }
   @keyframes itachi-unfurl {
-    9.6%, 60% { transform: rotate(-10deg) scale(.97, .9); }
+    8%, 72% { transform: rotate(9deg) scale(1.05, 1); }
+    82% { transform: rotate(-35deg) scale(.88, .74); }
   }
 
   .itachi-bunshin { z-index: 10; }
@@ -406,44 +413,138 @@
     inset: 0;
     pointer-events: none;
     transform-origin: 62% 48%;
-    filter: drop-shadow(0 1px 1px #c34057);
-    animation: itachi-split 630ms var(--itachi-ease-out) 120ms both;
+    filter: drop-shadow(0 1px 1px #bc4055);
+    --size: .8;
+    --flight: 700ms;
+    animation: itachi-flight var(--flight) ease-out var(--launch) both;
   }
-  .bunshin-clone[data-flight="left"] { --dx: -69%; --dy: -32%; --bank: -25deg; }
-  .bunshin-clone[data-flight="up"] { --dx: -9%; --dy: -72%; --bank: -8deg; }
-  .bunshin-clone[data-flight="right"] { --dx: 48%; --dy: -44%; --bank: 21deg; }
-  @keyframes itachi-split {
-    from { transform: scale(.8); opacity: 0; }
-    18%, 54% { opacity: .92; }
-    to { transform: translate(var(--dx), var(--dy)) rotate(var(--bank)) scale(.48); opacity: 0; }
+  .bunshin-clone[data-flight="left"] {
+    --mid-x: -62%; --mid-y: -18%; --dx: -158%; --dy: -89%; --bank: -27deg;
+    --launch: 142ms; --stroke: 230ms;
   }
+  .bunshin-clone[data-flight="up"] {
+    --mid-x: -38%; --mid-y: -69%; --dx: -15%; --dy: -166%; --bank: 14deg;
+    --launch: 172ms; --stroke: 205ms; --size: .67;
+  }
+  .bunshin-clone[data-flight="right"] {
+    --mid-x: 28%; --mid-y: -55%; --dx: 106%; --dy: -81%; --bank: 24deg;
+    --launch: 194ms; --stroke: 237ms;
+  }
+  .bunshin-clone[data-flight^="distant"] {
+    --size: .46; --flight: 565ms;
+    filter: brightness(.55) drop-shadow(0 0 1px #f04360);
+  }
+  .bunshin-clone[data-flight="distant-left"] {
+    --mid-x: -83%; --mid-y: -47%; --dx: -181%; --dy: -51%; --bank: -38deg;
+    --launch: 120ms; --stroke: 181ms;
+  }
+  .bunshin-clone[data-flight="distant-right"] {
+    --mid-x: 17%; --mid-y: -87%; --dx: 82%; --dy: -143%; --bank: 32deg;
+    --launch: 238ms; --stroke: 190ms;
+  }
+  @keyframes itachi-flight {
+    from { transform: scale(var(--size)); opacity: 0; }
+    13%, 66% { opacity: .97; }
+    45% { transform: translate(var(--mid-x), var(--mid-y)) rotate(var(--bank)) scale(var(--size)); }
+    to { transform: translate(var(--dx), var(--dy)) rotate(calc(var(--bank) * -.4)) scale(calc(var(--size) * .66)); opacity: 0; }
+  }
+  .bunshin-clone .crow-wing {
+    transform-origin: 60.42% 45.83%;
+    animation: itachi-wingstroke var(--stroke) ease-in-out var(--launch) 3 both;
+  }
+  @keyframes itachi-wingstroke {
+    0%, 100% { transform: rotate(12deg) scale(1, .97); }
+    42% { transform: rotate(-61deg) scale(.83, .48); }
+  }
+
   .bunshin-feather {
     transform-origin: 55% 50%;
-    animation: itachi-drift 790ms ease-in-out var(--delay) both;
+    animation: itachi-drift 665ms ease-out var(--delay) both;
   }
-  .bunshin-feather:nth-last-child(4) { --dx: -49%; --spin: -62deg; --delay: 135ms; }
-  .bunshin-feather:nth-last-child(3) { --dx: 32%; --spin: 74deg; --delay: 175ms; }
-  .bunshin-feather:nth-last-child(2) { --dx: -22%; --spin: 48deg; --delay: 220ms; }
-  .bunshin-feather:last-child { --dx: 12%; --spin: -88deg; --delay: 295ms; }
+  .bunshin-feather[data-plume="0"] { --dx: -90%; --lift: -44%; --spin: -96deg; --delay: 166ms; }
+  .bunshin-feather[data-plume="1"] { --dx: 65%; --lift: -38%; --spin: 105deg; --delay: 188ms; }
+  .bunshin-feather[data-plume="2"] { --dx: -54%; --lift: -62%; --spin: 68deg; --delay: 224ms; }
+  .bunshin-feather[data-plume="3"] { --dx: 36%; --lift: -67%; --spin: -122deg; --delay: 241ms; }
+  .bunshin-feather[data-plume="4"] { --dx: -30%; --lift: -34%; --spin: 94deg; --delay: 264ms; }
+  .bunshin-feather[data-plume="5"] { --dx: 81%; --lift: -23%; --spin: -81deg; --delay: 290ms; }
   @keyframes itachi-drift {
-    from { transform: scale(.72); opacity: 0; }
-    28% { transform: translate(calc(var(--dx) * .45), -19%) rotate(-16deg) scale(.82); opacity: .88; }
-    to { transform: translate(var(--dx), 17%) rotate(var(--spin)) scale(.68); opacity: 0; }
+    from { transform: scale(.86); opacity: 0; }
+    30% { transform: translate(calc(var(--dx) * .55), var(--lift)) rotate(-24deg) rotateY(42deg); opacity: .94; }
+    to { transform: translate(var(--dx), 12%) rotate(var(--spin)) rotateY(-34deg) scale(.7); opacity: 0; }
   }
+  /* Three of the six plumes reverse towards the perch. */
+  .bunshin-feather:is([data-plume="0"], [data-plume="2"], [data-plume="3"]) {
+    animation: itachi-drift 665ms ease-out var(--delay) both,
+      itachi-implode 330ms ease-in calc(750ms + var(--delay)) forwards;
+  }
+  .bunshin-feather:is([data-plume="0"], [data-plume="2"], [data-plume="3"])::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    left: 36%; top: 38%;
+    width: 27%; height: 3%;
+    border-radius: 50%;
+    transform: rotate(-46deg);
+    transform-origin: 20% 50%;
+    background: linear-gradient(90deg, #f596a7, #cb284a 25%, transparent);
+    animation: itachi-quill-glint 330ms ease-in calc(750ms + var(--delay)) both;
+  }
+  @keyframes itachi-quill-glint {
+    0%, 100% { opacity: 0; }
+    32%, 76% { opacity: .95; }
+  }
+  @keyframes itachi-implode {
+    from { transform: translate(var(--dx), var(--lift)) rotate(var(--spin)) scale(1.48); opacity: 0; }
+    30%, 70% { opacity: .98; }
+    to { transform: translate(5%, 0) rotate(12deg) scale(.64); opacity: 0; }
+  }
+
   .itachi-mangekyo[data-bunshin] {
-    animation: itachi-bunshin-flash 590ms ease-out both;
+    animation: itachi-bunshin-flash 1500ms ease-out both;
   }
   @keyframes itachi-bunshin-flash {
-    from { transform: translate(-50%, 50%) scale(.7); opacity: .85; }
-    20% { transform: translate(-50%, 50%) scale(1.08) rotate(20deg); opacity: 1; }
-    to { transform: translate(-50%, 50%) scale(.85) rotate(85deg); opacity: 0; }
+    from { transform: translate(-50%, 50%) scale(.66); opacity: .85; }
+    8% { transform: translate(-50%, 50%) scale(1.1) rotate(26deg); opacity: 1; }
+    35%, 78% { transform: translate(-50%, 50%) scale(.46) rotate(130deg); opacity: 0; }
+    84% { transform: translate(-50%, 50%) scale(.35) rotate(154deg); opacity: .95; }
+    96%, 100% { transform: translate(-50%, 50%) scale(.2) rotate(175deg); opacity: 0; }
   }
-  .itachi-mangekyo[data-bunshin]::after {
-    animation: itachi-bunshin-ring 560ms ease-out both;
+  .itachi-mangekyo[data-bunshin]::before {
+    inset: -35%;
+    background: repeating-conic-gradient(from 15deg, transparent 0deg 65deg, #ec3658a6 91deg, #290414 113deg, transparent 120deg);
+    mask-image: radial-gradient(circle, transparent 27%, black 45%, transparent 71%);
+    animation: itachi-vortex 450ms ease-out both;
   }
-  @keyframes itachi-bunshin-ring {
-    from { transform: scale(.7); opacity: .4; }
+  @keyframes itachi-vortex {
+    from { transform: scale(.55) rotate(-140deg); opacity: 0; }
     22% { opacity: 1; }
-    to { transform: scale(2.85); opacity: 0; }
+    to { transform: scale(1.7) rotate(120deg); opacity: 0; }
+  }
+  .itachi-mangekyo[data-bunshin]::after { animation: itachi-ripple 520ms ease-out both; }
+
+  /* The overlay rides above the current flame pose; syncFlame still owns its base. */
+  .surface-composer[data-bunshin] > .itachi-amaterasu {
+    animation: itachi-flame-pulse 750ms ease-out 100ms;
+  }
+  @keyframes itachi-flame-pulse {
+    24% { transform: translateX(-50%) scale(1.08, 1.24); opacity: 1; }
+  }
+  .surface-composer[data-bunshin]::after { animation: itachi-rim-turn 610ms var(--itachi-ease-out) 100ms; }
+  @keyframes itachi-rim-turn {
+    from { transform: rotate(-360deg); }
+    to { transform: rotate(0deg); }
+  }
+  .surface-composer[data-bunshin] .surface-composer-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px #f64868, inset 0 0 10px #9a15353d;
+    animation: itachi-rim-light 640ms ease-out 100ms both;
+  }
+  @keyframes itachi-rim-light {
+    0%, 100% { opacity: 0; }
+    22% { opacity: .92; }
   }
 }
