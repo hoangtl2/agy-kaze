@@ -492,7 +492,7 @@ class Observer {
   observe() { live.observers.add(this); }
   disconnect() { live.observers.delete(this); }
 }
-const composer = {querySelector() { return [...live.flames][0]; }, append(el) { live.flames.add(el); }};
+const composer = {dataset:{}, querySelector() { return [...live.flames][0]; }, append(el) { live.flames.add(el); }};
 const host = {closest() { return composer; }, dataset: {animation:'typing'}, append(...nodes) { nodes.forEach(el => live.rigs.add(el)); }};
 const context = {
   window: {}, syncTitleBarOverlay() {}, MutationObserver: Observer,
@@ -527,6 +527,7 @@ for (const [bubbleName,inputStyle,count] of [
   ['Itachi','sync',1], ['Itachi','minimal',0]
 ]) {
   context.window.applyFixtureTheme({bubbleName,inputStyle}, '', {}, {});
+  assert.equal(composer.dataset.bunshin, undefined);
   if (count) {
     const find = name => [...live.rigs].find(el => el.className === name);
     const hit = find('itachi-crow-hit');
@@ -548,12 +549,18 @@ for (const [bubbleName,inputStyle,count] of [
     const burst = find('itachi-bunshin');
     hit.dblclick(event);
     assert.equal(find('itachi-bunshin'), burst);
-    assert.equal(burst.children.filter(n => n.className === 'bunshin-clone').length, 3);
-    assert.equal(burst.children.filter(n => n.className === 'bunshin-feather').length, 4);
+    assert.equal(burst.children.filter(n => n.className === 'bunshin-clone').length, 5);
+    assert.equal(burst.children.filter(n => n.className === 'bunshin-feather').length, 6);
     hit.dblclick(event);
     assert.ok(!live.rigs.has(burst));
-    assert.equal(live.timers.size, host.dataset.animation === 'idle' ? 3 : 2);
-    const finish = [...live.timers].find(fn => fn.delay === 1250);
+    assert.equal(composer.dataset.bunshin, '1');
+    assert.equal(live.timers.size, host.dataset.animation === 'idle' ? 4 : 3);
+    const release = [...live.timers].find(fn => fn.delay === 850);
+    live.timers.delete(release);
+    release();
+    assert.equal(composer.dataset.bunshin, undefined);
+    assert.ok(find('itachi-bunshin'));
+    const finish = [...live.timers].find(fn => fn.delay === 1500);
     live.timers.delete(finish);
     finish();
     assert.equal(find('itachi-bunshin'), undefined);
@@ -561,7 +568,7 @@ for (const [bubbleName,inputStyle,count] of [
     hit.dblclick(event); // Reapply the theme mid-burst.
   }
   for (const [key, resources] of Object.entries(live)) {
-    const expected = {rigs: 4, timers: host.dataset.animation === 'idle' ? 3 : 2, listeners: 4}[key] || 1;
+    const expected = {rigs: 4, timers: host.dataset.animation === 'idle' ? 4 : 3, listeners: 4}[key] || 1;
     assert.equal(resources.size, count * expected);
   }
   host.dataset.animation = 'idle';
