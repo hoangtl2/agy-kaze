@@ -513,9 +513,12 @@ const context = {
           delete this[type];
           live.listeners.delete(fn);
         },
-        append(...nodes) { this.children.push(...nodes); },
+        append(...nodes) { this.children.push(...nodes); nodes.forEach(n => { n.parent = this; }); },
         setAttribute() {},
-        remove() { live.rigs.delete(this); live.flames.delete(this); }
+        remove() {
+          live.rigs.delete(this); live.flames.delete(this);
+          if (this.parent) this.parent.children = this.parent.children.filter(n => n !== this);
+        }
       };
     },
     addEventListener() {}, removeEventListener() {}
@@ -532,6 +535,8 @@ for (const [bubbleName,inputStyle,count] of [
     const find = name => [...live.rigs].find(el => el.className === name);
     const hit = find('itachi-crow-hit');
     const event = {stopPropagation() {}};
+    const flame = [...live.flames][0];
+    assert.deepEqual(flame.children.map(n => n.className), ['ash-base']);
     assert.equal(live.rigs.size, 3);
     if (host.dataset.animation === 'idle') {
       const blink = [...live.timers].find(fn => fn.delay >= 3600);
@@ -554,7 +559,7 @@ for (const [bubbleName,inputStyle,count] of [
     hit.dblclick(event);
     assert.ok(!live.rigs.has(burst));
     assert.equal(composer.dataset.bunshin, '1');
-    assert.equal(live.timers.size, host.dataset.animation === 'idle' ? 4 : 3);
+    assert.equal(live.timers.size, host.dataset.animation === 'idle' ? 5 : 4);
     const release = [...live.timers].find(fn => fn.delay === 850);
     live.timers.delete(release);
     release();
@@ -565,10 +570,15 @@ for (const [bubbleName,inputStyle,count] of [
     finish();
     assert.equal(find('itachi-bunshin'), undefined);
     assert.equal(find('itachi-crow').dataset.bunshin, undefined);
+    assert.deepEqual(flame.children.map(n => n.className), ['ash-base', 'ash-surge']);
+    const decay = [...live.timers].find(fn => fn.delay === 2050);
+    live.timers.delete(decay);
+    decay();
+    assert.deepEqual(flame.children.map(n => n.className), ['ash-base']);
     hit.dblclick(event); // Reapply the theme mid-burst.
   }
   for (const [key, resources] of Object.entries(live)) {
-    const expected = {rigs: 4, timers: host.dataset.animation === 'idle' ? 4 : 3, listeners: 4}[key] || 1;
+    const expected = {rigs: 4, timers: host.dataset.animation === 'idle' ? 5 : 4, listeners: 4}[key] || 1;
     assert.equal(resources.size, count * expected);
   }
   host.dataset.animation = 'idle';

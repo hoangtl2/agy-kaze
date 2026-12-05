@@ -68,7 +68,36 @@ function mountItachiCrowRig(root = document) {
     }
   }
 
+  function burningLayers(className) {
+    const group = document.createElement('span');
+    group.className = className;
+    for (const part of ['glow', 'plasma', 'fronts', 'core', 'embers', 'sparks']) {
+      const layer = document.createElement('span');
+      layer.className = 'ash-' + part;
+      if (part === 'fronts') {
+        for (let i = 0; i < 3; i++) {
+          const wave = document.createElement('span');
+          wave.className = 'ash-wave';
+          layer.append(wave);
+        }
+      }
+      group.append(layer);
+    }
+    return group;
+  }
+
+  function endSurge(entry) {
+    clearTimeout(entry.surgeTimer);
+    entry.surge?.remove();
+    entry.surge = null;
+  }
+
   function clearBunshin(entry) {
+    endSurge(entry);
+    endBurst(entry);
+  }
+
+  function endBurst(entry) {
     endResonance(entry);
     clearTimeout(entry.bunshinTimer);
     entry.burst?.remove();
@@ -92,6 +121,14 @@ function mountItachiCrowRig(root = document) {
       entry.composer.dataset.bunshin = '1';
       entry.resonanceTimer = setTimeout(() => endResonance(entry), 850);
     }
+    if (entry.flame) {
+      for (const other of hosts.values()) {
+        if (other.flame === entry.flame && other.surge) endSurge(other);
+      }
+      entry.surge = burningLayers('ash-surge');
+      entry.flame.append(entry.surge);
+      entry.surgeTimer = setTimeout(() => endSurge(entry), 2050);
+    }
     const burst = document.createElement('span');
     burst.className = 'itachi-bunshin';
     burst.setAttribute('aria-hidden', 'true');
@@ -114,7 +151,7 @@ function mountItachiCrowRig(root = document) {
     }
     entry.burst = burst;
     host.append(burst);
-    entry.bunshinTimer = setTimeout(() => clearBunshin(entry), 1500);
+    entry.bunshinTimer = setTimeout(() => endBurst(entry), 1500);
   }
 
   function attach(host) {
@@ -133,11 +170,7 @@ function mountItachiCrowRig(root = document) {
       flame = document.createElement('span');
       flame.className = 'itachi-amaterasu';
       flame.setAttribute('aria-hidden', 'true');
-      for (const part of ['left', 'right', 'embers']) {
-        const layer = document.createElement('span');
-        layer.className = 'ash-' + part;
-        flame.append(layer);
-      }
+      flame.append(burningLayers('ash-base'));
       composer.append(flame);
     }
     const hit = document.createElement('span');

@@ -248,65 +248,137 @@
 
 .itachi-amaterasu {
   position: absolute;
-  top: -18px;
   left: 50%;
-  width: 128px;
-  height: 28px;
-  transform: translateX(-50%) scaleY(.55);
-  transform-origin: center bottom;
-  opacity: 0;
+  bottom: calc(100% - 7px);
+  width: 184px;
+  aspect-ratio: 184 / 42;
+  transform: translateX(-50%);
   z-index: 30;
   pointer-events: none;
 }
-.itachi-amaterasu > span {
+@container agy-composer (max-width: 540px) {
+  .itachi-amaterasu { width: clamp(140px, 38cqi, 162px); }
+}
+.itachi-amaterasu span {
   position: absolute;
   inset: 0;
-  background: url("itachi-amaterasu.svg") center / contain no-repeat;
-  transform-origin: center bottom;
+  pointer-events: none;
+  transform-origin: 50% 94%;
 }
-.ash-left { clip-path: inset(5px 50% 0 0); }
-.ash-right { clip-path: inset(5px 0 0 50%); }
-.ash-embers { clip-path: inset(0 0 23px); }
-.surface-composer:focus-within .itachi-amaterasu,
-.itachi-amaterasu:is([data-flame="smolder"], [data-flame="flare"]) {
-  transform: translateX(-50%) scaleY(1);
-  opacity: .82;
+.ash-base { opacity: 0; transform: scaleY(.48); }
+.surface-composer:focus-within .ash-base { opacity: .74; transform: scaleY(.73); }
+.itachi-amaterasu[data-flame="smolder"] .ash-base { opacity: .91; transform: scaleY(.91); }
+.itachi-amaterasu[data-flame="flare"] .ash-base { opacity: 1; transform: scaleY(1.08); }
+.ash-surge { opacity: 0; }
+
+/* Atlas rows stay registered while the left and right fronts rise independently. */
+.ash-wave::before, .ash-wave::after, .ash-core, .ash-embers, .ash-sparks {
+  background: url("itachi-amaterasu.svg") center var(--row, 0%) / 100% 500% no-repeat;
 }
-.surface-composer .itachi-amaterasu[data-flame="smolder"] { opacity: .92; }
-.surface-composer .itachi-amaterasu[data-flame="flare"] { opacity: .96; }
+.ash-glow {
+  background:
+    radial-gradient(ellipse 24% 69% at 30% 86%, #a60f36c9, #71113491 44%, transparent),
+    radial-gradient(ellipse 26% 74% at 71% 82%, #af0e36bf, #79102d87 46%, transparent);
+}
+.ash-plasma {
+  background:
+    radial-gradient(ellipse 47% 17% at 50% 90%, #e82a47b8, #ae123e75 54%, transparent),
+    radial-gradient(ellipse 37% 43% at 63% 86%, #94142c73, transparent);
+}
+.itachi-amaterasu .ash-fronts {
+  inset: -52% 0 0;
+  mask-image: linear-gradient(to top, transparent, black 8%, black 64%, transparent);
+}
+.itachi-amaterasu .ash-wave { top: auto; height: 65.79%; }
+.ash-wave::before, .ash-wave::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform-origin: 28% 95%;
+  clip-path: inset(0 50% 0 0);
+  --side-speed: 1;
+  --wind: -8deg;
+}
+.ash-wave::after {
+  clip-path: inset(0 0 0 50%);
+  transform-origin: 72% 95%;
+  --side-speed: 1.09;
+  --wind: 7deg;
+}
+.ash-wave:nth-child(1) { --row: 0%; --phase: 0; }
+.ash-wave:nth-child(2) { --row: 25%; --phase: -.333; }
+.ash-wave:nth-child(3) { --row: 50%; --phase: -.667; }
+.ash-core { --row: 75%; }
+.ash-embers, .ash-sparks { --row: 100%; opacity: 0; }
+.ash-embers { clip-path: inset(0 50% 0 0); --drift: -6px; --rise: -26px; }
+.ash-sparks { clip-path: inset(0 0 0 50%); --drift: 5px; --rise: -22px; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .itachi-amaterasu {
-    transition: transform 450ms var(--itachi-ignition), opacity 450ms var(--itachi-ignition);
+  .ash-base {
+    transition: transform 520ms ease-in-out, opacity 520ms ease-in-out;
+    --period: 1.22s; --heat: .6;
   }
-  .surface-composer:focus-within .itachi-amaterasu {
-    transition-duration: 1.5s;
-    transition-delay: 150ms;
+  .surface-composer:focus-within .ash-base,
+  .itachi-amaterasu:is([data-flame="smolder"], [data-flame="flare"]) .ash-base,
+  .ash-surge {
+    --front: itachi-fire-rise; --cinders: itachi-cinders;
+    --thermal: itachi-backlight; --flicker: itachi-root-flicker;
   }
-  .itachi-amaterasu[data-flame="smolder"] {
-    transition-duration: 1.1s;
-    transition-delay: 0ms;
+  .itachi-amaterasu[data-flame="smolder"] .ash-base { --period: .94s; --heat: .84; }
+  .itachi-amaterasu[data-flame="flare"] .ash-base {
+    --period: .72s; --heat: 1;
+    animation: itachi-ignition-kick 480ms ease-out;
   }
-  .itachi-amaterasu[data-flame="smolder"] > span {
-    animation: itachi-ash-sway 2.1s cubic-bezier(.45,0,.55,1) infinite alternate;
+  .ash-surge {
+    --period: .69s; --heat: 1;
+    animation: itachi-blackfire 2050ms cubic-bezier(.45,0,.55,1) both;
   }
-  .itachi-amaterasu[data-flame="smolder"] .ash-right { animation-direction: alternate-reverse; animation-duration: 1.85s; }
-  .itachi-amaterasu[data-flame="smolder"] .ash-embers { animation: itachi-ash-rise 2.2s cubic-bezier(.45,0,.55,1) infinite; }
-  .itachi-amaterasu[data-flame="flare"] { animation: itachi-ash-ignite 950ms var(--itachi-ignition) 1; }
-  @keyframes itachi-ash-sway {
-    from { transform: scaleY(.96) skewX(-2deg); }
-    to { transform: scaleY(1.02) skewX(2deg); }
+  .ash-wave::before, .ash-wave::after {
+    --cycle: calc(var(--period) * var(--side-speed));
+    animation: var(--front, none) var(--cycle) linear calc(var(--cycle) * var(--phase)) infinite;
   }
-  @keyframes itachi-ash-rise {
-    0%, 100% { opacity: 0; }
-    0% { transform: translateY(3px); }
-    40% { opacity: .85; }
-    100% { transform: translateY(-2px); }
+  .ash-core { animation: var(--flicker, none) .31s linear infinite; }
+  .ash-embers, .ash-sparks {
+    animation: var(--cinders, none) calc(var(--period) * 1.14) ease-out infinite;
   }
-  @keyframes itachi-ash-ignite {
-    0% { transform: translateX(-50%) scaleY(.55); }
-    65% { transform: translateX(-50%) scaleY(1.06); opacity: 1; }
-    100% { transform: translateX(-50%) scaleY(1); opacity: .96; }
+  .ash-sparks { animation-delay: -.41s; }
+  .ash-glow, .ash-plasma {
+    animation: var(--thermal, none) 1.21s ease-in-out infinite;
+  }
+  .ash-plasma { animation-duration: .83s; animation-delay: -.27s; }
+  @keyframes itachi-fire-rise {
+    0% { transform: translateY(28%) scale(.98,.55); opacity: 0; }
+    24% { opacity: 1; }
+    44% { transform: translateY(-6%) scale(.96,1.12); opacity: 1; }
+    72% { transform: translateY(-24%) skewX(var(--wind)) scale(.87,1.21); opacity: .84; }
+    100% { transform: translateY(-42%) skewX(var(--wind)) scale(.76,1.28); opacity: 0; }
+  }
+  @keyframes itachi-root-flicker {
+    0%, 100% { opacity: 1; }
+    34% { opacity: .9; }
+    59% { opacity: .98; }
+  }
+  @keyframes itachi-cinders {
+    0% { opacity: 0; transform: translateY(3px); }
+    17%, 43% { opacity: var(--heat); }
+    100% { opacity: 0; transform: translate(var(--drift),var(--rise)) rotate(4deg) scale(.76); }
+  }
+  @keyframes itachi-backlight {
+    0%, 100% { opacity: var(--heat); transform: scaleX(1); }
+    29% { opacity: calc(var(--heat) * .78); transform: scaleX(.97); }
+    68% { opacity: calc(var(--heat) * .94); transform: scaleX(1.025); }
+  }
+  @keyframes itachi-ignition-kick {
+    35% { opacity: 1; transform: scale(1.03,1.28); }
+  }
+  /* A separate burn decays over the live focus/pose, even if it changes mid-cast. */
+  @keyframes itachi-blackfire {
+    0% { opacity: 0; transform: scale(.89,.44); }
+    13.66% { opacity: 1; transform: scale(1.035,1.38); }
+    38% { opacity: 1; transform: scale(1.015,1.25); }
+    65.85% { opacity: .98; transform: scale(1.035,1.31); }
+    100% { opacity: 0; transform: scale(.97,.64); }
   }
 }
 
@@ -522,13 +594,6 @@
   }
   .itachi-mangekyo[data-bunshin]::after { animation: itachi-ripple 520ms ease-out both; }
 
-  /* The overlay rides above the current flame pose; syncFlame still owns its base. */
-  .surface-composer[data-bunshin] > .itachi-amaterasu {
-    animation: itachi-flame-pulse 750ms ease-out 100ms;
-  }
-  @keyframes itachi-flame-pulse {
-    24% { transform: translateX(-50%) scale(1.08, 1.24); opacity: 1; }
-  }
   .surface-composer[data-bunshin]::after { animation: itachi-rim-turn 610ms var(--itachi-ease-out) 100ms; }
   @keyframes itachi-rim-turn {
     from { transform: rotate(-360deg); }
