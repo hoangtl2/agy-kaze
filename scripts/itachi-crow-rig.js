@@ -69,6 +69,34 @@ function mountItachiCrowRig(root = document) {
     }
   }
 
+  function endSusanooResonance(entry) {
+    clearTimeout(entry.susanooResonanceTimer);
+    entry.susanooResonating = false;
+    const composer = entry.composer;
+    if (composer?.dataset && ![...hosts.values()].some(other => other.composer === composer && other.susanooResonating)) {
+      delete composer.dataset.susanoo;
+    }
+  }
+
+  function cancelCharge(entry) {
+    clearTimeout(entry.chargeDelayTimer);
+    clearTimeout(entry.holdTimer);
+    entry.holding = false;
+    delete entry.rig.dataset.charge;
+    entry.chargeRing?.remove();
+    entry.chargeRing = null;
+  }
+
+  function clearSusanoo(entry) {
+    cancelCharge(entry);
+    endSusanooResonance(entry);
+    clearTimeout(entry.susanooTimer);
+    entry.susanoo?.remove();
+    entry.susanoo = null;
+    delete entry.rig.dataset.susanoo;
+    delete entry.mangekyo.dataset.susanoo;
+  }
+
   function burningLayers(className) {
     const group = document.createElement('span');
     group.className = className;
@@ -107,11 +135,48 @@ function mountItachiCrowRig(root = document) {
     delete entry.mangekyo.dataset.bunshin;
   }
 
+  function playSusanoo(host, entry) {
+    clearTimeout(entry.mangekyoTimer);
+    delete entry.mangekyo.dataset.active;
+    delete entry.rig.dataset.cast;
+    clearBunshin(entry);
+    clearSusanoo(entry);
+    if (!motion.matches) return;
+    // Commit cleared pose before triggering Susanoo keyframes.
+    void entry.rig.offsetWidth;
+    entry.rig.dataset.susanoo = '1';
+    entry.mangekyo.dataset.susanoo = '1';
+    if (entry.composer?.dataset) {
+      entry.susanooResonating = true;
+      entry.composer.dataset.susanoo = '1';
+      entry.susanooResonanceTimer = setTimeout(() => endSusanooResonance(entry), 1400);
+    }
+    const susanoo = document.createElement('span');
+    susanoo.className = 'itachi-susanoo';
+    susanoo.setAttribute('aria-hidden', 'true');
+    for (const part of ['shadow', 'glow', 'flames', 'avatar', 'ribs', 'slash', 'magatama', 'shock', 'sparks', 'sparks-b']) {
+      const layer = document.createElement('span');
+      layer.className = 'susanoo-' + part;
+      if (part === 'flames') {
+        for (let i = 0; i < 3; i++) {
+          const wave = document.createElement('span');
+          wave.className = 'susanoo-wave';
+          layer.append(wave);
+        }
+      }
+      susanoo.append(layer);
+    }
+    entry.susanoo = susanoo;
+    host.append(susanoo);
+    entry.susanooTimer = setTimeout(() => clearSusanoo(entry), 2250);
+  }
+
   function playBunshin(host, entry) {
     if (!motion.matches) return;
     clearTimeout(entry.mangekyoTimer);
     delete entry.mangekyo.dataset.active;
     delete entry.rig.dataset.cast;
+    clearSusanoo(entry);
     clearBunshin(entry);
     // Commit the old pose and ripple before restarting their keyframes.
     void entry.rig.offsetWidth;
@@ -180,11 +245,58 @@ function mountItachiCrowRig(root = document) {
     mangekyo.className = 'itachi-mangekyo';
     for (const el of [hit, mangekyo]) el.setAttribute('aria-hidden', 'true');
     const entry = {rig, flame, composer, hit, mangekyo, mangekyoTimer: 0, timer: 0, state: ''};
-    entry.stopPointer = event => event.stopPropagation();
     let lastClick = -Infinity;
     let paired = false;
+    let holdSuppressed = false;
+    let hasCoords = false;
+    let startX = 0;
+    let startY = 0;
+    entry.pointerDown = event => {
+      event.stopPropagation();
+      if (event.button !== undefined && event.button !== 0) return;
+      cancelCharge(entry);
+      holdSuppressed = false;
+      if (!motion.matches) return;
+      entry.holding = true;
+      hasCoords = typeof event.clientX === 'number' && typeof event.clientY === 'number';
+      if (hasCoords) {
+        startX = event.clientX;
+        startY = event.clientY;
+      }
+      entry.chargeDelayTimer = setTimeout(() => {
+        if (!entry.holding) return;
+        entry.rig.dataset.charge = '1';
+        const ring = document.createElement('span');
+        ring.className = 'itachi-charge';
+        ring.setAttribute('aria-hidden', 'true');
+        entry.chargeRing = ring;
+        host.append(ring);
+      }, 110);
+      entry.holdTimer = setTimeout(() => {
+        if (!entry.holding) return;
+        cancelCharge(entry);
+        holdSuppressed = true;
+        lastClick = -Infinity;
+        paired = false;
+        playSusanoo(host, entry);
+      }, 450);
+    };
+    entry.pointerMove = event => {
+      if (!entry.holding || !hasCoords) return;
+      if (typeof event.clientX !== 'number' || typeof event.clientY !== 'number') return;
+      if (Math.hypot(event.clientX - startX, event.clientY - startY) > 8) {
+        cancelCharge(entry);
+      }
+    };
     entry.cast = event => {
       event.stopPropagation();
+      if (holdSuppressed) {
+        holdSuppressed = false;
+        lastClick = -Infinity;
+        paired = false;
+        return;
+      }
+      cancelCharge(entry);
       const now = Date.now();
       paired = now - lastClick <= 280;
       lastClick = paired ? -Infinity : now;
@@ -192,6 +304,7 @@ function mountItachiCrowRig(root = document) {
         playBunshin(host, entry);
         return;
       }
+      clearSusanoo(entry);
       clearTimeout(entry.mangekyoTimer);
       if (mangekyo.dataset.active) {
         delete mangekyo.dataset.active;
@@ -206,12 +319,28 @@ function mountItachiCrowRig(root = document) {
     };
     entry.doubleClick = event => {
       event.stopPropagation();
+      if (holdSuppressed) {
+        holdSuppressed = false;
+        lastClick = -Infinity;
+        paired = false;
+        return;
+      }
+      cancelCharge(entry);
       if (!paired) playBunshin(host, entry);
       paired = false;
       lastClick = -Infinity;
     };
+    entry.endHandlers = ['pointerup', 'pointercancel', 'pointerleave'].map(type => {
+      const handler = () => {
+        cancelCharge(entry);
+        if (type !== 'pointerup') holdSuppressed = false;
+      };
+      hit.addEventListener(type, handler);
+      return [type, handler];
+    });
     hit.addEventListener('dblclick', entry.doubleClick);
-    hit.addEventListener('pointerdown', entry.stopPointer);
+    hit.addEventListener('pointerdown', entry.pointerDown);
+    hit.addEventListener('pointermove', entry.pointerMove);
     hit.addEventListener('click', entry.cast);
     hosts.set(host, entry);
     setPose(host, entry);
@@ -222,15 +351,20 @@ function mountItachiCrowRig(root = document) {
     clearTimeout(entry.timer);
     clearTimeout(entry.blinkTimer);
     clearBunshin(entry);
+    clearSusanoo(entry);
     hosts.delete(host);
     if (entry.flame) {
       if ([...hosts.values()].some(other => other.flame === entry.flame)) syncFlame(entry.flame);
       else entry.flame.remove();
     }
     clearTimeout(entry.mangekyoTimer);
+    for (const [type, handler] of entry.endHandlers) {
+      entry.hit.removeEventListener(type, handler);
+    }
     entry.hit.removeEventListener('dblclick', entry.doubleClick);
     entry.hit.removeEventListener('click', entry.cast);
-    entry.hit.removeEventListener('pointerdown', entry.stopPointer);
+    entry.hit.removeEventListener('pointermove', entry.pointerMove);
+    entry.hit.removeEventListener('pointerdown', entry.pointerDown);
     entry.hit.remove();
     entry.mangekyo.remove();
     entry.rig.remove();
@@ -261,7 +395,10 @@ function mountItachiCrowRig(root = document) {
   });
   function refreshMotion() {
     for (const [host, entry] of hosts) {
-      if (!motion.matches) clearBunshin(entry);
+      if (!motion.matches) {
+        clearBunshin(entry);
+        clearSusanoo(entry);
+      }
       setPose(host, entry);
     }
   }
