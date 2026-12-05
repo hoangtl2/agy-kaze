@@ -151,6 +151,43 @@ async function filmBunshin(page, width) {
   await strip(page, frames, crop, width + ' px · Karasu Bunshin', marks.map(t => t + ' ms'), width + '-karasu.png');
 }
 
+async function filmFlame(page, width) {
+  const tick = await compositor(page);
+  const flame = page.locator('.itachi-amaterasu');
+  const r = await flame.boundingBox();
+  const crop = {x: Math.floor(r.x)-12, y: Math.floor(r.y)-32, w: Math.ceil(r.width)+24, h: Math.ceil(r.height)+52};
+  await page.locator('.itachi-crow-hit').dispatchEvent('dblclick');
+  const marks = [250, 600, 1050, 1550, 1850, 2100];
+  const midBurn = [720, 840, 960];
+  const images = new Map();
+  const heights = [];
+  const opacity = [];
+  let previous = 0;
+  for (const mark of [...marks, ...midBurn].sort((a,b) => a-b)) {
+    images.set(mark, await tick(mark - previous, true));
+    previous = mark;
+    if (midBurn.includes(mark)) {
+      const y = await flame.locator('.ash-surge .ash-wave').first().evaluate(el =>
+        new DOMMatrix(getComputedStyle(el, '::before').transform).m42);
+      heights.push(y);
+    } else {
+      opacity.push(await flame.evaluate(el => {
+        const surge = el.querySelector('.ash-surge');
+        return surge ? Number(getComputedStyle(surge).opacity) : 0;
+      }));
+    }
+    assert.ok((await page.evaluate(geometry)).clear);
+  }
+  assert.ok(heights[0] > heights[1] && heights[1] > heights[2], 'Upward wave: '+heights);
+  assert.ok(opacity.slice(0,3).every(value => value > .85), JSON.stringify(opacity));
+  assert.ok(opacity[3] > opacity[4] && opacity[4] > 0 && opacity[5] === 0, JSON.stringify(opacity));
+  assert.equal(await flame.locator('.ash-surge').count(), 0);
+  for (const [label, times] of [['amaterasu', marks], ['mid-burn', midBurn]]) {
+    await strip(page,times.map(t => images.get(t)),crop,width+' px · Amaterasu',
+      times.map(t => t+' ms'),width+'-'+label+'.png');
+  }
+}
+
 async function captureComposer(page, width, tag) {
   const r=await page.locator('.surface-composer').boundingBox();
   await page.screenshot({path:path.join(out,width+'-'+tag+'.png'),clip:{
@@ -234,6 +271,8 @@ async function checks(page,width) {
     await state(page,name);
     const pose=await page.locator('.itachi-crow').evaluate(el=>[el.dataset.pose,el.dataset.beat,el.getAnimations({subtree:true}).length]);
     assert.deepEqual(pose,[name,undefined,0]);
+    assert.equal(await page.locator('.ash-surge').count(), 0);
+    assert.equal(await page.locator('.itachi-amaterasu').evaluate(el => el.getAnimations({subtree:true}).length), 0);
   }
   await state(page,'sleeping');
   await captureComposer(page,width,'reduced-sleep');
@@ -280,7 +319,7 @@ async function trace(browser,width,kind) {
       }
       values.push(t);
       const sampling = kind === 'bunshin'
-        ? values.length < 2 || t - values[1] < 1500
+        ? values.length < 2 || t - values[1] < 2050
         : values.length < 181;
       if (sampling) requestAnimationFrame(frame);
       else resolve(values);
@@ -304,9 +343,10 @@ async function trace(browser,width,kind) {
 
 try {
   for (const width of [860,540,320]) {
-    for (const kind of ['typing','sequence','bunshin']) {
+    for (const kind of ['typing','sequence','bunshin','flame']) {
       const page=await preview(browser,width);
       if (kind === 'bunshin') await filmBunshin(page,width);
+      else if (kind === 'flame') await filmFlame(page,width);
       else await film(page,width,kind);
       await page.close();
     }
