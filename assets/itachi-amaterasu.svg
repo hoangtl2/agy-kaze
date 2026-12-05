@@ -1,38 +1,41 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 184 210">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 184 210" preserveAspectRatio="none">
   <!-- Five registered 184 x 42 cells: three flame fronts, roots, airborne cinders. -->
   <defs>
     <linearGradient id="ink" x2=".08" y2="1">
       <stop stop-color="#030106"/><stop offset=".72" stop-color="#070208"/><stop offset="1" stop-color="#0d040c"/>
     </linearGradient>
+    <linearGradient id="glint" x2=".12" y2="1">
+      <stop stop-color="#ff8599"/><stop offset=".52" stop-color="#ff385c"/><stop offset="1" stop-color="#b31234"/>
+    </linearGradient>
   </defs>
   <g fill="url(#ink)" fill-rule="evenodd">
     <!-- Long wind-cut blades. Interior cuts expose the moving heat behind the ink. -->
-    <path d="M12 38Q28 34 31 25L24 28Q37 18 36 3L40 16 37 22 45 17Q38 29 43 31L54 17 51 27 60 24Q56 32 76 38L49 40 38 36 28 40Z
+    <path d="M12 38Q28 34 31 25L24 28C35 20 41 14 35 2Q43 10 40 16 37 22 45 17Q38 29 43 31L54 17 51 27 60 24Q56 32 76 38L49 40 38 36 28 40Z
              M34 34l7-10-2 7Z M52 36l5-6-2 5Z"/>
-    <path d="M105 39Q117 32 121 18l-1 11 9-9-2 7Q140 17 143 2l1 13-5 11 10-7-6 11Q150 28 155 22l-4 10 19 5-29 2-11-3-9 4Z
+    <path d="M105 39Q117 32 121 18l-1 11 9-9-2 7C139 18 137 11 146 1q-4 7-2 14-5 11 10-7-6 11Q150 28 155 22l-4 10 19 5-29 2-11-3-9 4Z
              M136 32l7-9-4 8Z M119 36l5-6-2 5Z"/>
-    <path d="m37 2 3 5-1 4z M55 16l4-6-2 5z M146 6l3-5-1 4z"/>
+    <path d="M31 1q4 3 4 7l-3-5Z M55 16l4-6-2 5z M146 6l3-5-1 4z"/>
   </g>
-  <g fill="#b31234"><path d="m36 5 2 10-2 5 3-5z M139 21l4-13-1 8z"/></g>
+  <g fill="url(#glint)"><path d="M36 4q4 6 3 11l-2 4 1-6Z M139 21l4-13-1 8z M48 32l6-9-2 5Z"/></g>
 
   <g transform="translate(0 42)" fill="url(#ink)" fill-rule="evenodd">
     <!-- A lower front sweeping out towards both ends of the rim. -->
-    <path d="M3 37q13-3 18-9l-6 1 12-9-3 6Q36 22 42 9l-3 13-5 5 9-4-4 7 13-5-5 9 18 3-18 2-17-2-11 3Z
+    <path d="M3 37q13-3 18-9l-6 1 12-9-3 6Q38 20 43 6q1 7-4 16-5 5 9-4-4 7 13-5-5 9 18 3-18 2-17-2-11 3Z
              M24 34l10-6-5 5Z"/>
-    <path d="M117 38q15-4 23-15l-2 7 13-10-3 7Q161 19 165 8l-2 13-7 8 10-5-4 7 14-5-6 8 12 2-19 3-13-2-13 3Z
+    <path d="M117 38q15-4 23-15l-2 7 13-10-3 7Q162 20 168 11q-1 6-5 10-7 8 10-5-4 7 14-5-6 8 12 2-19 3-13-2-13 3Z
              M147 34l10-7-6 6Z"/>
     <path d="m18 26 7-7-3 5z M43 8l4-6-2 5z M167 10l3-6-1 5z"/>
-    <path fill="#ff3155" d="m27 22 5-3-5 4z M158 22l6-8-3 5z"/>
+    <path fill="url(#glint)" d="m27 22 5-3-5 4z M158 22l6-8-3 5z"/>
   </g>
 
   <g transform="translate(0 84)" fill="url(#ink)" fill-rule="evenodd">
     <!-- Narrow inner tongues split high and leave small detached wisps. -->
-    <path d="M39 39q19-6 23-16l-5 2 10-13-1 9 7-8-4 12 5-3-2 9 9 6-12 2-10-3-6 4Z
+    <path d="M39 39q19-6 23-16l-5 2q9-9 9-16l0 12 7-8-4 12 5-3-2 9 9 6-12 2-10-3-6 4Z
              M60 34l7-10-3 8Z"/>
     <path d="M102 38q11-8 13-20l2 7 7-16-2 14 6-5q-6 12-2 13l10-6-6 9 12 3-17 3-9-5-6 4Z
              M115 33l7-9-4 8Z"/>
     <path d="m65 12 2-8 1 4z M75 18l4-6-2 5z M123 9l4-8-1 5z"/>
-    <path fill="#b31234" d="m64 18 3-5-1 4z M117 24l4-9-2 7z"/>
+    <path fill="url(#glint)" d="m64 18 3-5-1 4z M117 24l4-9-2 7z"/>
   </g>
 
   <g transform="translate(0 126)" fill="url(#ink)">
@@ -41,6 +44,6 @@
   </g>
   <g transform="translate(0 168)">
     <path fill="#030106" d="m26 30 5-7-2 6z M58 24l2-7 1 3z M119 28l4-7-2 6z M154 24l5-5-3 5z"/>
-    <path fill="#ff3155" d="m35 34 3-4-1 4z M68 23l2-4v3z M131 29l2-5v4z M163 30l4-3-2 3z"/>
+    <path fill="url(#glint)" d="m35 34 4-5-1.5 4.5z M68 23l2-4v3z M131 29l2-5v4z M163 30l4-3-2 3z"/>
   </g>
 </svg>
