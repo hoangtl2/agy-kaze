@@ -12,6 +12,7 @@ function mountItachiCrowRig(root = document) {
       if (entry.flame !== flame) continue;
       if (entry.state === 'error') { mode = 'flare'; break; }
       if (entry.state === 'thinking') mode = 'smolder';
+      if (entry.state === 'typing' && mode === 'off') mode = 'stoke';
     }
     flame.dataset.flame = mode;
   }

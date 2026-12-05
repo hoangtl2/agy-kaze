@@ -536,6 +536,7 @@ for (const [bubbleName,inputStyle,count] of [
     const hit = find('itachi-crow-hit');
     const event = {stopPropagation() {}};
     const flame = [...live.flames][0];
+    assert.equal(flame.dataset.flame, host.dataset.animation === 'typing' ? 'stoke' : 'off');
     assert.deepEqual(flame.children.map(n => n.className), ['ash-base']);
     assert.equal(live.rigs.size, 3);
     if (host.dataset.animation === 'idle') {

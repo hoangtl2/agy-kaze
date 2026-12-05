@@ -155,7 +155,18 @@ async function filmFlame(page, width) {
   const tick = await compositor(page);
   const flame = page.locator('.itachi-amaterasu');
   const r = await flame.boundingBox();
-  const crop = {x: Math.floor(r.x)-12, y: Math.floor(r.y)-32, w: Math.ceil(r.width)+24, h: Math.ceil(r.height)+52};
+  const composer = page.locator('.surface-composer');
+  const box = await composer.boundingBox();
+  const rim = await composer.evaluate(el => {
+    const css = getComputedStyle(el, '::before');
+    return {width: parseFloat(css.width), height: parseFloat(css.height)};
+  });
+  const center = box.x + box.width / 2;
+  const scale = Math.min(rim.width / 276, rim.height / 30);
+  // Include the 1px stroke on the rim crows. All flame paint is clipped to r horizontally.
+  assert.ok(r.x > center - 58.5 * scale && r.x + r.width < center + 79.5 * scale);
+  assert.match(await flame.evaluate(el => getComputedStyle(el).clipPath), /^inset/);
+  const crop = {x: Math.floor(center-140), y: Math.floor(r.y)-42, w: 280, h: Math.ceil(r.height)+62};
   await page.locator('.itachi-crow-hit').dispatchEvent('dblclick');
   const marks = [250, 600, 1050, 1550, 1850, 2100];
   const midBurn = [720, 840, 960];
@@ -186,6 +197,15 @@ async function filmFlame(page, width) {
     await strip(page,times.map(t => images.get(t)),crop,width+' px · Amaterasu',
       times.map(t => t+' ms'),width+'-'+label+'.png');
   }
+  await page.locator('textarea').evaluate(el => el.focus({preventScroll:true}));
+  const focus = await tick(700,true);
+  const height = () => flame.locator('.ash-base').evaluate(el => el.getBoundingClientRect().height);
+  const focusHeight = await height();
+  await state(page,'typing');
+  const typing = await tick(700,true);
+  assert.equal(await flame.getAttribute('data-flame'), 'stoke');
+  assert.ok(await height() > focusHeight * 1.1);
+  await strip(page,[focus,typing],crop,width+' px · Amaterasu',['Focus','Focus + typing'],width+'-stoke.png');
 }
 
 async function captureComposer(page, width, tag) {
