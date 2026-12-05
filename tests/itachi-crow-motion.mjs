@@ -167,6 +167,22 @@ async function checks(page,width) {
   const g = await page.evaluate(geometry);
   assert.equal(g.width,width);
   assert.equal(g.size,width===860?76:60);
+  const hit = page.locator('.itachi-crow-hit');
+  const burst = page.locator('.itachi-bunshin');
+  await hit.hover();
+  await page.waitForTimeout(140);
+  assert.ok(await page.locator('.crow-eye').evaluate(el => Number(getComputedStyle(el).opacity) > .5));
+  await hit.dblclick();
+  // Force an idle blink during the burst and allow its opacity transition to settle.
+  await page.locator('.itachi-crow').evaluate(el => { el.dataset.blink = '1'; });
+  await page.waitForTimeout(270);
+  assert.equal(await page.locator('.crow-lid').evaluate(el => getComputedStyle(el).opacity), '0');
+  await page.locator('.itachi-crow').evaluate(el => { delete el.dataset.blink; });
+  assert.equal(await burst.count(), 1);
+  assert.ok((await page.evaluate(geometry)).clear);
+  assert.ok(await page.locator('.itachi-crow').evaluate(el => Number(getComputedStyle(el).opacity) < .65));
+  await captureComposer(page,width,'bunshin');
+  await burst.waitFor({state:'detached'});
   await state(page,'typing');
   await page.waitForTimeout(280);
   const interruption = await page.evaluate(async () => {
@@ -179,7 +195,11 @@ async function checks(page,width) {
   });
   assert.ok(interruption<.01,'mid-stroke snap: '+interruption);
   await captureComposer(page,width,'interrupt-drag');
+  await hit.dblclick();
   await page.emulateMedia({reducedMotion:'reduce'});
+  await burst.waitFor({state:'detached'});
+  await hit.dblclick();
+  assert.equal(await burst.count(), 0);
   for (const name of await page.locator('[name=mascot] option').evaluateAll(nodes=>nodes.map(n=>n.value))) {
     await state(page,name);
     const pose=await page.locator('.itachi-crow').evaluate(el=>[el.dataset.pose,el.dataset.beat,el.getAnimations({subtree:true}).length]);

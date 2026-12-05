@@ -496,7 +496,7 @@ const composer = {querySelector() { return [...live.flames][0]; }, append(el) { 
 const host = {closest() { return composer; }, dataset: {animation:'typing'}, append(...nodes) { nodes.forEach(el => live.rigs.add(el)); }};
 const context = {
   window: {}, syncTitleBarOverlay() {}, MutationObserver: Observer,
-  setTimeout(fn) { live.timers.add(fn); return fn; },
+  setTimeout(fn, delay) { fn.delay = delay; live.timers.add(fn); return fn; },
   clearTimeout(fn) { live.timers.delete(fn); },
   matchMedia() { return {matches:true,
     addEventListener(_, fn) { live.listeners.add(fn); },
@@ -504,7 +504,20 @@ const context = {
   }; },
   document: {
     querySelectorAll() { return [host]; },
-    createElement() { return {dataset:{}, addEventListener(type, fn) { this[type] = fn; }, removeEventListener(type) { delete this[type]; }, append() {}, setAttribute() {}, remove() { live.rigs.delete(this); live.flames.delete(this); }}; },
+    createElement() {
+      return {
+        dataset:{}, children:[],
+        addEventListener(type, fn) { this[type] = fn; live.listeners.add(fn); },
+        removeEventListener(type, fn) {
+          assert.equal(this[type], fn);
+          delete this[type];
+          live.listeners.delete(fn);
+        },
+        append(...nodes) { this.children.push(...nodes); },
+        setAttribute() {},
+        remove() { live.rigs.delete(this); live.flames.delete(this); }
+      };
+    },
     addEventListener() {}, removeEventListener() {}
   }
 };
@@ -514,11 +527,44 @@ for (const [bubbleName,inputStyle,count] of [
   ['Itachi','sync',1], ['Itachi','minimal',0]
 ]) {
   context.window.applyFixtureTheme({bubbleName,inputStyle}, '', {}, {});
-  if (count) [...live.rigs].find(el => el.className === 'itachi-crow-hit').click({stopPropagation() {}});
+  if (count) {
+    const find = name => [...live.rigs].find(el => el.className === name);
+    const hit = find('itachi-crow-hit');
+    const event = {stopPropagation() {}};
+    assert.equal(live.rigs.size, 3);
+    if (host.dataset.animation === 'idle') {
+      const blink = [...live.timers].find(fn => fn.delay >= 3600);
+      live.timers.delete(blink);
+      blink();
+      assert.equal(find('itachi-crow').dataset.blink, '1');
+    }
+    hit.click(event);
+    assert.equal(find('itachi-mangekyo').dataset.active, '1');
+    assert.equal(find('itachi-bunshin'), undefined);
+    hit.click(event);
+    assert.equal(find('itachi-mangekyo').dataset.active, undefined);
+    assert.equal(find('itachi-crow').dataset.cast, undefined);
+    assert.ok(![...live.timers].some(fn => fn.delay === 1200));
+    const burst = find('itachi-bunshin');
+    hit.dblclick(event);
+    assert.equal(find('itachi-bunshin'), burst);
+    assert.equal(burst.children.filter(n => n.className === 'bunshin-clone').length, 3);
+    assert.equal(burst.children.filter(n => n.className === 'bunshin-feather').length, 4);
+    hit.dblclick(event);
+    assert.ok(!live.rigs.has(burst));
+    assert.equal(live.timers.size, host.dataset.animation === 'idle' ? 3 : 2);
+    const finish = [...live.timers].find(fn => fn.delay === 1250);
+    live.timers.delete(finish);
+    finish();
+    assert.equal(find('itachi-bunshin'), undefined);
+    assert.equal(find('itachi-crow').dataset.bunshin, undefined);
+    hit.dblclick(event); // Reapply the theme mid-burst.
+  }
   for (const [key, resources] of Object.entries(live)) {
-    const expected = {rigs: 3, timers: 2}[key] || 1;
+    const expected = {rigs: 4, timers: host.dataset.animation === 'idle' ? 3 : 2, listeners: 4}[key] || 1;
     assert.equal(resources.size, count * expected);
   }
+  host.dataset.animation = 'idle';
 }
 JS
 then

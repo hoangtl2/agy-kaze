@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 276 30">
+  <defs>
+    <path id="raven" d="M1 2Q12 4 18 13L22 12Q25 10 27 12L32 14L26 15Q21 20 15 19L6 24L8 19L3 20L11 15L5 11L9 11L3 6L7 7Z M18 13Q21 6 29 2L26 7L28 6L23 13"/>
+  </defs>
+  <g fill="#210e19" stroke="#e4a19a" stroke-width="1" stroke-linejoin="round">
+    <use href="#raven" transform="translate(47 1)"/>
+    <use href="#raven" transform="translate(21 10) scale(.63)"/>
+    <use href="#raven" transform="translate(218 3) scale(.82)"/>
+  </g>
+  <g id="quill" fill="#da6c79">
+    <path d="M120 15L84 8L108 16L99 16L113 19Z"/>
+    <path fill="#f0b5a5" d="M119 15L84 8L111 15Z"/>
+  </g>
+  <use href="#quill" transform="translate(276) scale(-1 1)"/>
+  <path fill="#ed9a85" d="M199 14l4-2-3 4-5 1z M250 18l7-3-4 4z M12 12l4-2-2 3z"/>
+</svg>

@@ -18,6 +18,8 @@ function mountItachiCrowRig(root = document) {
 
   function setPose(host, entry) {
     clearTimeout(entry.timer);
+    clearTimeout(entry.blinkTimer);
+    delete entry.rig.dataset.blink;
     const state = host.dataset.animation || 'idle';
     entry.state = state;
     syncFlame(entry.flame);
@@ -28,6 +30,18 @@ function mountItachiCrowRig(root = document) {
     function beat(name, duration, next) {
       entry.rig.dataset.beat = name;
       entry.timer = setTimeout(next, duration);
+    }
+    if (state === 'idle') {
+      function scheduleBlink() {
+        entry.blinkTimer = setTimeout(() => {
+          entry.rig.dataset.blink = '1';
+          entry.blinkTimer = setTimeout(() => {
+            delete entry.rig.dataset.blink;
+            scheduleBlink();
+          }, 110);
+        }, 3600 + Math.random() * 3400);
+      }
+      scheduleBlink();
     }
     if (state === 'typing') {
       const down = () => beat('down', 210, up);
@@ -43,6 +57,48 @@ function mountItachiCrowRig(root = document) {
         entry.rig.dataset.beat = 'settle';
       });
     }
+  }
+
+  function clearBunshin(entry) {
+    clearTimeout(entry.bunshinTimer);
+    entry.burst?.remove();
+    entry.burst = null;
+    delete entry.rig.dataset.bunshin;
+    delete entry.mangekyo.dataset.bunshin;
+  }
+
+  function playBunshin(host, entry) {
+    if (!motion.matches) return;
+    clearTimeout(entry.mangekyoTimer);
+    delete entry.mangekyo.dataset.active;
+    delete entry.rig.dataset.cast;
+    clearBunshin(entry);
+    // Commit the old pose and ripple before restarting their keyframes.
+    void entry.rig.offsetWidth;
+    entry.rig.dataset.bunshin = '1';
+    entry.mangekyo.dataset.bunshin = '1';
+    const burst = document.createElement('span');
+    burst.className = 'itachi-bunshin';
+    burst.setAttribute('aria-hidden', 'true');
+    for (const direction of ['left', 'up', 'right']) {
+      const clone = document.createElement('span');
+      clone.className = 'bunshin-clone';
+      clone.dataset.flight = direction;
+      for (const part of ['tail', 'body', 'head', 'wing']) {
+        const layer = document.createElement('span');
+        layer.className = 'crow-' + part;
+        clone.append(layer);
+      }
+      burst.append(clone);
+    }
+    for (let i = 0; i < 4; i++) {
+      const feather = document.createElement('span');
+      feather.className = 'bunshin-feather';
+      burst.append(feather);
+    }
+    entry.burst = burst;
+    host.append(burst);
+    entry.bunshinTimer = setTimeout(() => clearBunshin(entry), 1250);
   }
 
   function attach(host) {
@@ -75,8 +131,17 @@ function mountItachiCrowRig(root = document) {
     for (const el of [hit, mangekyo]) el.setAttribute('aria-hidden', 'true');
     const entry = {rig, flame, composer, hit, mangekyo, mangekyoTimer: 0, timer: 0, state: ''};
     entry.stopPointer = event => event.stopPropagation();
+    let lastClick = -Infinity;
+    let paired = false;
     entry.cast = event => {
       event.stopPropagation();
+      const now = Date.now();
+      paired = now - lastClick <= 280;
+      lastClick = paired ? -Infinity : now;
+      if (paired) {
+        playBunshin(host, entry);
+        return;
+      }
       clearTimeout(entry.mangekyoTimer);
       if (mangekyo.dataset.active) {
         delete mangekyo.dataset.active;
@@ -89,21 +154,31 @@ function mountItachiCrowRig(root = document) {
         delete rig.dataset.cast;
       }, motion.matches ? 1200 : 900);
     };
+    entry.doubleClick = event => {
+      event.stopPropagation();
+      if (!paired) playBunshin(host, entry);
+      paired = false;
+      lastClick = -Infinity;
+    };
+    hit.addEventListener('dblclick', entry.doubleClick);
     hit.addEventListener('pointerdown', entry.stopPointer);
     hit.addEventListener('click', entry.cast);
     hosts.set(host, entry);
     setPose(host, entry);
-    host.append(rig, hit, mangekyo);
+    host.append(hit, rig, mangekyo);
   }
 
   function detach(host, entry) {
     clearTimeout(entry.timer);
+    clearTimeout(entry.blinkTimer);
+    clearBunshin(entry);
     hosts.delete(host);
     if (entry.flame) {
       if ([...hosts.values()].some(other => other.flame === entry.flame)) syncFlame(entry.flame);
       else entry.flame.remove();
     }
     clearTimeout(entry.mangekyoTimer);
+    entry.hit.removeEventListener('dblclick', entry.doubleClick);
     entry.hit.removeEventListener('click', entry.cast);
     entry.hit.removeEventListener('pointerdown', entry.stopPointer);
     entry.hit.remove();
@@ -135,7 +210,10 @@ function mountItachiCrowRig(root = document) {
     }
   });
   function refreshMotion() {
-    for (const [host, entry] of hosts) setPose(host, entry);
+    for (const [host, entry] of hosts) {
+      if (!motion.matches) clearBunshin(entry);
+      setPose(host, entry);
+    }
   }
 
   root.querySelectorAll(selector).forEach(attach);
