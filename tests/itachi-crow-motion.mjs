@@ -151,6 +151,33 @@ async function filmBunshin(page, width) {
   await strip(page, frames, crop, width + ' px · Karasu Bunshin', marks.map(t => t + ' ms'), width + '-karasu.png');
 }
 
+async function filmSusanoo(page, width) {
+  const tick = await compositor(page);
+  const {crop, size} = await page.evaluate(geometry);
+  crop.x -= Math.ceil(size * 0.65);
+  crop.y -= Math.ceil(size * 0.95);
+  crop.w += Math.ceil(size * 1.25);
+  crop.h += Math.ceil(size * 1.05);
+  const hit = page.locator('.itachi-crow-hit');
+  await hit.dispatchEvent('pointerdown', {button: 0});
+  const marks = [300, 560, 950, 1450, 2150, 2750];
+  const frames = [];
+  for (const [i, mark] of marks.entries()) {
+    frames.push(await tick(mark - (marks[i - 1] || 0), true));
+    assert.ok((await page.evaluate(geometry)).clear);
+    if (mark === 300) assert.equal(await page.locator('.itachi-charge').count(), 1);
+    if (mark === 560) {
+      assert.equal(await page.locator('.itachi-susanoo').count(), 1);
+      await hit.dispatchEvent('pointerup', {button: 0});
+      await hit.dispatchEvent('click');
+      assert.equal(await page.locator('.itachi-mangekyo[data-active]').count(), 0);
+    }
+    if (mark >= 560 && mark <= 2150) assert.equal(await page.locator('.itachi-susanoo').count(), 1);
+    if (mark === 2750) assert.equal(await page.locator('.itachi-susanoo').count(), 0);
+  }
+  await strip(page, frames, crop, width + ' px · Susanoo', marks.map(t => t + ' ms'), width + '-susanoo.png');
+}
+
 async function filmFlame(page, width) {
   const tick = await compositor(page);
   const flame = page.locator('.itachi-amaterasu');
@@ -265,6 +292,27 @@ async function checks(page,width) {
   assert.ok(await page.locator('.itachi-crow').evaluate(el => Number(getComputedStyle(el).opacity) < .65));
   await captureComposer(page,width,'bunshin');
   await burst.waitFor({state:'detached'});
+
+  // Long-press Susanoo Easter Egg: charge -> manifest -> suppress trailing click -> finish.
+  const hitBox = await hit.boundingBox();
+  const hx = hitBox.x + hitBox.width / 2;
+  const hy = hitBox.y + hitBox.height / 2;
+  const susanoo = page.locator('.itachi-susanoo');
+  await page.mouse.move(hx, hy);
+  await page.mouse.down();
+  await page.waitForTimeout(210);
+  assert.equal(await page.locator('.itachi-crow').getAttribute('data-charge'), '1');
+  assert.equal(await page.locator('.itachi-charge').count(), 1);
+  await page.waitForTimeout(320);
+  assert.equal(await susanoo.count(), 1);
+  assert.equal(await page.locator('.surface-composer').getAttribute('data-susanoo'), '1');
+  assert.ok((await page.evaluate(geometry)).clear);
+  await page.mouse.up();
+  await page.waitForTimeout(60);
+  assert.equal(await page.locator('.itachi-mangekyo[data-active]').count(), 0);
+  assert.equal(await susanoo.count(), 1);
+  await susanoo.waitFor({state:'detached'});
+  await page.mouse.move(0, 0);
   await state(page,'typing');
   await page.waitForTimeout(280);
   const interruption = await page.evaluate(async () => {
@@ -287,6 +335,17 @@ async function checks(page,width) {
   assert.equal(await page.locator('.itachi-amaterasu').getAttribute('data-flame'), 'flare');
   await hit.dblclick();
   assert.equal(await burst.count(), 0);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await hit.dispatchEvent('pointerdown', {button: 0});
+  await page.waitForTimeout(520);
+  assert.equal(await susanoo.count(), 1);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await susanoo.waitFor({state:'detached'});
+  assert.equal(await page.locator('[data-susanoo],[data-charge]').count(), 0);
+  await hit.dispatchEvent('pointerdown', {button: 0});
+  await page.waitForTimeout(500);
+  assert.equal(await susanoo.count(), 0);
+  await hit.dispatchEvent('pointerup', {button: 0});
   for (const name of await page.locator('[name=mascot] option').evaluateAll(nodes=>nodes.map(n=>n.value))) {
     await state(page,name);
     const pose=await page.locator('.itachi-crow').evaluate(el=>[el.dataset.pose,el.dataset.beat,el.getAnimations({subtree:true}).length]);
@@ -333,14 +392,24 @@ async function trace(browser,width,kind) {
   await cdp.send('Tracing.start',{categories:'devtools.timeline,cc,benchmark',transferMode:'ReportEvents'});
   const times=await page.evaluate(kind=>new Promise(resolve=>{
     const values=[];
+    let released = false;
     function frame(t) {
       if (kind === 'bunshin' && values.length === 1) {
         document.querySelector('.itachi-crow-hit').dispatchEvent(new MouseEvent('dblclick'));
       }
+      if (kind === 'susanoo' && values.length === 1) {
+        document.querySelector('.itachi-crow-hit').dispatchEvent(new PointerEvent('pointerdown', {button: 0}));
+      }
+      if (kind === 'susanoo' && !released && values.length > 1 && t - values[1] > 520) {
+        released = true;
+        document.querySelector('.itachi-crow-hit').dispatchEvent(new PointerEvent('pointerup', {button: 0}));
+      }
       values.push(t);
       const sampling = kind === 'bunshin'
         ? values.length < 2 || t - values[1] < 2050
-        : values.length < 181;
+        : kind === 'susanoo'
+          ? values.length < 2 || t - values[1] < 2750
+          : values.length < 181;
       if (sampling) requestAnimationFrame(frame);
       else resolve(values);
     }
@@ -363,9 +432,10 @@ async function trace(browser,width,kind) {
 
 try {
   for (const width of [860,540,320]) {
-    for (const kind of ['typing','sequence','bunshin','flame']) {
+    for (const kind of ['typing','sequence','bunshin','susanoo','flame']) {
       const page=await preview(browser,width);
       if (kind === 'bunshin') await filmBunshin(page,width);
+      else if (kind === 'susanoo') await filmSusanoo(page,width);
       else if (kind === 'flame') await filmFlame(page,width);
       else await film(page,width,kind);
       await page.close();
@@ -383,11 +453,14 @@ try {
   for (const width of [860,540,320]) {
     report.widths[width].trace=await trace(realtime,width,'typing');
     report.widths[width].bunshin=await trace(realtime,width,'bunshin');
+    report.widths[width].susanoo=await trace(realtime,width,'susanoo');
   }
   await writeFile(path.join(out,'results.json'),JSON.stringify(report,null,2));
-  for (const [width, {bunshin}] of Object.entries(report.widths)) {
+  for (const [width, {bunshin, susanoo}] of Object.entries(report.widths)) {
     assert.ok(bunshin.animatedFramesReported > 0 && bunshin.drawP95Ms < 1000/60, JSON.stringify(bunshin));
     assert.equal(bunshin.animatedFramesDropped, 0, width + 'px Bunshin trace');
+    assert.ok(susanoo.animatedFramesReported > 0 && susanoo.drawP95Ms < 1000/60, JSON.stringify(susanoo));
+    assert.equal(susanoo.animatedFramesDropped, 0, width + 'px Susanoo trace');
   }
   console.log(out,report);
 } finally { await realtime.close(); }

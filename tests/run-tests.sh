@@ -448,7 +448,7 @@ assert_eq "true" "$(jq -r '.["1-Liz"].isOrnament' "$FTEST/themes/themes.json")" 
 assert_eq "false" "$(jq -r '.["1-Liz"] | has("extraCssFile")' "$FTEST/themes/themes.json")" "patch-no-video: resolves extraCssFile"
 jq -e '.["1-Liz"].extraCss | length > 100' "$FTEST/themes/themes.json" >/dev/null \
   && ok "patch-no-video: inlines extraCss into themes.json" || fail "patch-no-video: extraCss inline"
-if python3 - "$FTEST/themes/themes.json" "$REPO_ROOT/assets/itachi-rim.svg" "$REPO_ROOT/assets/itachi-amaterasu.svg" "$REPO_ROOT/assets/itachi-mangekyo.svg" "$REPO_ROOT/assets/itachi-crow-rig.webp" <<'PY'
+if python3 - "$FTEST/themes/themes.json" "$REPO_ROOT/assets/itachi-rim.svg" "$REPO_ROOT/assets/itachi-amaterasu.svg" "$REPO_ROOT/assets/itachi-mangekyo.svg" "$REPO_ROOT/assets/itachi-crow-rig.webp" "$REPO_ROOT/assets/itachi-susanoo-aura.svg" <<'PY'
 import base64
 import json
 from pathlib import Path
@@ -465,7 +465,7 @@ if missing:
     sys.exit(f"Missing inlined assets: {missing}")
 PY
 then
-  ok "patch-no-video: inlines Itachi rim SVG and single crow WebP atlas into composerCss"
+  ok "patch-no-video: inlines Itachi SVGs and single crow WebP atlas into composerCss"
 else
   fail "patch-no-video: Itachi asset inlining"
 fi
@@ -525,12 +525,14 @@ const context = {
   }
 };
 vm.runInNewContext(fs.readFileSync(process.argv[2], 'utf8'), context);
-for (const [bubbleName,inputStyle,count] of [
+for (const [idx, [bubbleName,inputStyle,count]] of [
   ['Itachi','sync',1], ['Itachi','sync',1], ['1-Liz','sync',0],
   ['Itachi','sync',1], ['Itachi','minimal',0]
-]) {
+].entries()) {
   context.window.applyFixtureTheme({bubbleName,inputStyle}, '', {}, {});
   assert.equal(composer.dataset.bunshin, undefined);
+  assert.equal(composer.dataset.susanoo, undefined);
+  let midSusanoo = false;
   if (count) {
     const find = name => [...live.rigs].find(el => el.className === name);
     const hit = find('itachi-crow-hit');
@@ -576,10 +578,72 @@ for (const [bubbleName,inputStyle,count] of [
     live.timers.delete(decay);
     decay();
     assert.deepEqual(flame.children.map(n => n.className), ['ash-base']);
-    hit.dblclick(event); // Reapply the theme mid-burst.
+
+    // Short press (<450ms): enters charge after 110ms, cancels cleanly on pointerup.
+    hit.pointerdown(event);
+    const chargeDelay = [...live.timers].filter(fn => fn.delay === 110).at(-1);
+    live.timers.delete(chargeDelay);
+    chargeDelay();
+    assert.equal(find('itachi-crow').dataset.charge, '1');
+    assert.ok(find('itachi-charge'));
+    hit.pointerup(event);
+    assert.equal(find('itachi-crow').dataset.charge, undefined);
+    assert.equal(find('itachi-charge'), undefined);
+    assert.equal(find('itachi-susanoo'), undefined);
+    assert.ok(![...live.timers].some(fn => fn.delay === 450));
+
+    // Long press (>=450ms): awakens Susanoo, suppresses trailing click, and cleans up.
+    const triggerLongPress = () => {
+      hit.pointerdown(event);
+      const hold = [...live.timers].find(fn => fn.delay === 450);
+      live.timers.delete(hold);
+      hold();
+    };
+    triggerLongPress();
+    assert.equal(find('itachi-crow').dataset.charge, undefined);
+    assert.equal(find('itachi-charge'), undefined);
+    assert.equal(find('itachi-crow').dataset.susanoo, '1');
+    assert.equal(find('itachi-mangekyo').dataset.susanoo, '1');
+    assert.equal(composer.dataset.susanoo, '1');
+    const susanoo = find('itachi-susanoo');
+    assert.ok(susanoo);
+    assert.equal(susanoo.children.find(n => n.className === 'susanoo-flames').children.length, 3);
+    hit.pointerup(event);
+    hit.click(event);
+    assert.equal(find('itachi-mangekyo').dataset.active, undefined);
+    assert.equal(find('itachi-susanoo'), susanoo);
+    const releaseSusanoo = [...live.timers].find(fn => fn.delay === 1400);
+    live.timers.delete(releaseSusanoo);
+    releaseSusanoo();
+    assert.equal(composer.dataset.susanoo, undefined);
+    assert.ok(find('itachi-susanoo'));
+    const finishSusanoo = [...live.timers].find(fn => fn.delay === 2250);
+    live.timers.delete(finishSusanoo);
+    finishSusanoo();
+    assert.equal(find('itachi-susanoo'), undefined);
+    assert.equal(find('itachi-crow').dataset.susanoo, undefined);
+    assert.equal(find('itachi-mangekyo').dataset.susanoo, undefined);
+
+    // Double-click cancels active Susanoo cleanly.
+    triggerLongPress();
+    hit.pointerup(event);
+    hit.click(event);
+    hit.dblclick(event);
+    assert.equal(find('itachi-susanoo'), undefined);
+    assert.equal(composer.dataset.susanoo, undefined);
+    assert.ok(find('itachi-bunshin'));
+
+    if (idx === 3) {
+      triggerLongPress();
+      hit.pointerup(event);
+      midSusanoo = true;
+    }
   }
+  const expectedTimers = midSusanoo
+    ? (host.dataset.animation === 'idle' ? 4 : 3)
+    : (host.dataset.animation === 'idle' ? 5 : 4);
   for (const [key, resources] of Object.entries(live)) {
-    const expected = {rigs: 4, timers: host.dataset.animation === 'idle' ? 5 : 4, listeners: 4}[key] || 1;
+    const expected = {rigs: 4, timers: expectedTimers, listeners: 8}[key] || 1;
     assert.equal(resources.size, count * expected);
   }
   host.dataset.animation = 'idle';
