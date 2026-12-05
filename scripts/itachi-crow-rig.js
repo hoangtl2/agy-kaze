@@ -154,7 +154,7 @@ function mountItachiCrowRig(root = document) {
     const susanoo = document.createElement('span');
     susanoo.className = 'itachi-susanoo';
     susanoo.setAttribute('aria-hidden', 'true');
-    for (const part of ['glow', 'shock', 'armor', 'flames', 'ribs', 'magatama', 'sparks', 'sparks-b']) {
+    for (const part of ['shadow', 'glow', 'flames', 'avatar', 'ribs', 'slash', 'magatama', 'shock', 'sparks', 'sparks-b']) {
       const layer = document.createElement('span');
       layer.className = 'susanoo-' + part;
       if (part === 'flames') {

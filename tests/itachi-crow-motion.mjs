@@ -154,13 +154,13 @@ async function filmBunshin(page, width) {
 async function filmSusanoo(page, width) {
   const tick = await compositor(page);
   const {crop, size} = await page.evaluate(geometry);
-  crop.x -= Math.ceil(size * 0.65);
-  crop.y -= Math.ceil(size * 0.95);
-  crop.w += Math.ceil(size * 1.25);
-  crop.h += Math.ceil(size * 1.05);
+  crop.x -= Math.ceil(size * 0.8);
+  crop.y -= Math.ceil(size * 1.25);
+  crop.w += Math.ceil(size * 1.55);
+  crop.h += Math.ceil(size * 1.35);
   const hit = page.locator('.itachi-crow-hit');
   await hit.dispatchEvent('pointerdown', {button: 0});
-  const marks = [300, 560, 950, 1450, 2150, 2750];
+  const marks = [300, 560, 820, 1250, 1950, 2750];
   const frames = [];
   for (const [i, mark] of marks.entries()) {
     frames.push(await tick(mark - (marks[i - 1] || 0), true));
@@ -172,7 +172,7 @@ async function filmSusanoo(page, width) {
       await hit.dispatchEvent('click');
       assert.equal(await page.locator('.itachi-mangekyo[data-active]').count(), 0);
     }
-    if (mark >= 560 && mark <= 2150) assert.equal(await page.locator('.itachi-susanoo').count(), 1);
+    if (mark >= 560 && mark <= 1950) assert.equal(await page.locator('.itachi-susanoo').count(), 1);
     if (mark === 2750) assert.equal(await page.locator('.itachi-susanoo').count(), 0);
   }
   await strip(page, frames, crop, width + ' px · Susanoo', marks.map(t => t + ' ms'), width + '-susanoo.png');

@@ -670,14 +670,13 @@
 
   .itachi-susanoo {
     position: absolute;
-    left: calc(42px - var(--crow-size) * 1.475);
-    bottom: calc(-2px - var(--crow-size) * .08);
-    width: calc(var(--crow-size) * 1.95);
-    height: calc(var(--crow-size) * 1.755);
+    left: calc(42px - var(--crow-size) * 1.625);
+    bottom: calc(-2px - var(--crow-size) * .04);
+    width: calc(var(--crow-size) * 2.25);
+    height: calc(var(--crow-size) * 2.045);
     z-index: 7;
     pointer-events: none;
     transform-origin: 50% 85%;
-    filter: drop-shadow(0 0 2px #ff5a2688);
     animation: itachi-susanoo-envelope 2250ms ease-in-out both;
   }
   .itachi-susanoo span {
@@ -687,30 +686,40 @@
   }
   .susanoo-ribs,
   .susanoo-wave,
-  .susanoo-armor,
+  .susanoo-slash,
   .susanoo-magatama,
   .susanoo-sparks,
   .susanoo-sparks-b {
     background: url("itachi-susanoo-aura.svg") center var(--s-row, 0%) / 100% 600% no-repeat;
   }
+  .susanoo-shadow {
+    background: radial-gradient(ellipse 46% 44% at 50% 60%, #140305d4, #36070d78 54%, transparent 80%);
+  }
+  .susanoo-glow {
+    background:
+      radial-gradient(ellipse 46% 36% at 50% 78%, #ff6a2bc2, #e8461c7a 48%, transparent),
+      radial-gradient(ellipse 42% 60% at 50% 48%, #ff9c474a, #9e1a1455 58%, transparent);
+    transform-origin: 50% 76%;
+    animation: itachi-susanoo-glow 1120ms ease-in-out infinite alternate;
+  }
+  .itachi-susanoo .susanoo-avatar {
+    inset: 2% 17% 40%;
+    background: url("itachi-susanoo.webp") center / contain no-repeat;
+    transform-origin: 50% 78%;
+    filter: drop-shadow(0 0 5px #ff541ed8) drop-shadow(0 0 12px #c9181499);
+    animation: itachi-susanoo-avatar 2250ms ease-out both;
+  }
   .susanoo-ribs { --s-row: 0%; transform-origin: 50% 92%; animation: itachi-susanoo-ribs 2250ms ease-out both; }
-  .susanoo-armor { --s-row: 60%; transform-origin: 50% 55%; animation: itachi-susanoo-armor 2250ms ease-out both; }
-  .susanoo-magatama { --s-row: 80%; transform-origin: 50% 58.33%; animation: itachi-susanoo-magatama 2250ms linear both; }
+  .susanoo-slash { --s-row: 60%; transform-origin: 50% 60%; animation: itachi-susanoo-slash 640ms cubic-bezier(.16,1,.3,1) 240ms both; }
+  .susanoo-magatama { --s-row: 80%; transform-origin: 50% 60%; animation: itachi-susanoo-magatama 2250ms linear both; }
   .susanoo-sparks { --s-row: 100%; --sp-x: -5%; animation: itachi-susanoo-sparks 760ms ease-out infinite; }
   .susanoo-sparks-b { --s-row: 100%; --sp-x: 6%; animation: itachi-susanoo-sparks 890ms ease-out -.38s infinite; }
 
-  .susanoo-glow {
-    background:
-      radial-gradient(ellipse 46% 36% at 50% 78%, #ff6a2ba8, #e8461c66 48%, transparent),
-      radial-gradient(ellipse 38% 58% at 50% 54%, #ff9c4738, #8f1f1444 58%, transparent);
-    transform-origin: 50% 80%;
-    animation: itachi-susanoo-glow 1120ms ease-in-out infinite alternate;
-  }
-  .susanoo-shock {
-    inset: 14% 12%;
+  .itachi-susanoo .susanoo-shock {
+    inset: 16% 12%;
     border-radius: 50%;
-    border: 1.5px solid #ffd594;
-    box-shadow: 0 0 14px #ff5a26cc, inset 0 0 10px #ff9c4799;
+    border: 1.5px solid #fff4cc;
+    box-shadow: 0 0 14px #ff5a26cc, inset 0 0 12px #ff9c4799;
     animation: itachi-susanoo-shock 380ms cubic-bezier(.16,1,.3,1) both;
   }
   .susanoo-flames {
@@ -737,15 +746,27 @@
   }
   @keyframes itachi-susanoo-glow {
     from { opacity: .78; transform: scale(.96, .95); }
-    to { opacity: 1; transform: scale(1.04, 1.06); }
+    to { opacity: 1; transform: scale(1.05, 1.08); }
+  }
+  @keyframes itachi-susanoo-avatar {
+    0% { opacity: 0; transform: translateY(14%) scale(.76); }
+    14% { opacity: .96; transform: translateY(-2%) scale(1.04); }
+    44% { opacity: 1; transform: translateY(-5%) scale(1.06); }
+    72% { opacity: .92; transform: translateY(-3%) scale(1.03); }
+    100% { opacity: 0; transform: translateY(-14%) scale(1.08); }
   }
   @keyframes itachi-susanoo-ribs {
-    0% { transform: scale(.85, .25); opacity: 0; }
-    12% { transform: scale(1.02, 1.06); opacity: .98; }
+    0% { transform: scale(.82, .25); opacity: 0; }
+    12% { transform: scale(1.04, 1.06); opacity: .98; }
     22% { transform: scale(1, 1); opacity: .96; }
-    46% { transform: scale(1.035, 1.035); opacity: 1; }
+    46% { transform: scale(1.045, 1.04); opacity: 1; }
     73% { transform: scale(1, 1); opacity: .94; }
-    100% { transform: translateY(-8%) scale(1.04, 1.05); opacity: 0; }
+    100% { transform: translateY(-8%) scale(1.05, 1.05); opacity: 0; }
+  }
+  @keyframes itachi-susanoo-slash {
+    0% { transform: rotate(-38deg) scale(.76); opacity: 0; }
+    28% { opacity: 1; }
+    100% { transform: rotate(24deg) scale(1.12); opacity: 0; }
   }
   @keyframes itachi-susanoo-rise {
     0% { transform: translateY(24%) scale(.98, .62); opacity: 0; }
@@ -753,17 +774,11 @@
     58% { transform: translateY(-8%) scale(.99, 1.08); opacity: .86; }
     100% { transform: translateY(-34%) scale(.92, 1.18); opacity: 0; }
   }
-  @keyframes itachi-susanoo-armor {
-    0% { opacity: 0; transform: translateY(4%) scale(.84); }
-    16%, 68% { opacity: .62; transform: translateY(-6%) scale(1.02); }
-    42% { opacity: .72; transform: translateY(-9%) scale(1.05); }
-    100% { opacity: 0; transform: translateY(-16%) scale(1.08); }
-  }
   @keyframes itachi-susanoo-magatama {
     0% { opacity: 0; transform: scale(.72) rotate(-25deg); }
-    15% { opacity: .94; transform: scale(1) rotate(0deg); }
-    73% { opacity: .92; transform: scale(1.02) rotate(110deg); }
-    100% { opacity: 0; transform: scale(1.08) rotate(150deg); }
+    15% { opacity: .96; transform: scale(1) rotate(0deg); }
+    73% { opacity: .94; transform: scale(1.02) rotate(115deg); }
+    100% { opacity: 0; transform: scale(1.08) rotate(155deg); }
   }
   @keyframes itachi-susanoo-sparks {
     0% { opacity: 0; transform: translateY(8%) scale(.82); }

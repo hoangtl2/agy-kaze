@@ -448,7 +448,7 @@ assert_eq "true" "$(jq -r '.["1-Liz"].isOrnament' "$FTEST/themes/themes.json")" 
 assert_eq "false" "$(jq -r '.["1-Liz"] | has("extraCssFile")' "$FTEST/themes/themes.json")" "patch-no-video: resolves extraCssFile"
 jq -e '.["1-Liz"].extraCss | length > 100' "$FTEST/themes/themes.json" >/dev/null \
   && ok "patch-no-video: inlines extraCss into themes.json" || fail "patch-no-video: extraCss inline"
-if python3 - "$FTEST/themes/themes.json" "$REPO_ROOT/assets/itachi-rim.svg" "$REPO_ROOT/assets/itachi-amaterasu.svg" "$REPO_ROOT/assets/itachi-mangekyo.svg" "$REPO_ROOT/assets/itachi-crow-rig.webp" "$REPO_ROOT/assets/itachi-susanoo-aura.svg" <<'PY'
+if python3 - "$FTEST/themes/themes.json" "$REPO_ROOT/assets/itachi-rim.svg" "$REPO_ROOT/assets/itachi-amaterasu.svg" "$REPO_ROOT/assets/itachi-mangekyo.svg" "$REPO_ROOT/assets/itachi-crow-rig.webp" "$REPO_ROOT/assets/itachi-susanoo-aura.svg" "$REPO_ROOT/assets/itachi-susanoo.webp" <<'PY'
 import base64
 import json
 from pathlib import Path
@@ -465,7 +465,7 @@ if missing:
     sys.exit(f"Missing inlined assets: {missing}")
 PY
 then
-  ok "patch-no-video: inlines Itachi SVGs and single crow WebP atlas into composerCss"
+  ok "patch-no-video: inlines Itachi SVGs and WebP assets once each into composerCss"
 else
   fail "patch-no-video: Itachi asset inlining"
 fi
