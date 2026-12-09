@@ -114,3 +114,49 @@
   outline: 2px solid #ec6773 !important;
   outline-offset: 2px;
 }
+
+.agy-shell .overflow-y-auto::-webkit-scrollbar-thumb {
+  background: linear-gradient(#30232d, #953445 60%, #ef5264) !important;
+  border-radius: 9999px !important;
+}
+.agy-shell .bg-sidebar a:is(:hover, [aria-current="page"]) {
+  color: #fff1e6 !important;
+  background: linear-gradient(90deg, #54212e, #24191ff2) !important;
+  box-shadow: inset 2px 0 0 #ef5264 !important;
+}
+.agy-button-custom.border.border-border {
+  color: #fff1e6 !important;
+  background: linear-gradient(125deg, #41212a, #1c181e) !important;
+  border-color: #944453 !important;
+}
+.agy-button-custom.border.border-border:hover { border-color: #ff8791 !important }
+.agy-shell [data-agy-greeting], .agy-shell [data-agy-greeting]::after {
+  color: #fff1df !important;
+  text-shadow: 0 2px 6px #140e12, 0 3px 16px #ae1e3955 !important;
+}
+.agy-shell [data-testid="agent-response"] tbody tr:nth-child(even) { background: #e28a990b !important }
+
+.agy-shell [data-agy-greeting]::before {
+  content: "";
+  display: block;
+  width: min(320px, 85%);
+  height: 48px;
+  margin: 0 auto 8px;
+  pointer-events: none;
+  background: url("itachi-greeting.svg") center / contain no-repeat;
+}
+.agy-shell [data-testid="agent-response"] pre {
+  border-top-color: #a02c43 !important;
+  box-shadow: inset 3px 0 #a02c4366;
+}
+.agy-shell [data-testid="agent-response"] pre:is(:hover, :focus-visible, :focus-within) {
+  border-top-color: #ff6775 !important;
+  box-shadow: inset 3px 0 #a02c43, inset 0 1px #a02c4388;
+}
+.agy-shell [data-testid="agent-response"] tbody tr:hover { background: #df476420 !important }
+@media (prefers-reduced-motion: no-preference) {
+  .agy-shell [data-agy-greeting]::before { animation: itachi-horizon 360ms cubic-bezier(.22,1,.36,1) }
+  .agy-shell [data-testid="agent-response"] { animation: itachi-reply 180ms ease-out }
+}
+@keyframes itachi-horizon { from { opacity: 0; transform: translateY(5px) scaleX(.8) } }
+@keyframes itachi-reply { from { opacity: 0; transform: translateY(4px) } }

@@ -5,6 +5,11 @@ function mountItachiCrowRig(root = document) {
   const selector = '.ag-cs-crab';
   const parts = ['tail', 'far', 'feet', 'body', 'head', 'eye', 'lid', 'tips', 'wing', 'cover', 'feather'];
 
+  // The rim resonance ends before the last clone or aura disappears.
+  const cues = mountComposerCues(root, motion, 'itachi', frame =>
+    [...hosts.values()].some(entry => entry.composer === frame &&
+      (entry.rig.dataset.bunshin || entry.rig.dataset.susanoo)));
+
   function syncFlame(flame) {
     if (!flame) return;
     let mode = 'off';
@@ -22,7 +27,12 @@ function mountItachiCrowRig(root = document) {
     clearTimeout(entry.blinkTimer);
     delete entry.rig.dataset.blink;
     const state = host.dataset.animation || 'idle';
+    const prevPose = entry.state;
+    // A completion replaces the ordinary happy feather for this pose.
+    if (state === 'happy' && prevPose !== 'thinking' && motion.matches) entry.rig.dataset.plume = '1';
+    else delete entry.rig.dataset.plume;
     entry.state = state;
+    cues.pose(host, entry.composer, prevPose, state);
     syncFlame(entry.flame);
     entry.rig.dataset.pose = state;
     delete entry.rig.dataset.beat;
@@ -142,6 +152,7 @@ function mountItachiCrowRig(root = document) {
     clearBunshin(entry);
     clearSusanoo(entry);
     if (!motion.matches) return;
+    cues.cancel(host, entry.composer);
     // Commit cleared pose before triggering Susanoo keyframes.
     void entry.rig.offsetWidth;
     entry.rig.dataset.susanoo = '1';
@@ -178,6 +189,7 @@ function mountItachiCrowRig(root = document) {
     delete entry.rig.dataset.cast;
     clearSusanoo(entry);
     clearBunshin(entry);
+    cues.cancel(host, entry.composer);
     // Commit the old pose and ripple before restarting their keyframes.
     void entry.rig.offsetWidth;
     entry.rig.dataset.bunshin = '1';
@@ -348,6 +360,7 @@ function mountItachiCrowRig(root = document) {
   }
 
   function detach(host, entry) {
+    cues.cancel(host, entry.composer);
     clearTimeout(entry.timer);
     clearTimeout(entry.blinkTimer);
     clearBunshin(entry);
@@ -394,6 +407,7 @@ function mountItachiCrowRig(root = document) {
     }
   });
   function refreshMotion() {
+    cues.reset();
     for (const [host, entry] of hosts) {
       if (!motion.matches) {
         clearBunshin(entry);
@@ -408,6 +422,7 @@ function mountItachiCrowRig(root = document) {
   motion.addEventListener('change', refreshMotion);
   return () => {
     observer.disconnect();
+    cues.destroy();
     motion.removeEventListener('change', refreshMotion);
     for (const [host, entry] of hosts) detach(host, entry);
   };

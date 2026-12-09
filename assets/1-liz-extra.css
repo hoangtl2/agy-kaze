@@ -165,3 +165,33 @@
   outline: 2px solid #f6cf9b !important;
   outline-offset: 2px;
 }
+
+.agy-shell .bg-sidebar a[aria-current="page"] {
+  background: linear-gradient(90deg, #65213bba, #331b3390) !important;
+  box-shadow: inset 2px 0 0 #f6cf9b !important;
+}
+
+.agy-shell [data-agy-greeting]::before {
+  content: "";
+  display: block;
+  width: min(320px, 85%);
+  height: 48px;
+  margin: 0 auto 8px;
+  pointer-events: none;
+  background: url("1-liz-greeting.svg") center / contain no-repeat;
+}
+.agy-shell [data-testid="agent-response"] pre {
+  border-top-color: #e36784 !important;
+  box-shadow: inset 3px 0 #e3678466, inset 0 1px 0 rgba(255, 240, 204, 0.10), 0 4px 14px rgba(8, 6, 22, 0.30) !important;
+}
+.agy-shell [data-testid="agent-response"] pre:is(:hover, :focus-visible, :focus-within) {
+  border-top-color: #ffe2ad !important;
+  box-shadow: inset 3px 0 #e36784, inset 0 1px #e3678488, 0 4px 14px rgba(8, 6, 22, 0.30) !important;
+}
+.agy-shell [data-testid="agent-response"] tbody tr:hover { background: #f692ac20 !important }
+@media (prefers-reduced-motion: no-preference) {
+  .agy-shell [data-agy-greeting]::before { animation: liz-horizon 360ms cubic-bezier(.22,1,.36,1) }
+  .agy-shell [data-testid="agent-response"] { animation: liz-reply 180ms ease-out }
+}
+@keyframes liz-horizon { from { opacity: 0; transform: translateY(5px) scaleX(.8) } }
+@keyframes liz-reply { from { opacity: 0; transform: translateY(4px) } }

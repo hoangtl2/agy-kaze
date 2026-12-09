@@ -330,3 +330,78 @@
   22% { opacity: 1 }
   to { opacity: 0; transform: translate(var(--dx),var(--dy)) rotate(240deg) }
 }
+
+/* The curtain cue occupies only the rim. Its sparks lift away from the controls. */
+@media (prefers-reduced-motion: no-preference) {
+  .liz-send, .liz-done {
+    position: absolute;
+    pointer-events: none;
+    z-index: 32;
+  }
+  .liz-send { inset: -2px 3% auto; height: 4px }
+  .liz-send::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: 50%;
+    background: linear-gradient(90deg, transparent, #eb486d, #fff4bf, #ffba89, transparent);
+    box-shadow: 0 0 10px #ffbc8577;
+    animation: liz-curtain-cue 440ms ease-out both;
+  }
+  .liz-send::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: -7px;
+    width: 4px;
+    height: 4px;
+    background: #fff2be;
+    border-radius: 50%;
+    box-shadow: -16px -5px 1px #ff446a, 11px -10px 1px #ffd891, 21px 3px 0 #fe788c;
+    animation: liz-sparks 440ms ease-out both;
+  }
+  .surface-composer[data-send]::before { animation: liz-wave 440ms ease-out }
+  .liz-done {
+    left: calc(42px - var(--liz-size) * .37);
+    bottom: calc(var(--liz-size) * .92);
+    width: 0;
+    height: 0;
+  }
+  .liz-done::before, .liz-done::after {
+    content: "";
+    position: absolute;
+    inset: -22px;
+    border-radius: 50%;
+    border: 1px solid #ffe5a6;
+    box-shadow: 0 0 7px #f5bb7355, inset 0 0 8px #ff997455;
+    animation: liz-ring 950ms ease-out both;
+  }
+  .liz-done::after {
+    inset: -13px;
+    border: 0;
+    background: radial-gradient(#fff9da, #ff315b 48%, #ab1849);
+    clip-path: polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);
+    animation: liz-twinkle 950ms ease-out both;
+  }
+}
+@keyframes liz-curtain-cue {
+  from { transform: translateX(-38%) scaleX(.18); opacity: 0 }
+  40% { transform: scaleX(.94); opacity: 1 }
+  to { transform: translateX(38%) scaleX(.18); opacity: 0 }
+}
+@keyframes liz-sparks {
+  from { transform: scale(.3); opacity: 0 }
+  32% { opacity: 1 }
+  to { transform: translateY(-29px) scale(1.45); opacity: 0 }
+}
+@keyframes liz-twinkle {
+  from { transform: scale(.2) rotate(-20deg); opacity: 0 }
+  26% { transform: scale(1); opacity: 1 }
+  to { transform: scale(.4) rotate(40deg); opacity: 0 }
+}
+
+/* Dropping duration alone can let an in-flight transition finish in Chromium. */
+@media (prefers-reduced-motion: reduce) {
+  .liz-cat, .liz-cat::before, .liz-jewel, .liz-lids { transition: none !important }
+}

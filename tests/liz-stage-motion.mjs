@@ -1,5 +1,6 @@
 // Standalone: node tests/liz-stage-motion.mjs [capture-directory]
 // Requires Playwright with its Chromium headless shell. No server or npm install in the theme.
+import {filmCues, checkCues, trace, verifyTraces} from './composer-cues.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
@@ -265,58 +266,11 @@ async function checks(page, width) {
   return {size, clear, hitGap, pillGap, contrast:ratios, interruption};
 }
 
-async function trace(browser,width,kind) {
-  const page=await preview(browser,width);
-  if (kind === 'typing') await state(page,'typing');
-  await page.waitForTimeout(720);
-  const cdp=await page.context().newCDPSession(page);
-  const events=[];
-  cdp.on('Tracing.dataCollected',({value})=>events.push(...value));
-  await cdp.send('Tracing.start',{categories:'devtools.timeline,cc,benchmark',transferMode:'ReportEvents'});
-  const times=await page.evaluate(kind=>new Promise(resolve=>{
-    const values=[];
-    let released = false, seen = false;
-    function frame(t) {
-      if (kind === 'encore' && values.length === 1) {
-        document.querySelector('.liz-cat-hit').dispatchEvent(new MouseEvent('dblclick'));
-      }
-      if (kind === 'finale' && values.length === 1) {
-        document.querySelector('.liz-cat-hit').dispatchEvent(new PointerEvent('pointerdown', {button: 0, isPrimary:true}));
-      }
-      if (kind === 'finale' && !released && values.length > 1 && t - values[1] > 520) {
-        released = true;
-        document.querySelector('.liz-cat-hit').dispatchEvent(new PointerEvent('pointerup', {button: 0, isPrimary:true}));
-      }
-      seen ||= !!document.querySelector(kind === 'typing' ? '.liz-cat[data-pose=typing]' : '.liz-' + kind);
-      values.push(t);
-      const sampling = kind === 'encore'
-        ? values.length < 2 || t - values[1] < 2050
-        : kind === 'finale'
-          ? values.length < 2 || t - values[1] < 2750
-          : values.length < 181;
-      if (sampling) requestAnimationFrame(frame);
-      else resolve(seen ? values : []);
-    }
-    requestAnimationFrame(frame);
-  }),kind);
-  assert.ok(times.length, kind + ' must run during its trace');
-  const done=new Promise(resolve=>cdp.once('Tracing.tracingComplete',resolve));
-  await cdp.send('Tracing.end'); await done;
-  await writeFile(path.join(out,width+'-'+kind+'-trace.json'),JSON.stringify({traceEvents:events}));
-  const delta=times.slice(1).map((t,i)=>t-times[i]).sort((a,b)=>a-b);
-  const draws=events.filter(e=>e.name==='DirectRenderer::DrawFrame' && e.ph==='X');
-  const drawTimes=draws.map(e=>e.dur/1000).sort((a,b)=>a-b);
-  const reports=events.filter(e=>e.name==='PipelineReporter' && e.ph==='b' &&
-    e.args.frame_reporter?.has_compositor_animation);
-  await page.close();
-  return {samples:delta.length,medianMs:delta[Math.floor(delta.length * .5)],p95Ms:delta[Math.floor(delta.length * .95)],maxMs:delta.at(-1),
-    over16_7ms:delta.filter(ms=>ms>16.701).length,over25ms:delta.filter(ms=>ms>25).length,
-    drawFrames:draws.length,drawP95Ms:drawTimes[Math.floor(drawTimes.length*.95)],
-    animatedFramesReported:reports.length,animatedFramesDropped:reports.filter(e=>e.args.frame_reporter.state==='STATE_DROPPED').length};
-}
-
 const widths = [860,540,320];
 try {
+  const cuesPage = await preview(browser,860);
+  await filmCues(cuesPage, 'liz', {compositor, strip, state, geometry});
+  await cuesPage.close();
   for (const width of widths) {
     const page = await preview(browser,width);
     await film(page,width);
@@ -329,20 +283,16 @@ try {
   report.chromium = realtime.version();
   for (const width of widths) {
     const page = await preview(realtime,width);
+    await checkCues(page, 'liz', state, geometry);
     report.widths[width] = await checks(page,width);
     await page.close();
   }
   for (const width of widths) {
-    for (const kind of ['typing','encore','finale']) {
-      report.widths[width][kind] = await trace(realtime,width,kind);
+    for (const kind of ['typing','send','done','encore','finale']) {
+      report.widths[width][kind] = await trace(realtime,width,kind,preview,state,out,'liz');
     }
   }
   await writeFile(path.join(out,'results.json'),JSON.stringify(report,null,2));
-  console.log(out, JSON.stringify(report,null,2));
-  for (const result of Object.values(report.widths)) {
-    for (const metrics of [result.typing,result.encore,result.finale]) {
-      assert.ok(metrics.animatedFramesReported > 0 && metrics.drawP95Ms < 16.67, JSON.stringify(metrics));
-      assert.equal(metrics.animatedFramesDropped,0,JSON.stringify(metrics));
-    }
-  }
+  verifyTraces(report);
+  console.log(out,report);
 } finally { await realtime.close(); }

@@ -49,6 +49,9 @@
     .surface-composer-card { position: relative; padding: 10px 12px; background: var(--input); border-radius: 14px; }
     .surface-composer-card textarea { width: 100%; display: block; min-height: 3.4em; resize: vertical;
       background: transparent; border: 0; padding: 6px; }
+    .surface-composer-card textarea { padding-right: 50px; }
+    .preview-send { position: absolute; right: 14px; bottom: 14px; display: grid; place-items: center;
+      width: 36px; height: 36px; border: 1px solid; border-radius: 50%; cursor: pointer; background: var(--pill); }
     textarea::placeholder { color: #c7bfcc; }
     .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 6px 12px; }
     .toolbar select { min-width: 0; max-width: 100%; border-radius: 999px; padding-inline: 8px; font-size: .8rem;
@@ -99,7 +102,7 @@
       <a href="#short" data-scene="short">Trả lời ngắn</a>
       <a href="#home" data-scene="home">Hội thoại mới</a>
     </nav>
-    <div class="workspace">
+    <div class="workspace overflow-y-auto">
       <main data-testid="conversation-view" data-ag-cs-convo-crab="1">
         <h1 data-view="home" data-agy-greeting="Hôm nay mình làm gì?" hidden></h1>
         <section data-view="short" hidden aria-label="Trả lời ngắn">
@@ -142,17 +145,35 @@
               <span class="ag-cs-crab-hit"></span>
             </div>
             <textarea aria-label="Tin nhắn" placeholder="Nhập tin nhắn…" rows="2"></textarea>
+            <button type="submit" class="preview-send agy-button-custom border border-border" aria-label="Gửi">
+              <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+                <path d="M9 15V3M3 9l6-6 6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
           </div>
         </div>
       </main>
     </div>
   </div>
+  <script src="../scripts/composer-cues.js"></script>
   <script src="../scripts/itachi-crow-rig.js"></script>
   <script src="../scripts/liz-stage-rig.js"></script>
   <script type="module">
     const form = document.querySelector("form");
     const controls = form.elements;
     const shell = document.querySelector(".agy-shell");
+    // Only this preview consumes Enter. Desktop owns its native submit path.
+    const editor = shell.querySelector("textarea");
+    function submitPreview() {
+      if (editor.value.trim()) editor.value = "";
+    }
+    editor.addEventListener("keydown", event => {
+      if (event.key !== "Enter" || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey ||
+          event.repeat || event.isComposing || event.keyCode === 229 || !editor.value.trim()) return;
+      event.preventDefault();
+      submitPreview();
+    });
+    shell.querySelector(".preview-send").addEventListener("click", submitPreview);
     const crab = document.querySelector(".ag-cs-crab");
     const params = new URLSearchParams(location.search);
     const rigs = new Map([["Itachi", mountItachiCrowRig], ["1-Liz", mountLizStageRig]]);
