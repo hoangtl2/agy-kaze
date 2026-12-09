@@ -237,79 +237,55 @@ def patch_core_js(furina_dir: str) -> None:
     src = re.sub(r"\n      \$\{st\.inputStyle === 'minimal' \? [^\n]+? : ''\}", "", src, count=1)
     src = src.replace(ornament_hook, ornament_hook + "\n      " + minimal_prefix + minimal_css + " : ''}", 1)
 
-    # Replace the previously injected dual-theme listener on existing installs.
-    if "--itachi-turn" in src and "window.__agyComposerInput" in src:
-        legacy_hook = re.compile(
-            r"\n    const ornament = st\.inputStyle === 'minimal' \? '' : st\.bubbleName;\n"
-            r"    if \(window\.__agyComposerInput\?\.ornament.*?"
-            r"document\.addEventListener\('input', window\.__agyComposerInput, true\);\n    }\n",
-            re.DOTALL,
-        )
-        src, replaced = legacy_hook.subn("", src, count=1)
-        if not replaced:
-            raise RuntimeError("Could not locate the legacy composer input listener")
+    # Retire both versions of the standalone waveform listener. Its lifetime
+    # now belongs to the same controller as the stage.
+    src = re.sub(
+        r"\n    const ornament = st\.inputStyle === 'minimal' \? '' : st\.bubbleName;\n"
+        r"    if \(window\.__agyComposerInput\?\.ornament.*?"
+        r"document\.addEventListener\('input', window\.__agyComposerInput, true\);\n    }\n",
+        "", src, count=1, flags=re.DOTALL,
+    )
+    if "window.__agyComposerInput" in src:
+        raise RuntimeError("Could not migrate legacy composer input listener")
+    src = re.sub(
+        r"\n    const spinEye = st\.bubbleName.*?delete window\.__agyItachiInput;\n    }\n",
+        "", src, count=1, flags=re.DOTALL,
+    )
+    for marker in ("crow", "companion"):
+        start = f"    /* agy {marker} rig start */"
+        end = f"    /* agy {marker} rig end */"
+        if start in src:
+            src = src[:src.index(start)] + src[src.index(end, src.index(start)) + len(end) + 1:]
 
-    if "window.__agyComposerInput" not in src:
-        src = re.sub(
-            r"\n    const spinEye = st\.bubbleName.*?delete window\.__agyItachiInput;\n    }\n",
-            "", src, count=1, flags=re.DOTALL,
-        )
-        anchor = extra_rx.search(src)
-        if not anchor:
-            raise RuntimeError("Missing composer input hook anchor in engine/core.js")
-        input_hook = """
-    const ornament = st.inputStyle === 'minimal' ? '' : st.bubbleName;
-    if (window.__agyComposerInput?.ornament !== ornament && window.__agyComposerInput) {
-      document.removeEventListener('input', window.__agyComposerInput, true);
-      delete window.__agyComposerInput;
+    registry = {
+        "Itachi": ("itachi-crow-rig.js", "mountItachiCrowRig"),
+        "1-Liz": ("liz-stage-rig.js", "mountLizStageRig"),
     }
-    if (!window.__agyComposerInput && ornament === '1-Liz') {
-      const pulses = new WeakMap();
-      window.__agyComposerInput = event => {
-        const editor = event.target;
-        if (!(editor instanceof HTMLElement) ||
-            !(editor.isContentEditable || editor.matches('textarea'))) return;
-        const frame = editor.closest('.surface-composer');
-        if (!frame) return;
-        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        pulses.get(frame)?.cancel();
-        pulses.set(frame, frame.animate([
-          { transform: 'scale(.66, .36)', opacity: .86 },
-          { transform: 'scale(1, 1)', opacity: 1, offset: .24 },
-          { transform: 'scale(1.06, .12)', opacity: .76 }
-        ], { pseudoElement: '::before', duration: 480, easing: 'ease-out' }));
-      };
-      window.__agyComposerInput.ornament = ornament;
-      document.addEventListener('input', window.__agyComposerInput, true);
-    }
-"""
-        src = src[:anchor.end()] + input_hook + src[anchor.end():]
-
-    # Replace the installed helper even when only the atlas controller changed.
-    start_marker = "    /* agy crow rig start */"
-    end_marker = "    /* agy crow rig end */"
-    if start_marker in src:
-        start = src.index(start_marker)
-        end = src.index(end_marker, start) + len(end_marker)
-        src = src[:start] + src[end + 1:]
+    lines = ["    /* agy companion rig start */"]
+    entries = []
+    for preset, (filename, mount) in registry.items():
+        with open(os.path.join(os.path.dirname(__file__), filename), encoding="utf-8") as rig:
+            lines.append(rig.read())
+        entries.append(f"[{json.dumps(preset)}, {mount}]")
+    cleanup = "    window.__agyUnmountCompanion?.();\n    delete window.__agyUnmountCompanion;"
+    lines.extend([
+        cleanup,
+        "    if (st.inputStyle !== 'minimal') {",
+        "      const mount = new Map([" + ", ".join(entries) + "]).get(st.bubbleName);",
+        "      if (mount) window.__agyUnmountCompanion = mount();",
+        "    }",
+        "    /* agy companion rig end */",
+    ])
     anchor = extra_rx.search(src)
     if not anchor:
-        raise RuntimeError("Missing crow rig theme apply anchor")
-    with open(os.path.join(os.path.dirname(__file__), "itachi-crow-rig.js"), encoding="utf-8") as rig_file:
-        rig = rig_file.read()
-    hook = (start_marker + "\n" + rig +
-            "\n    window.__agyUnmountCrow?.();\n"
-            "    delete window.__agyUnmountCrow;\n"
-            "    if (st.inputStyle !== 'minimal' && st.bubbleName === 'Itachi') {\n"
-            "      window.__agyUnmountCrow = mountItachiCrowRig();\n"
-            "    }\n" + end_marker + "\n")
+        raise RuntimeError("Missing companion theme apply anchor")
     pos = anchor.end() + 1
-    src = src[:pos] + hook + src[pos:]
+    src = src[:pos] + "\n".join(lines) + "\n" + src[pos:]
 
     remove_anchor = "  function removeCustomTheme() {"
-    remove_hook = remove_anchor + "\n    window.__agyUnmountCrow?.();\n    delete window.__agyUnmountCrow;"
-    if remove_hook not in src:
-        src = src.replace(remove_anchor, remove_hook, 1)
+    src = src.replace(remove_anchor + "\n" + cleanup.replace("Companion", "Crow"), remove_anchor, 1)
+    if remove_anchor + "\n" + cleanup not in src:
+        src = src.replace(remove_anchor, remove_anchor + "\n" + cleanup, 1)
 
     atomic_write_text(core_path, src)
     node_check(core_path)

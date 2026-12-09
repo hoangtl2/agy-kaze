@@ -83,18 +83,6 @@
   z-index: 31;
 }
 
-/* Liz stage kitty companion perched alongside Clawd crab. */
-.agy-shell .ag-cs-crab::before {
-  content: "";
-  position: absolute;
-  left: -16px;
-  bottom: -2px;
-  width: 56px;
-  height: 56px;
-  pointer-events: none;
-  background: url("1-liz-mascot.webp") center bottom / contain no-repeat;
-  filter: drop-shadow(0 2px 6px rgba(12, 8, 28, 0.58));
-}
 
 .agy-shell .ag-cs-crab-sprite {
   filter: drop-shadow(0 2px 6px rgba(213, 43, 75, 0.25));
@@ -107,15 +95,238 @@
 /* Studio perches Clawd just above the editor card, in the toolbar row. */
 :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > [data-testid="input-box-bottom-toolbar"],
 :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] {
-  max-width: calc(100% - clamp(116px, 22cqi, 128px));
+  max-width: calc(100% - 138px);
   padding-inline-end: 4px;
   flex-wrap: wrap;
 }
 
+.surface-composer :is([data-testid="project-selector-trigger"], [data-testid="branch-pill-trigger"], [aria-label="Select Environment"]):focus-visible {
+  outline: 2px solid #ffdfa9 !important;
+  outline-offset: 2px;
+}
+
+/* Footlights stay within the empty top padding, clear of the toolbar. */
+.liz-stage {
+  position: absolute;
+  inset: 0 4% auto;
+  height: 13px;
+  mask-image: linear-gradient(90deg, transparent, #000 10% 90%, transparent),
+              linear-gradient(#000, transparent 100%);
+  mask-composite: intersect;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: .22;
+  color: #ffdc9d;
+}
+.liz-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 0, currentColor, transparent 68%) center / 12.5% 100%;
+}
+.surface-composer:focus-within .liz-stage { opacity: .5 }
+.liz-stage[data-stage="tempo"] { color: #ffc896; opacity: .65 }
+.liz-stage[data-stage="rehearse"] { color: #d3b4ff; opacity: .55 }
+.liz-stage[data-stage="flare"] { color: #ff456d; opacity: .85 }
+.surface-composer:is([data-encore], [data-finale]) {
+  box-shadow: inset 0 0 0 1px #ffe3ae, 0 0 8px #f8978466, 0 6px 24px #dc184c66 !important;
+}
+
+.agy-shell .ag-cs-crab { --liz-size: 68px }
 @container agy-composer (max-width: 540px) {
-  .agy-shell .ag-cs-crab::before {
-    left: -6px;
-    width: 44px;
-    height: 44px;
-  }
+  .agy-shell .ag-cs-crab { --liz-size: 56px }
+}
+.ag-cs-crab > :is(.liz-cat, .liz-cat-hit, .liz-glint, .liz-charge, .liz-encore, .liz-finale) {
+  display: block;
+  position: absolute;
+  width: var(--liz-size);
+  height: var(--liz-size);
+  left: calc(42px - var(--liz-size));
+  bottom: 0;
+  pointer-events: none;
+}
+.ag-cs-crab > .liz-cat-hit {
+  z-index: 12;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+}
+.liz-cat {
+  z-index: 9;
+  transform-origin: 54% 88%;
+  transform: translate(var(--x, 0), var(--y, 0)) rotate(var(--tilt, 0deg)) scaleY(var(--lift, 1));
+}
+.liz-cat[data-pose="idle-look"] { --tilt: 5deg }
+.liz-cat[data-pose="idle-wave"] { --tilt: -5deg; --y: -2px }
+.liz-cat[data-pose="idle-laptop"] { --tilt: 7deg; --lift: .93 }
+.liz-cat[data-pose="typing"] { --tilt: 3deg; --lift: .97 }
+.liz-cat[data-pose="thinking"] { --tilt: -9deg }
+.liz-cat[data-pose="happy"] { --y: -4px; --lift: 1.05 }
+.liz-cat[data-pose="sleeping"] { --tilt: 9deg; --lift: .84 }
+.liz-cat[data-pose="waking"] { --tilt: -3deg; --lift: 1.06 }
+.liz-cat[data-pose="error"] { --tilt: -7deg; --y: -4px; --lift: 1.08 }
+.liz-cat[data-pose="poke-left"] { --tilt: 11deg; --x: 2px }
+.liz-cat[data-pose="poke-right"] { --tilt: -12deg; --x: -3px }
+.liz-cat[data-pose="tickle"] { --tilt: 8deg; --y: -4px }
+.liz-cat[data-pose="drag"] { --tilt: -14deg; --y: -5px }
+.liz-body, .liz-lids, .liz-cat::before, .liz-harmonic, .liz-charge::before {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 90%;
+}
+.liz-body { background: url("1-liz-mascot.webp") center / contain no-repeat }
+.liz-lids { background: url("1-liz-lids.svg") center / contain no-repeat; opacity: 0 }
+.liz-cat:is([data-blink], [data-pose="sleeping"]) .liz-lids { opacity: 1 }
+.liz-cat::before {
+  content: "";
+  inset: -17%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #ffe3a6aa, #ffb07840 44%, transparent 71%);
+  opacity: 0;
+}
+.liz-jewel, .liz-prism {
+  position: absolute;
+  left: 63%;
+  top: 8%;
+  width: 26%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  clip-path: polygon(50% 0,59% 39%,100% 50%,59% 59%,50% 100%,41% 59%,0 50%,41% 39%);
+  background: radial-gradient(#fff, #ffecac 22%, #ff325d 55%);
+  opacity: 0;
+}
+.liz-cat:is([data-pose="happy"], [data-pose="thinking"], [data-charge])::before,
+.liz-cat:is([data-pose="happy"], [data-pose="waking"], [data-pose="error"], [data-effect]) .liz-jewel { opacity: 1 }
+@media (hover: hover) and (pointer: fine) {
+  .liz-cat-hit:hover + .liz-cat::before,
+  .liz-cat-hit:hover + .liz-cat .liz-jewel { opacity: 1 }
+}
+
+/* Each performance has one disposable root. All coordinates use the same perch. */
+.liz-glint, .liz-charge { z-index: 10 }
+.liz-prism { width: 98%; opacity: 1; animation: liz-prism 1100ms ease-out both }
+.liz-harmonic, .liz-charge::before {
+  content: "";
+  border-radius: 50%;
+  border: 1px solid #ffdea4;
+  box-shadow: 0 0 6px #ff446c, inset 0 0 8px #fa326f;
+  transform-origin: center;
+}
+.liz-harmonic { left: 13%; right: -13%; top: -42%; bottom: 42%; animation: liz-ring 1100ms ease-out both }
+.liz-charge::before { animation: liz-gather 340ms ease-out both }
+.liz-encore, .liz-finale {
+  z-index: 7;
+  --duration: 1500ms;
+  animation: liz-curtain var(--duration) ease-out both;
+}
+.liz-gold, .liz-ruby {
+  position: absolute;
+  width: 145%;
+  height: 225%;
+  bottom: 2%;
+  left: -22%;
+  transform-origin: 50% 100%;
+  clip-path: polygon(46% 0,54% 0,100% 100%,0 100%);
+  mask-image: linear-gradient(transparent, #000b 22%, #000 60%, transparent);
+  background: linear-gradient(#fff6c3, #ffca7070 40%, transparent);
+  animation: liz-sweep 1450ms ease-in-out both;
+}
+.liz-ruby { background: linear-gradient(#ffabb8, #f522607d 44%, transparent); animation-direction: reverse }
+.liz-finale { --duration: 2200ms }
+.liz-finale::before {
+  content: "";
+  position: absolute;
+  inset: -155% -95% -4%;
+  background: radial-gradient(ellipse at 50% 65%, #fff0b8aa, #e9215466 32%, #8043c133 51%, transparent 66%);
+}
+.liz-crest {
+  position: absolute;
+  z-index: 1;
+  inset: -138% -12% 128%;
+  background: url("1-liz-crest.svg") center / contain no-repeat;
+  animation: liz-float var(--duration) cubic-bezier(.22,1,.36,1) both;
+}
+.liz-arc {
+  position: absolute;
+  inset: -22% -48% 3%;
+  transform-origin: center top;
+  border-radius: 50%;
+  border-top: 2px solid #ffe5ae;
+  box-shadow: 0 -5px 14px #ffd68955;
+  animation: liz-sweep-arc 1650ms ease-in-out 180ms both;
+}
+.liz-mote {
+  position: absolute;
+  left: 48%;
+  bottom: 25%;
+  width: 5px;
+  height: 5px;
+  background: #ffdf99;
+  box-shadow: 0 0 6px #ffcc80;
+  border-radius: 50%;
+  animation: liz-drift var(--duration) ease-out both;
+}
+.liz-encore .liz-mote:nth-child(odd) {
+  background: linear-gradient(135deg, #ffacac, #df164f 58%, #790f3b);
+  border-radius: 90% 0 80% 30%;
+  width: 9px;
+  height: 6px;
+  box-shadow: none;
+}
+.liz-mote:nth-child(3n) { width: 3px; height: 3px; animation-delay: 160ms }
+.liz-mote:nth-child(4n) { animation-delay: 290ms; background-color: #ff7199 }
+.liz-mote:nth-child(6n+1) { --dx: -92px; --dy: -78px }
+.liz-mote:nth-child(6n+2) { --dx: 54px; --dy: -104px }
+.liz-mote:nth-child(6n+3) { --dx: -44px; --dy: -138px }
+.liz-mote:nth-child(6n+4) { --dx: 88px; --dy: -69px }
+.liz-mote:nth-child(6n+5) { --dx: -18px; --dy: -114px }
+.liz-mote:nth-child(6n) { --dx: 31px; --dy: -152px }
+.liz-mote:nth-child(n+9) { left: 20%; bottom: 5%; animation-duration: 1350ms }
+
+@media (prefers-reduced-motion: no-preference) {
+  .liz-cat { transition: transform 280ms cubic-bezier(.22,1,.36,1) }
+  .liz-cat::before, .liz-jewel { transition: opacity 180ms ease-out }
+  .liz-lids { transition: opacity 55ms ease-out }
+  .liz-cat[data-pose="idle"] .liz-body { animation: liz-breathe 3600ms ease-in-out infinite }
+  .liz-cat[data-pose="typing"] .liz-body { animation: liz-bob 600ms ease-in-out infinite }
+  .liz-cat[data-pose="typing"] .liz-jewel,
+  .liz-stage[data-stage="tempo"]::before { animation: liz-pulse 600ms ease-in-out infinite }
+  .liz-cat[data-pose="thinking"]::before,
+  .liz-stage[data-stage="rehearse"]::before { animation: liz-pulse 2400ms ease-in-out infinite }
+  .liz-cat:is([data-pose="waking"], [data-pose="happy"], [data-pose="error"]) .liz-jewel,
+  .liz-stage[data-stage="flare"]::before { animation: liz-pulse 850ms ease-in-out 2 }
+  .liz-cat[data-effect="glint"] .liz-body { animation: liz-bob 440ms ease-out }
+  .surface-composer[data-encore]::before { animation: liz-wave 500ms ease-in-out 3 }
+  .surface-composer[data-finale]::before { animation: liz-wave 1100ms ease-in-out 2 }
+}
+@keyframes liz-breathe { 50% { transform: scaleY(1.022) } }
+@keyframes liz-bob { 35% { transform: translateY(1px) rotate(3deg) scaleY(.96) } 75% { transform: translateY(-1px) } }
+@keyframes liz-pulse { 0%,100% { opacity: .22 } 42% { opacity: 1 } }
+@keyframes liz-wave { 50% { transform: scaleY(1); opacity: 1 } }
+@keyframes liz-prism {
+  from { transform: translate(-50%,-50%) scale(.12) rotate(-35deg) }
+  28% { opacity: 1 }
+  to { transform: translate(-50%,-50%) scale(1.3) rotate(40deg); opacity: 0 }
+}
+@keyframes liz-ring { from { transform: scale(.15) } to { transform: scale(1.8); opacity: 0 } }
+@keyframes liz-gather { from { transform: scale(1.35); opacity: 0 } to { transform: scale(.88) } }
+@keyframes liz-curtain { 0%,100% { opacity: 0 } 14%,68% { opacity: 1 } }
+@keyframes liz-sweep { from { transform: rotate(-40deg) } to { transform: rotate(32deg) } }
+@keyframes liz-float {
+  from { transform: translateY(36%) scale(.72); opacity: 0 }
+  42% { transform: translateY(-4%); opacity: 1; animation-timing-function: ease-in-out }
+  72% { transform: translateY(1%); animation-timing-function: ease-in-out }
+  to { transform: translateY(-10%) }
+}
+@keyframes liz-sweep-arc {
+  from { transform: translate(-16%, 30%) scaleX(.2) rotate(-15deg); opacity: 0 }
+  38% { transform: translate(-4%, 9%) scaleX(.84) rotate(-5deg); opacity: 1 }
+  65% { transform: scaleX(1); opacity: .78 }
+  to { transform: translate(12%, 12%) scaleX(1.12) rotate(8deg); opacity: 0 }
+}
+@keyframes liz-drift {
+  from { opacity: 0; transform: scale(.3) }
+  22% { opacity: 1 }
+  to { opacity: 0; transform: translate(var(--dx),var(--dy)) rotate(240deg) }
 }

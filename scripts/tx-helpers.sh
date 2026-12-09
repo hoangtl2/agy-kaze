@@ -197,7 +197,7 @@ EOF
 resolve_build_ids() {
   local digest
   digest="$(cd "$REPO_ROOT" && {
-    sha256sum config/custom-themes.json scripts/patch-furina-no-video.py scripts/itachi-crow-rig.js &&
+    sha256sum config/custom-themes.json scripts/patch-furina-no-video.py scripts/itachi-crow-rig.js scripts/liz-stage-rig.js &&
     find assets -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum
   } | sha256sum)"
   digest="${digest%% *}"
