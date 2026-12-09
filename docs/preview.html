@@ -148,16 +148,15 @@
     </div>
   </div>
   <script src="../scripts/itachi-crow-rig.js"></script>
+  <script src="../scripts/liz-stage-rig.js"></script>
   <script type="module">
     const form = document.querySelector("form");
     const controls = form.elements;
     const shell = document.querySelector(".agy-shell");
-    const composer = document.querySelector(".surface-composer");
     const crab = document.querySelector(".ag-cs-crab");
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const params = new URLSearchParams(location.search);
-    let pulse;
-    let unmountCrow;
+    const rigs = new Map([["Itachi", mountItachiCrowRig], ["1-Liz", mountLizStageRig]]);
+    let unmountCompanion;
     function showScene() {
       const hash = location.hash.slice(1);
       const scene = ["short", "home"].includes(hash) ? hash : "long";
@@ -167,12 +166,6 @@
         else link.removeAttribute("aria-current");
       }
     }
-    function resetMotion() {
-      pulse?.cancel();
-    }
-    reduced.addEventListener("change", event => {
-      if (event.matches) resetMotion();
-    });
     window.addEventListener("hashchange", showScene);
     showScene();
 
@@ -198,8 +191,8 @@
           history.replaceState(null, "", url);
           return;
         }
-        unmountCrow?.();
-        unmountCrow = undefined;
+        unmountCompanion?.();
+        unmountCompanion = undefined;
         const main = themes[controls.main.value];
         const bubble = themes[controls.bubble.value];
         const minimal = controls.minimal.checked;
@@ -210,7 +203,7 @@
         shell.classList.toggle("minimal", minimal);
         crab.setAttribute("data-animation", mascot);
         crab.setAttribute("data-ready", "");
-        if (!minimal && controls.bubble.value === "Itachi") unmountCrow = mountItachiCrowRig(shell);
+        if (!minimal) unmountCompanion = rigs.get(controls.bubble.value)?.(shell);
         const values = {
           wallpaper: asset(main.wallpaper), position: main.bgPosition, veil: 'rgba(' + main.overlayRgb + ', .66)',
           sidebar: main.sidebarBg, hover: main.sidebarHoverBg, card: main.aiCardBg, border: main.aiCardBorder,
@@ -221,7 +214,6 @@
           pane: controls.width.value === "auto" ? "860px" : controls.width.value + "px"
         };
         for (const [name, value] of Object.entries(values)) shell.style.setProperty("--" + name, value);
-        resetMotion();
         const url = new URL(location.href);
         for (const key of ["main", "bubble", "width", "mascot"]) url.searchParams.set(key, controls.namedItem(key).value);
         if (minimal) url.searchParams.set("minimal", "1");
@@ -230,18 +222,6 @@
       }
       form.addEventListener("change", apply);
       apply();
-      // The 1-Liz typing waveform mirrors the desktop runtime.
-      composer.querySelector("textarea").addEventListener("input", () => {
-        if (controls.minimal.checked || reduced.matches) return;
-        if (controls.bubble.value === "1-Liz") {
-          pulse?.cancel();
-          pulse = composer.animate([
-            { transform: "scale(.66, .36)", opacity: .86 },
-            { transform: "scale(1)", opacity: 1, offset: .24 },
-            { transform: "scale(1.06, .12)", opacity: .76 }
-          ], { pseudoElement: "::before", duration: 480, easing: "ease-out" });
-        }
-      });
     } catch (error) {
       const notice = document.querySelector("#error");
       notice.hidden = false;

@@ -54,6 +54,11 @@ if node --check "$REPO_ROOT/scripts/itachi-crow-rig.js"; then
 else
   fail "node --check itachi-crow-rig.js"
 fi
+if node --check "$REPO_ROOT/scripts/liz-stage-rig.js"; then
+  ok "node --check liz-stage-rig.js"
+else
+  fail "node --check liz-stage-rig.js"
+fi
 
 while IFS= read -r pyf; do
   if python3 -m py_compile "$pyf"; then
@@ -420,6 +425,9 @@ cat > "$FTEST/engine/core.js" <<'EOF'
     syncTitleBarOverlay(st);
     return { isVideoMode, styleEl };
   }
+  function removeCustomTheme() {
+  }
+  window.removeCustomTheme = removeCustomTheme;
   window.applyFixtureTheme = applyTheme;
 })();
 EOF
@@ -469,6 +477,29 @@ then
 else
   fail "patch-no-video: Itachi asset inlining"
 fi
+if python3 - "$FTEST/themes/themes.json" "$REPO_ROOT"/assets/1-liz-{wave,tiara,lids,crest}.svg "$REPO_ROOT/assets/1-liz-mascot.webp" <<'PY'
+import base64
+import json
+from pathlib import Path
+import sys
+
+composer = json.loads(Path(sys.argv[1]).read_text())["1-Liz"]["composerCss"]
+theme = json.loads(Path(sys.argv[1]).read_text())["1-Liz"]
+assert theme["sidebarBlur"] == theme["headerBlur"] == "0px"
+missing = []
+for asset in map(Path, sys.argv[2:]):
+    subtype = {".svg": "svg+xml", ".webp": "webp"}[asset.suffix]
+    encoded = base64.b64encode(asset.read_bytes()).decode("ascii")
+    if composer.count(f'url("data:image/{subtype};base64,{encoded}")') != 1:
+        missing.append(asset.name)
+if missing:
+    sys.exit(f"Missing inlined assets: {missing}")
+PY
+then
+  ok "patch-no-video: inlines 1-Liz SVGs and WebP assets once each into composerCss"
+else
+  fail "patch-no-video: 1-Liz asset inlining"
+fi
 assert_eq "" "$(jq -r '.["1-Liz"].wallpaperVideo' "$FTEST/themes/themes.json")" "patch-no-video: 1-Liz has empty wallpaperVideo"
 assert_eq "" "$(jq -r '.["Gemini-chan Live"].wallpaperVideo' "$FTEST/themes/themes.json")" "patch-no-video: clears wallpaperVideo"
 assert_eq "image" "$(jq -r '.["Gemini-chan Live"].mediaType' "$FTEST/themes/themes.json")" "patch-no-video: sets mediaType=image"
@@ -498,8 +529,8 @@ const context = {
   window: {}, syncTitleBarOverlay() {}, MutationObserver: Observer,
   setTimeout(fn, delay) { fn.delay = delay; live.timers.add(fn); return fn; },
   clearTimeout(fn) { live.timers.delete(fn); },
-  matchMedia() { return {matches:true,
-    addEventListener(_, fn) { live.listeners.add(fn); },
+  matchMedia() { return context.media = {matches:true,
+    addEventListener(_, fn) { this.change = fn; live.listeners.add(fn); },
     removeEventListener(_, fn) { live.listeners.delete(fn); }
   }; },
   document: {
@@ -507,11 +538,18 @@ const context = {
     createElement() {
       return {
         dataset:{}, children:[],
-        addEventListener(type, fn) { this[type] = fn; live.listeners.add(fn); },
+        registrations: new Map(),
+        addEventListener(type, fn) {
+          this[type] = fn;
+          const registration = {type, fn};
+          this.registrations.set(type, registration);
+          live.listeners.add(registration);
+        },
         removeEventListener(type, fn) {
           assert.equal(this[type], fn);
           delete this[type];
-          live.listeners.delete(fn);
+          assert.ok(live.listeners.delete(this.registrations.get(type)));
+          this.registrations.delete(type);
         },
         append(...nodes) { this.children.push(...nodes); nodes.forEach(n => { n.parent = this; }); },
         setAttribute() {},
@@ -521,7 +559,12 @@ const context = {
         }
       };
     },
-    addEventListener() {}, removeEventListener() {}
+    addEventListener(type, fn) { this[type] = fn; live.listeners.add(fn); },
+    removeEventListener(type, fn) {
+      assert.equal(this[type], fn);
+      delete this[type];
+      assert.ok(live.listeners.delete(fn));
+    }
   }
 };
 vm.runInNewContext(fs.readFileSync(process.argv[2], 'utf8'), context);
@@ -532,6 +575,76 @@ for (const [idx, [bubbleName,inputStyle,count]] of [
   context.window.applyFixtureTheme({bubbleName,inputStyle}, '', {}, {});
   assert.equal(composer.dataset.bunshin, undefined);
   assert.equal(composer.dataset.susanoo, undefined);
+  if (bubbleName === '1-Liz') {
+    const find = name => [...live.rigs].find(el => el.className === 'liz-' + name);
+    const hit = find('cat-hit');
+    const event = {button:0, isPrimary:true, clientX:10, clientY:10, stopPropagation() {}};
+    const fire = delay => {
+      const timers = [...live.timers].filter(fn => fn.delay === delay);
+      assert.equal(timers.length, 1);
+      live.timers.delete(timers[0]);
+      timers[0]();
+    };
+    assert.equal(live.observers.size, 1);
+    assert.equal(live.flames.size, 1);
+    assert.equal(live.rigs.size, 2);
+    hit.click(event);
+    for (const target of [null, {}, {nodeType:3}, context.document]) {
+      assert.doesNotThrow(() => context.document.input({target}));
+    }
+    const first = find('glint');
+    assert.ok(first);
+    hit.click(event);
+    assert.ok(find('glint') && !live.rigs.has(first));
+    fire(1100);
+    assert.ok(!find('glint'));
+    hit.dblclick(event);
+    assert.equal(composer.dataset.encore, '1');
+    const encore = find('encore');
+    hit.click({...event, detail:3});
+    assert.equal(find('encore'), encore);
+    assert.ok(!find('glint'));
+    hit.dblclick(event);
+    assert.ok(find('encore') && !live.rigs.has(encore));
+    fire(1500);
+    assert.ok(!find('encore') && !composer.dataset.encore);
+    for (const cancel of ['pointerup','pointermove','pointercancel','pointerleave']) {
+      hit.pointerdown(event);
+      fire(110);
+      assert.ok(find('charge'));
+      hit[cancel]({...event,clientX:19});
+      assert.ok(!find('charge') && ![...live.timers].some(fn => fn.delay === 450));
+    }
+    for (const leave of ['pointerleave', 'pointercancel']) {
+      for (const action of ['drag', 'hold']) {
+        hit.pointerdown(event);
+        if (action === 'drag') hit.pointermove({...event, clientX:19});
+        else fire(450);
+        hit[leave](event);
+        hit.click({...event, detail:1});
+        assert.ok(find('glint'), action + ' followed by ' + leave);
+        fire(1100);
+      }
+    }
+    const finale = () => {
+      hit.pointerdown(event);
+      fire(110);
+      fire(450);
+      hit.pointerup(event);
+      hit.click(event);
+      assert.ok(find('finale') && !find('charge') && !find('glint'));
+      assert.equal(composer.dataset.finale, '1');
+    };
+    finale();
+    fire(2200);
+    assert.ok(!find('finale') && !composer.dataset.finale);
+    finale();
+    hit.dblclick(event);
+    assert.ok(find('encore') && !find('finale') && !composer.dataset.finale);
+    assert.equal(live.timers.size, 1);
+    continue;
+  }
+  assert.ok(!composer.dataset.encore && !composer.dataset.finale);
   let midSusanoo = false;
   if (count) {
     const find = name => [...live.rigs].find(el => el.className === name);
@@ -648,11 +761,33 @@ for (const [idx, [bubbleName,inputStyle,count]] of [
   }
   host.dataset.animation = 'idle';
 }
+for (const mode of ['minimal','remove','motion']) {
+  for (let repeat = 0; repeat < 2; repeat++) {
+    context.window.applyFixtureTheme({bubbleName:'1-Liz'}, '', {}, {});
+    const hit = [...live.rigs].find(el => el.className === 'liz-cat-hit');
+    hit.dblclick({stopPropagation() {}});
+    hit.pointerdown({button:0,stopPropagation() {}});
+  }
+  if (mode === 'motion') {
+    context.media.matches = false;
+    context.media.change();
+    const hit = [...live.rigs].find(el => el.className === 'liz-cat-hit');
+    hit.click({stopPropagation() {}});
+    hit.pointerdown({button:0,stopPropagation() {}});
+    assert.equal(live.timers.size, 0);
+    assert.equal(live.rigs.size, 2);
+    assert.deepEqual(composer.dataset, {});
+  }
+  if (mode === 'minimal') context.window.applyFixtureTheme({bubbleName:'1-Liz',inputStyle:mode}, '', {}, {});
+  else context.window.removeCustomTheme();
+  for (const [key, resources] of Object.entries(live)) assert.equal(resources.size, 0, key);
+  assert.deepEqual(composer.dataset, {});
+}
 JS
 then
-  ok "patch-no-video: applyTheme releases crow timers, observers, listeners and nodes"
+  ok "patch-no-video: applyTheme and removeCustomTheme release Liz and crow resources after gestures"
 else
-  fail "patch-no-video: crow lifecycle"
+  fail "patch-no-video: companion lifecycle"
 fi
 
 # Second run must be idempotent
@@ -667,14 +802,28 @@ from pathlib import Path
 import sys
 
 core = Path(sys.argv[1])
-src = core.read_text().replace("&& ornament === '1-Liz'", "&& (ornament === 'Itachi' || ornament === '1-Liz')")
-anchor = "        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;"
-src = src.replace(anchor, """        if (ornament === 'Itachi') {
+legacy = """
+    const ornament = st.inputStyle === 'minimal' ? '' : st.bubbleName;
+    if (window.__agyComposerInput?.ornament !== ornament && window.__agyComposerInput) {
+      document.removeEventListener('input', window.__agyComposerInput, true);
+      delete window.__agyComposerInput;
+    }
+    if (!window.__agyComposerInput && (ornament === 'Itachi' || ornament === '1-Liz')) {
+      window.__agyComposerInput = event => {
+        const frame = event.target.closest('.surface-composer');
+        if (ornament === 'Itachi') {
           const angle = parseFloat(frame.style.getPropertyValue('--itachi-turn')) || 0;
           frame.style.setProperty('--itachi-turn', (angle + 120) + 'deg');
           return;
         }
-""" + anchor)
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      };
+      window.__agyComposerInput.ornament = ornament;
+      document.addEventListener('input', window.__agyComposerInput, true);
+    }
+"""
+anchor = "    /* agy companion rig start */"
+src = core.read_text().replace(anchor, legacy + anchor)
 core.write_text(src)
 PYFIX
 if ! cmp -s "$FTEST/core.expected.js" "$FTEST/engine/core.js" &&
