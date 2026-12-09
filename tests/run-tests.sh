@@ -49,6 +49,11 @@ while IFS= read -r shf; do
   fi
 done < <(find "$REPO_ROOT" -maxdepth 2 -name '*.sh' | sort)
 
+if node --check "$REPO_ROOT/scripts/composer-cues.js"; then
+  ok "node --check composer-cues.js"
+else
+  fail "node --check composer-cues.js"
+fi
 if node --check "$REPO_ROOT/scripts/itachi-crow-rig.js"; then
   ok "node --check itachi-crow-rig.js"
 else
@@ -456,6 +461,20 @@ assert_eq "true" "$(jq -r '.["1-Liz"].isOrnament' "$FTEST/themes/themes.json")" 
 assert_eq "false" "$(jq -r '.["1-Liz"] | has("extraCssFile")' "$FTEST/themes/themes.json")" "patch-no-video: resolves extraCssFile"
 jq -e '.["1-Liz"].extraCss | length > 100' "$FTEST/themes/themes.json" >/dev/null \
   && ok "patch-no-video: inlines extraCss into themes.json" || fail "patch-no-video: extraCss inline"
+if python3 - "$FTEST/themes/themes.json" "$REPO_ROOT/assets" <<'PY'
+import base64, json, sys
+from pathlib import Path
+themes = json.loads(Path(sys.argv[1]).read_text())
+for preset in ("Itachi", "1-Liz"):
+    asset = Path(sys.argv[2]) / (preset.lower() + "-greeting.svg")
+    encoded = base64.b64encode(asset.read_bytes()).decode("ascii")
+    assert themes[preset]["extraCss"].count(f'url("data:image/svg+xml;base64,{encoded}")') == 1
+PY
+then
+  ok "patch-no-video: both greeting SVGs inlined once in extraCss"
+else
+  fail "patch-no-video: greeting inlining"
+fi
 if python3 - "$FTEST/themes/themes.json" "$REPO_ROOT/assets/itachi-rim.svg" "$REPO_ROOT/assets/itachi-amaterasu.svg" "$REPO_ROOT/assets/itachi-mangekyo.svg" "$REPO_ROOT/assets/itachi-crow-rig.webp" "$REPO_ROOT/assets/itachi-susanoo-aura.svg" "$REPO_ROOT/assets/itachi-susanoo.webp" <<'PY'
 import base64
 import json
@@ -520,11 +539,12 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const live = {observers: new Set(), timers: new Set(), listeners: new Set(), rigs: new Set(), flames: new Set()};
 class Observer {
+  constructor(callback) { this.notify = callback; }
   observe() { live.observers.add(this); }
   disconnect() { live.observers.delete(this); }
 }
 const composer = {dataset:{}, querySelector() { return [...live.flames][0]; }, append(el) { live.flames.add(el); }};
-const host = {closest() { return composer; }, dataset: {animation:'typing'}, append(...nodes) { nodes.forEach(el => live.rigs.add(el)); }};
+const host = {closest() { return composer; }, dataset: {animation:'typing'}, append(...nodes) { nodes.forEach(el => { el.parentNode = this; live.rigs.add(el); }); }};
 const context = {
   window: {}, syncTitleBarOverlay() {}, MutationObserver: Observer,
   setTimeout(fn, delay) { fn.delay = delay; live.timers.add(fn); return fn; },
@@ -534,6 +554,7 @@ const context = {
     removeEventListener(_, fn) { live.listeners.delete(fn); }
   }; },
   document: {
+    contains(el) { return el === host; },
     querySelectorAll() { return [host]; },
     createElement() {
       return {
@@ -578,7 +599,8 @@ for (const [idx, [bubbleName,inputStyle,count]] of [
   if (bubbleName === '1-Liz') {
     const find = name => [...live.rigs].find(el => el.className === 'liz-' + name);
     const hit = find('cat-hit');
-    const event = {button:0, isPrimary:true, clientX:10, clientY:10, stopPropagation() {}};
+    let stopped = 0;
+    const event = {button:0, isPrimary:true, clientX:10, clientY:10, stopPropagation() { stopped += 1; }};
     const fire = delay => {
       const timers = [...live.timers].filter(fn => fn.delay === delay);
       assert.equal(timers.length, 1);
@@ -588,7 +610,9 @@ for (const [idx, [bubbleName,inputStyle,count]] of [
     assert.equal(live.observers.size, 1);
     assert.equal(live.flames.size, 1);
     assert.equal(live.rigs.size, 2);
+    stopped = 0;
     hit.click(event);
+    assert.ok(stopped > 0, 'liz click must call stopPropagation');
     for (const target of [null, {}, {nodeType:3}, context.document]) {
       assert.doesNotThrow(() => context.document.input({target}));
     }
@@ -598,7 +622,9 @@ for (const [idx, [bubbleName,inputStyle,count]] of [
     assert.ok(find('glint') && !live.rigs.has(first));
     fire(1100);
     assert.ok(!find('glint'));
+    stopped = 0;
     hit.dblclick(event);
+    assert.ok(stopped > 0, 'liz dblclick must call stopPropagation');
     assert.equal(composer.dataset.encore, '1');
     const encore = find('encore');
     hit.click({...event, detail:3});
@@ -609,7 +635,9 @@ for (const [idx, [bubbleName,inputStyle,count]] of [
     fire(1500);
     assert.ok(!find('encore') && !composer.dataset.encore);
     for (const cancel of ['pointerup','pointermove','pointercancel','pointerleave']) {
+      stopped = 0;
       hit.pointerdown(event);
+      assert.ok(stopped > 0, 'liz pointerdown must call stopPropagation');
       fire(110);
       assert.ok(find('charge'));
       hit[cancel]({...event,clientX:19});
@@ -649,7 +677,8 @@ for (const [idx, [bubbleName,inputStyle,count]] of [
   if (count) {
     const find = name => [...live.rigs].find(el => el.className === name);
     const hit = find('itachi-crow-hit');
-    const event = {stopPropagation() {}};
+    let stopped = 0;
+    const event = {stopPropagation() { stopped += 1; }};
     const flame = [...live.flames][0];
     assert.equal(flame.dataset.flame, host.dataset.animation === 'typing' ? 'stoke' : 'off');
     assert.deepEqual(flame.children.map(n => n.className), ['ash-base']);
@@ -660,7 +689,9 @@ for (const [idx, [bubbleName,inputStyle,count]] of [
       blink();
       assert.equal(find('itachi-crow').dataset.blink, '1');
     }
+    stopped = 0;
     hit.click(event);
+    assert.ok(stopped > 0, 'itachi click must call stopPropagation');
     assert.equal(find('itachi-mangekyo').dataset.active, '1');
     assert.equal(find('itachi-bunshin'), undefined);
     hit.click(event);
@@ -668,7 +699,9 @@ for (const [idx, [bubbleName,inputStyle,count]] of [
     assert.equal(find('itachi-crow').dataset.cast, undefined);
     assert.ok(![...live.timers].some(fn => fn.delay === 1200));
     const burst = find('itachi-bunshin');
+    stopped = 0;
     hit.dblclick(event);
+    assert.ok(stopped > 0, 'itachi dblclick must call stopPropagation');
     assert.equal(find('itachi-bunshin'), burst);
     assert.equal(burst.children.filter(n => n.className === 'bunshin-clone').length, 5);
     assert.equal(burst.children.filter(n => n.className === 'bunshin-feather').length, 6);
@@ -693,7 +726,9 @@ for (const [idx, [bubbleName,inputStyle,count]] of [
     assert.deepEqual(flame.children.map(n => n.className), ['ash-base']);
 
     // Short press (<450ms): enters charge after 110ms, cancels cleanly on pointerup.
+    stopped = 0;
     hit.pointerdown(event);
+    assert.ok(stopped > 0, 'itachi pointerdown must call stopPropagation');
     const chargeDelay = [...live.timers].filter(fn => fn.delay === 110).at(-1);
     live.timers.delete(chargeDelay);
     chargeDelay();
@@ -756,7 +791,7 @@ for (const [idx, [bubbleName,inputStyle,count]] of [
     ? (host.dataset.animation === 'idle' ? 4 : 3)
     : (host.dataset.animation === 'idle' ? 5 : 4);
   for (const [key, resources] of Object.entries(live)) {
-    const expected = {rigs: 4, timers: expectedTimers, listeners: 8}[key] || 1;
+    const expected = {rigs: 4, timers: expectedTimers, listeners: 10}[key] || 1;
     assert.equal(resources.size, count * expected);
   }
   host.dataset.animation = 'idle';
@@ -783,9 +818,95 @@ for (const mode of ['minimal','remove','motion']) {
   for (const [key, resources] of Object.entries(live)) assert.equal(resources.size, 0, key);
   assert.deepEqual(composer.dataset, {});
 }
+// These events omit preventDefault and stopPropagation so interception fails the test.
+const field = {
+  value:'  ', matches(selector) { return selector === 'textarea'; },
+  closest(selector) { return selector === '.surface-composer' ? composer : this; }
+};
+composer.querySelectorAll = () => [field];
+const submit = {closest() { return {closest() { return composer; }}; }};
+const enter = (options = {}) => context.document.keydown({target:field, key:'Enter', ...options});
+const clickSend = () => context.document.click({target:submit});
+function pose(animation) {
+  host.dataset.animation = animation;
+  for (const observer of live.observers) observer.notify([{type:'attributes', target:host}]);
+}
+for (const [bubbleName, prefix, duration] of [['1-Liz','liz',440], ['Itachi','itachi',420]]) {
+  const send = () => [...live.flames].find(el => el.className === prefix+'-send');
+  const done = () => [...live.rigs].find(el => el.className === prefix+'-done');
+  const expire = delay => {
+    const timers = [...live.timers].filter(fn => fn.delay === delay);
+    assert.equal(timers.length, 1);
+    live.timers.delete(timers[0]);
+    timers[0]();
+  };
+  for (const teardown of ['motion','minimal','switch','remove']) {
+    host.dataset.animation = 'idle';
+    context.window.applyFixtureTheme({bubbleName}, '', {}, {});
+    field.value = '  ';
+    enter();
+    clickSend();
+    field.value = 'Xin chào';
+    for (const option of ['shiftKey','ctrlKey','metaKey','altKey','repeat','isComposing']) enter({[option]:true});
+    enter({keyCode:229});
+    enter({key:'Tab'});
+    enter({target:null});
+    assert.ok(!send() && !composer.dataset.send);
+    enter();
+    const original = send();
+    assert.ok(original);
+    assert.equal(composer.dataset.send,'1');
+    clickSend();
+    assert.equal(send(), original);
+    expire(duration);
+    assert.ok(!send() && !composer.dataset.send);
+    clickSend();
+    assert.ok(send());
+    expire(duration);
+    pose('happy');
+    assert.ok(!done());
+    pose('thinking');
+    pose('happy');
+    const first = done();
+    assert.ok(first);
+    pose('thinking');
+    pose('happy');
+    assert.ok(done() && !live.rigs.has(first));
+    expire(950);
+    assert.ok(!done());
+    const hit = [...live.rigs].find(el => el.className.endsWith('-hit'));
+    hit.dblclick({button:0, stopPropagation() {}});
+    pose('thinking');
+    pose('happy');
+    enter();
+    assert.ok(!done() && !send());
+    context.window.applyFixtureTheme({bubbleName}, '', {}, {});
+    pose('thinking');
+    pose('happy');
+    enter({target:{...field, matches:()=>false, textContent:'Viết tiếp'}});
+    assert.ok(done() && send());
+    if (teardown === 'motion') {
+      context.media.matches = false;
+      context.media.change();
+      pose('thinking');
+      pose('happy');
+      enter();
+      clickSend();
+      assert.equal(live.timers.size,0);
+    } else if (teardown === 'switch') {
+      context.window.applyFixtureTheme({bubbleName:prefix === 'liz' ? 'Itachi' : '1-Liz'}, '', {}, {});
+    } else if (teardown === 'minimal') {
+      context.window.applyFixtureTheme({bubbleName, inputStyle:'minimal'}, '', {}, {});
+    } else context.window.removeCustomTheme();
+    assert.ok(!send() && !done() && !composer.dataset.send);
+    context.window.removeCustomTheme();
+    for (const [key, resources] of Object.entries(live)) assert.equal(resources.size,0,key);
+  }
+}
+
 JS
 then
-  ok "patch-no-video: applyTheme and removeCustomTheme release Liz and crow resources after gestures"
+  ok "patch-no-video: Liz and crow gestures, IME-safe sends, completion cues and teardown"
 else
   fail "patch-no-video: companion lifecycle"
 fi

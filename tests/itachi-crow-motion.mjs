@@ -1,5 +1,6 @@
 // Standalone: node tests/itachi-crow-motion.mjs [capture-directory]
 // Requires Playwright with its Chromium headless shell. No server or npm install in the theme.
+import {filmCues, checkCues, trace, verifyTraces} from './composer-cues.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
@@ -30,7 +31,7 @@ async function preview(browser, width) {
   await page.goto('http://theme.test/docs/preview.html?main=Itachi&bubble=Itachi&width=' +
     (width === 860 ? 'auto' : width) + '#short');
   await page.waitForFunction(() => document.querySelector('.crow-wing') &&
-    getComputedStyle(document.querySelector('.crow-wing')).backgroundImage.includes('rig.webp'));
+    getComputedStyle(document.querySelector('.crow-wing')).backgroundImage.includes('rig.webp'), undefined, {polling:50});
   await page.locator('textarea').evaluate(el => el.scrollIntoView({block:'center'}));
   return page;
 }
@@ -382,56 +383,12 @@ async function checks(page,width) {
   return {contrast:contrasts,size:g.size,hitGap:g.hitGap,pillGap:g.pillGap,interruptionMatrixDelta:interruption};
 }
 
-async function trace(browser,width,kind) {
-  const page=await preview(browser,width);
-  if (kind === 'typing') await state(page,'typing');
-  await page.waitForTimeout(720);
-  const cdp=await page.context().newCDPSession(page);
-  const events=[];
-  cdp.on('Tracing.dataCollected',({value})=>events.push(...value));
-  await cdp.send('Tracing.start',{categories:'devtools.timeline,cc,benchmark',transferMode:'ReportEvents'});
-  const times=await page.evaluate(kind=>new Promise(resolve=>{
-    const values=[];
-    let released = false;
-    function frame(t) {
-      if (kind === 'bunshin' && values.length === 1) {
-        document.querySelector('.itachi-crow-hit').dispatchEvent(new MouseEvent('dblclick'));
-      }
-      if (kind === 'susanoo' && values.length === 1) {
-        document.querySelector('.itachi-crow-hit').dispatchEvent(new PointerEvent('pointerdown', {button: 0}));
-      }
-      if (kind === 'susanoo' && !released && values.length > 1 && t - values[1] > 520) {
-        released = true;
-        document.querySelector('.itachi-crow-hit').dispatchEvent(new PointerEvent('pointerup', {button: 0}));
-      }
-      values.push(t);
-      const sampling = kind === 'bunshin'
-        ? values.length < 2 || t - values[1] < 2050
-        : kind === 'susanoo'
-          ? values.length < 2 || t - values[1] < 2750
-          : values.length < 181;
-      if (sampling) requestAnimationFrame(frame);
-      else resolve(values);
-    }
-    requestAnimationFrame(frame);
-  }),kind);
-  const done=new Promise(resolve=>cdp.once('Tracing.tracingComplete',resolve));
-  await cdp.send('Tracing.end'); await done;
-  await writeFile(path.join(out,width+'-'+kind+'-trace.json'),JSON.stringify({traceEvents:events}));
-  const delta=times.slice(1).map((t,i)=>t-times[i]).sort((a,b)=>a-b);
-  const draws=events.filter(e=>e.name==='DirectRenderer::DrawFrame' && e.ph==='X');
-  const drawTimes=draws.map(e=>e.dur/1000).sort((a,b)=>a-b);
-  const reports=events.filter(e=>e.name==='PipelineReporter' && e.ph==='b' &&
-    e.args.frame_reporter?.has_compositor_animation);
-  await page.close();
-  return {samples:delta.length,medianMs:delta[Math.floor(delta.length * .5)],p95Ms:delta[Math.floor(delta.length * .95)],maxMs:delta.at(-1),
-    over16_7ms:delta.filter(ms=>ms>16.701).length,over25ms:delta.filter(ms=>ms>25).length,
-    drawFrames:draws.length,drawP95Ms:drawTimes[Math.floor(drawTimes.length*.95)],
-    animatedFramesReported:reports.length,animatedFramesDropped:reports.filter(e=>e.args.frame_reporter.state==='STATE_DROPPED').length};
-}
-
+const widths = [860,540,320];
 try {
-  for (const width of [860,540,320]) {
+  const cuesPage = await preview(browser,860);
+  await filmCues(cuesPage, 'itachi', {compositor, strip, state, geometry});
+  await cuesPage.close();
+  for (const width of widths) {
     for (const kind of ['typing','sequence','bunshin','susanoo','flame']) {
       const page=await preview(browser,width);
       if (kind === 'bunshin') await filmBunshin(page,width);
@@ -444,23 +401,19 @@ try {
 } finally { await browser.close(); }
 const realtime=await chromium.launch(launch);
 try {
-  for (const width of [860,540,320]) {
+  for (const width of widths) {
     const page=await preview(realtime,width);
+    await checkCues(page, 'itachi', state, geometry);
     report.widths[width]=await checks(page,width);
     await page.close();
   }
   report.chromium=realtime.version();
-  for (const width of [860,540,320]) {
-    report.widths[width].trace=await trace(realtime,width,'typing');
-    report.widths[width].bunshin=await trace(realtime,width,'bunshin');
-    report.widths[width].susanoo=await trace(realtime,width,'susanoo');
+  for (const width of widths) {
+    for (const kind of ['typing','send','done','bunshin','susanoo']) {
+      report.widths[width][kind] = await trace(realtime,width,kind,preview,state,out,'itachi');
+    }
   }
   await writeFile(path.join(out,'results.json'),JSON.stringify(report,null,2));
-  for (const [width, {bunshin, susanoo}] of Object.entries(report.widths)) {
-    assert.ok(bunshin.animatedFramesReported > 0 && bunshin.drawP95Ms < 1000/60, JSON.stringify(bunshin));
-    assert.equal(bunshin.animatedFramesDropped, 0, width + 'px Bunshin trace');
-    assert.ok(susanoo.animatedFramesReported > 0 && susanoo.drawP95Ms < 1000/60, JSON.stringify(susanoo));
-    assert.equal(susanoo.animatedFramesDropped, 0, width + 'px Susanoo trace');
-  }
+  verifyTraces(report);
   console.log(out,report);
 } finally { await realtime.close(); }

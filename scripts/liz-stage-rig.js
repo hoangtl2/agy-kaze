@@ -5,6 +5,9 @@ function mountLizStageRig(root = document) {
   const stages = new Map();
   const pulses = new Map();
 
+  const cues = mountComposerCues(root, motion, 'liz',
+    frame => frame.dataset.encore || frame.dataset.finale, stopPulse);
+
   function layer(name, parent) {
     const el = document.createElement('span');
     el.className = 'liz-' + name;
@@ -22,7 +25,7 @@ function mountLizStageRig(root = document) {
     if (!motion.matches || typeof target?.matches !== 'function' ||
         !(target.isContentEditable || target.matches('textarea'))) return;
     const frame = target.closest('.surface-composer');
-    if (!frame || frame.dataset.encore || frame.dataset.finale) return;
+    if (!frame || frame.dataset.send || frame.dataset.encore || frame.dataset.finale) return;
     stopPulse(frame);
     const pulse = frame.animate([
       {transform:'scale(.66, .36)', opacity:.86},
@@ -98,6 +101,7 @@ function mountLizStageRig(root = document) {
 
     function play(name) {
       cancelPress();
+      if (name !== 'glint') cues.cancel(host, frame);
       const replay = entry.effect === name;
       clearShow();
       if (replay) {
@@ -144,8 +148,8 @@ function mountLizStageRig(root = document) {
 
     const handlers = {
       pointerdown(event) {
-        if (event.button !== 0 || event.isPrimary === false || !motion.matches) return;
         event.stopPropagation();
+        if (event.button !== 0 || event.isPrimary === false || !motion.matches) return;
         suppress = false;
         cancelPress();
         start = event;
@@ -185,12 +189,15 @@ function mountLizStageRig(root = document) {
         cancelPress();
         clearShow();
       }
+      const prevPose = cat.dataset.pose;
       cat.dataset.pose = host.dataset.animation || 'idle';
+      cues.pose(host, frame, prevPose, cat.dataset.pose);
       sync(frame);
       scheduleBlink();
     }
 
     function destroy() {
+      cues.cancel(host, frame);
       cancelPress();
       clearShow();
       clearTimeout(blink);
@@ -205,6 +212,7 @@ function mountLizStageRig(root = document) {
   }
 
   function refreshMotion() {
+    cues.reset();
     for (const frame of pulses.keys()) stopPulse(frame);
     for (const entry of hosts.values()) entry.refresh();
   }
@@ -232,6 +240,7 @@ function mountLizStageRig(root = document) {
   root.addEventListener('input', input, true);
   return () => {
     observer.disconnect();
+    cues.destroy();
     motion.removeEventListener('change', refreshMotion);
     root.removeEventListener('input', input, true);
     for (const entry of hosts.values()) entry.destroy();

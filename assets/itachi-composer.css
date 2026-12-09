@@ -211,7 +211,7 @@
   }
   .itachi-crow[data-beat="accent"] { --wing-angle: -38deg; --wing-x: .85; --wing-y: .75; --joint-time: 140ms; }
   .itachi-crow[data-pose="happy"][data-beat="accent"] { --wing-angle: -10deg; --wing-y: .93; --joint-time: 200ms; }
-  .itachi-crow[data-pose="happy"] .crow-feather { animation: itachi-feather 650ms var(--sweep) both; }
+  .itachi-crow[data-plume] .crow-feather { animation: itachi-feather 650ms var(--sweep) both; }
   .itachi-crow:is([data-beat="inhale"], [data-beat="exhale"]) .crow-body {
     transition: transform 2.4s var(--sweep);
   }
@@ -802,4 +802,55 @@
     0%, 100% { opacity: 0; }
     18%, 55% { opacity: .95; }
   }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .itachi-send, .itachi-done {
+    position: absolute;
+    pointer-events: none;
+    z-index: 30;
+  }
+  .itachi-send {
+    inset: -5px 3% auto;
+    height: 10px;
+    background: linear-gradient(#1a101a 30%, #ff6a71 48%, #b31235 62%, #190d14 74%);
+    clip-path: polygon(0 58%, 46% 28%, 33% 47%, 100% 15%, 57% 70%, 65% 54%, 25% 88%);
+    animation: itachi-seal 420ms var(--itachi-ease-out) both;
+  }
+  .surface-composer[data-send]::after {
+    transition: none;
+    animation: itachi-seal-turn 420ms ease-out;
+  }
+  .surface-composer[data-send] .itachi-crow {
+    transform-origin: 55% 88%;
+    animation: itachi-alert 420ms ease-out;
+  }
+  .itachi-done {
+    left: calc(42px - var(--crow-size) * .7);
+    bottom: calc(var(--crow-size) * .52);
+    width: 16px;
+    height: 32px;
+    background: linear-gradient(83deg, #c6354b 3%, #352131 22%, #291b28 42%, #ee616c 46%, #652838 51%, #241723 65%, #ea3e53 88%);
+    clip-path: polygon(46% 100%, 39% 74%, 6% 58%, 0 26%, 26% 39%, 4% 18%, 9% 0, 66% 11%, 94% 30%, 67% 34%, 100% 38%, 76% 65%, 52% 76%, 53% 100%);
+    animation: itachi-release 950ms ease-in-out both;
+  }
+}
+@keyframes itachi-seal {
+  from { transform: scaleX(.03); opacity: 0 }
+  34% { transform: scaleX(.88); opacity: 1 }
+  to { transform: scaleX(1) scaleY(.3); opacity: 0 }
+}
+@keyframes itachi-seal-turn {
+  from { transform: rotate(-90deg) scale(.92) }
+  45% { transform: rotate(14deg) scale(1.22); opacity: 1 }
+  to { transform: rotate(0) }
+}
+@keyframes itachi-alert {
+  28% { transform: translateY(-3px) rotate(5deg) }
+}
+@keyframes itachi-release {
+  from { transform: rotate(-32deg) scale(.5); opacity: 0 }
+  24% { transform: translate(-18px, -7px) rotate(-62deg); opacity: 1 }
+  64% { transform: translate(-34px, 14px) rotate(15deg); opacity: .9 }
+  to { transform: translate(-51px, 37px) rotate(-38deg); opacity: 0 }
 }

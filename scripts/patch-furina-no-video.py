@@ -262,6 +262,8 @@ def patch_core_js(furina_dir: str) -> None:
         "1-Liz": ("liz-stage-rig.js", "mountLizStageRig"),
     }
     lines = ["    /* agy companion rig start */"]
+    with open(os.path.join(os.path.dirname(__file__), "composer-cues.js"), encoding="utf-8") as cues:
+        lines.append(cues.read())
     entries = []
     for preset, (filename, mount) in registry.items():
         with open(os.path.join(os.path.dirname(__file__), filename), encoding="utf-8") as rig:
