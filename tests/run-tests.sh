@@ -59,6 +59,124 @@ if node --check "$REPO_ROOT/scripts/composer-cues.js"; then
 else
   fail "node --check composer-cues.js"
 fi
+
+if node - "$REPO_ROOT/scripts/composer-cues.js" <<'JS'
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const listeners = new Map();
+const timers = new Set();
+const nodes = new Set();
+const root = {
+  addEventListener(type, fn, options) {
+    assert.ok(options.capture && options.passive);
+    assert.ok(!listeners.has(type));
+    listeners.set(type, fn);
+  },
+  removeEventListener(type, fn, capture) {
+    assert.equal(capture, true);
+    assert.equal(listeners.get(type), fn);
+    listeners.delete(type);
+  }
+};
+const mount = vm.runInNewContext(require('node:fs').readFileSync(process.argv[2], 'utf8') +
+  '\nmountComposerCues', {
+  document: {createElement() {
+    const node = {setAttribute() {}, remove() { nodes.delete(node); }};
+    nodes.add(node);
+    return node;
+  }},
+  setTimeout(fn) { timers.add(fn); return fn; },
+  clearTimeout(fn) { timers.delete(fn); }
+});
+const cues = mount(root, {matches:true}, 'liz', () => false);
+function composer(selector) {
+  const frame = {dataset:{}, append() {}, querySelectorAll:() => [field]};
+  const host = {append() {}};
+  const field = {
+    value:'Chào', textContent:'Chào',
+    matches:query => query === selector,
+    closest:query => query === '.surface-composer' ? frame :
+      query.split(', ').includes(selector) ? field : null
+  };
+  const btn = {
+    closest:query => query === '.surface-composer' ? frame : btn,
+    getAttribute:name => name === 'aria-disabled' ? btn.ariaDisabled : null
+  };
+  const text = parentElement => ({nodeType:3, parentElement});
+  return {
+    frame, field, btn, host,
+    enter:() => listeners.get('keydown')({key:'Enter', isComposing:false, target:text(field)}),
+    click:() => listeners.get('click')({target:text(btn)}),
+    done:() => cues.pose(host, frame, 'thinking', 'happy')
+  };
+}
+function check(count) {
+  assert.equal(timers.size, count);
+  assert.equal(nodes.size, count);
+}
+const a = composer('textarea');
+listeners.get('compositionstart')();
+a.enter();
+check(0);
+listeners.get('compositionend')();
+a.enter();
+check(1);
+listeners.get('compositionstart')();
+cues.reset();
+a.enter();
+check(1);
+cues.reset();
+
+a.btn.disabled = true;
+a.click();
+a.btn.disabled = false;
+a.btn.ariaDisabled = 'true';
+a.click();
+a.btn.ariaDisabled = 'false';
+for (const prop of ['disabled', 'readOnly']) {
+  a.field[prop] = true;
+  a.enter();
+  a.click();
+  a.field[prop] = false;
+}
+check(0);
+a.frame.isConnected = false;
+a.enter();
+a.click();
+a.done();
+check(0);
+assert.equal(a.frame.dataset.send, undefined);
+a.frame.isConnected = true;
+a.host.isConnected = false;
+a.done();
+check(0);
+a.click();
+check(1);
+cues.reset();
+
+const b = composer('[contenteditable="plaintext-only"]');
+const c = composer('[contenteditable=""]');
+for (const item of [b, c]) {
+  item.enter();
+  assert.equal(item.frame.dataset.send, '1');
+  item.done();
+}
+check(4);
+cues.cancel(b.host, b.frame);
+check(2);
+assert.equal(b.frame.dataset.send, undefined);
+assert.equal(c.frame.dataset.send, '1');
+cues.destroy();
+check(0);
+assert.equal(c.frame.dataset.send, undefined);
+assert.equal(listeners.size, 0);
+JS
+then
+  ok "Composer VM handles IME, text targets, disabled controls and isolated teardown"
+else
+  fail "Composer VM handles IME, text targets, disabled controls and isolated teardown"
+fi
+
 if node --check "$REPO_ROOT/scripts/itachi-crow-rig.js"; then
   ok "node --check itachi-crow-rig.js"
 else
@@ -1436,7 +1554,7 @@ for (const [idx, [bubbleName,inputStyle,count]] of [
     ? (host.dataset.animation === 'idle' ? 4 : 3)
     : (host.dataset.animation === 'idle' ? 5 : 4);
   for (const [key, resources] of Object.entries(live)) {
-    const expected = {rigs: 4, timers: expectedTimers, listeners: 11}[key] || 1;
+    const expected = {rigs: 4, timers: expectedTimers, listeners: 13}[key] || 1;
     assert.equal(resources.size, count * expected);
   }
   host.dataset.animation = 'idle';

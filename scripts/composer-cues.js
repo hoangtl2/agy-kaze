@@ -2,10 +2,15 @@
 function mountComposerCues(root, motion, preset, busy, beforeSend) {
   const doc = root.ownerDocument || root;
   const active = () => Boolean(motion.matches && !doc?.hidden);
-  const editor = 'textarea, [contenteditable="true"]';
+  const editor = 'textarea, [contenteditable="true"], [contenteditable="plaintext-only"], [contenteditable=""]';
   const button = 'button[type="submit"], [data-testid*="send"], [aria-label*="Send" i], [aria-label*="Gửi" i]';
   const sends = new Map();
   const completions = new Map();
+
+  let composing = false;
+
+  function compositionStart() { composing = true; }
+  function compositionEnd() { composing = false; }
 
   function clear(active, parent) {
     const cue = active.get(parent);
@@ -17,6 +22,7 @@ function mountComposerCues(root, motion, preset, busy, beforeSend) {
   }
 
   function play(active, parent, name, duration) {
+    if (!parent || parent.isConnected === false) return;
     clear(active, parent);
     const node = document.createElement('span');
     node.className = preset + '-' + name;
@@ -31,7 +37,9 @@ function mountComposerCues(root, motion, preset, busy, beforeSend) {
 
   function hasText(el) {
     if (typeof el?.matches !== 'function' || el.isConnected === false) return false;
-    const text = el.matches('textarea') ? el.value : el.textContent;
+    const textarea = el.matches('textarea');
+    if (textarea && (el.disabled || el.readOnly)) return false;
+    const text = textarea ? el.value : el.textContent;
     return typeof text === 'string' && text.trim().length > 0;
   }
 
@@ -41,7 +49,7 @@ function mountComposerCues(root, motion, preset, busy, beforeSend) {
   }
 
   function send(frame) {
-    if (!frame || busy(frame)) return;
+    if (!frame || frame.isConnected === false || busy(frame)) return;
     const previous = sends.get(frame);
     if (previous) {
       if (Date.now() - previous.started < 120) return;
@@ -53,16 +61,20 @@ function mountComposerCues(root, motion, preset, busy, beforeSend) {
 
   function keydown(event) {
     if (!active() || event.key !== 'Enter' || event.shiftKey || event.ctrlKey ||
-        event.metaKey || event.altKey || event.repeat || event.isComposing || event.keyCode === 229) return;
-    const field = event.target?.closest?.(editor);
+        event.metaKey || event.altKey || event.repeat || composing || event.isComposing || event.keyCode === 229) return;
+    const target = event.target?.nodeType === 3 ? event.target.parentElement : event.target;
+    const field = target?.closest?.(editor);
     if (field && hasText(field)) send(field.closest?.('.surface-composer'));
   }
 
   function click(event) {
     if (!active()) return;
     if (event.button !== undefined && event.button !== 0) return;
-    const frame = event.target?.closest?.(button)?.closest?.('.surface-composer');
-    if (!frame || busy(frame)) return;
+    const target = event.target?.nodeType === 3 ? event.target.parentElement : event.target;
+    const btn = target?.closest?.(button);
+    if (!btn || btn.disabled || btn.getAttribute?.('aria-disabled') === 'true') return;
+    const frame = btn.closest?.('.surface-composer');
+    if (!frame || frame.isConnected === false || busy(frame)) return;
     const prev = sends.get(frame);
     if (prev && Date.now() - prev.started < 120) return;
     if (frameHasText(frame)) send(frame);
@@ -74,14 +86,18 @@ function mountComposerCues(root, motion, preset, busy, beforeSend) {
   }
 
   function reset() {
+    composing = false;
     for (const frame of sends.keys()) clear(sends, frame);
     for (const host of completions.keys()) clear(completions, host);
   }
 
+  root.addEventListener('compositionstart', compositionStart, {capture: true, passive: true});
+  root.addEventListener('compositionend', compositionEnd, {capture: true, passive: true});
   root.addEventListener('keydown', keydown, {capture: true, passive: true});
   root.addEventListener('click', click, {capture: true, passive: true});
   return {
     pose(host, frame, previous, current) {
+      if (!host || host.isConnected === false || frame?.isConnected === false) return;
       if (current === 'thinking' || current === 'error') clear(completions, host);
       if (active() && previous === 'thinking' && current === 'happy' && frame && !busy(frame)) {
         play(completions, host, 'done', 950);
@@ -89,6 +105,8 @@ function mountComposerCues(root, motion, preset, busy, beforeSend) {
     },
     cancel, reset,
     destroy() {
+      root.removeEventListener('compositionstart', compositionStart, true);
+      root.removeEventListener('compositionend', compositionEnd, true);
       root.removeEventListener('keydown', keydown, true);
       root.removeEventListener('click', click, true);
       reset();

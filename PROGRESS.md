@@ -68,7 +68,7 @@ NEW_FEATURES_CREATED: 4/4
 - [x] DONE **R10.3**: Audit & deduplicate redundant CSS rules/shorthands in `assets/1-liz-*.css` and `assets/itachi-*.css` while keeping identical visuals, narrow-viewport support, contrast, and 100% CSS guardrails
 
 ## Round 11 — Gia cố Đa khung, IME Tiếng Việt, Resize/Focus & Hiệu năng Runtime 60fps
-- [ ] **R11.1**: Harden `scripts/composer-cues.js` edge cases (nested elements inside `contenteditable`/`plaintext-only`, `compositionstart`/`compositionend` + `isComposing`/`keyCode===229` Vietnamese IME safety, multi-composer isolation, detached/reparented frame cleanup) + VM tests
+- [x] DONE **R11.1**: Harden `scripts/composer-cues.js` edge cases (nested elements inside `contenteditable`/`plaintext-only`, `compositionstart`/`compositionend` + `isComposing`/`keyCode===229` Vietnamese IME safety, multi-composer isolation, detached/reparented frame cleanup) + VM tests
 - [ ] **R11.2**: Optimize `scripts/itachi-crow-rig.js` and `scripts/liz-stage-rig.js` for multi-host & dynamic frame reparenting/removal mid-gesture (eliminate residual reflows, guard `window.blur` / `visibilitychange` mid-charge, avoid redundant attribute/class mutations) + expand `scripts/bench-runtime.mjs` checks
 - [ ] **R11.3**: Polish subtle GPU-only visual details & reduced-motion transitions in `assets/1-liz-*.css`, `assets/itachi-*.css`, and `assets/minimal-composer.css` (zero layout shift on state changes, `prefers-contrast: more` legibility polish, crisp 320px–540px alignment)
 
@@ -114,3 +114,4 @@ NEW_FEATURES_CREATED: 4/4
 - Completed **R10.1**: Losslessly optimized all 16 SVG vector assets in `assets/` (64/64 renders pixel-for-pixel identical at 1x–4x via `librsvg`+`cairo`), reducing SVG source by 1,049 B (23,157 B -> 22,108 B) and total inlined CSS payload by 488 B (206,190 B -> 205,702 B; `165 passed, 0 failed`).
 - Completed **R10.2**: Hardened `atomic_write_text` against short writes, added CSS-spec-safe numeric/unit/ms compaction & shared base64 asset cache in `scripts/patch-furina-no-video.py` (total inlined CSS 205,702 B -> 205,599 B, -103 B) + unit tests (`165 passed, 0 failed`).
 - Completed **R10.3**: Deduplicated redundant CSS rules, `@media` wrappers, and exact shorthands across `assets/1-liz-*.css` and `assets/itachi-*.css` (total inlined CSS 205,599 B -> 205,238 B, -361 B; Round 10 total -952 B inlined CSS; `165 passed, 0 failed`). Round 10 complete!
+- Completed **R11.1**: Hardened `scripts/composer-cues.js` with `compositionstart`/`compositionend` Vietnamese IME tracking, `[contenteditable="plaintext-only"|""]` + nested `Text` node resolution, disabled/readonly control guards, and detached-node/multi-composer isolation + VM tests (`166 passed, 0 failed`, `bench-runtime.mjs --strict` 0 leaks).
