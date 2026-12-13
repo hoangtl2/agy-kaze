@@ -224,9 +224,43 @@ mkdir -p "$CTEST"
 "$ACFG" --init "$CTEST/studio.json" >/dev/null
 "$ACFG" --check "$CTEST/studio.json" >/dev/null && ok "config: --init passes --check" || fail "config: --init"
 
+if "$ACFG" --check --json "$CTEST/studio.json" > "$CTEST/report" &&
+  jq -se --arg path "$CTEST/studio.json" 'length == 1 and .[0] == {
+    ok:true, configPath:$path, checkedCount:10, drift:[], error:null, remediation:null
+  }' "$CTEST/report" >/dev/null; then
+  ok "config: JSON check passes all ten guardrails"
+else
+  fail "config: JSON check of preset"
+fi
+
 # Modify user preferences AND drift a guardrail AND add unknown key
 jq '.palette = "claude" | .glassEffect = true | .mascot = "off" | .smoothCaret = false | .customUserKey = 42' \
   "$CTEST/studio.json" > "$CTEST/studio.tmp" && mv "$CTEST/studio.tmp" "$CTEST/studio.json"
+
+rc=0
+"$ACFG" --check "$CTEST/studio.json" --json > "$CTEST/report" || rc=$?
+if [ "$rc" -eq 1 ] && jq -e '
+  .ok == false and .checkedCount == 10 and (.remediation | contains("--enforce-guardrails")) and
+  (.drift | map([.key, .current, .expected]) | sort) ==
+    [["glassEffect", true, false], ["palette", "claude", "host"]] and
+  all(.drift[]; .reason | length > 0)
+' "$CTEST/report" >/dev/null; then
+  ok "config: JSON check reports exact drift"
+else
+  fail "config: JSON drift report or exit status"
+fi
+
+for name in studio missing; do
+  action=--enforce-guardrails
+  if [ "$name" = missing ]; then action=--init; fi
+  rc=0
+  "$ACFG" --check "$CTEST/$name.json" 2>"$CTEST/err" || rc=$?
+  if [ "$rc" -eq 1 ] && grep -Fq "Gợi ý: ./scripts/apply-config.sh $action $CTEST/$name.json" "$CTEST/err"; then
+    ok "config: hint for $action"
+  else
+    fail "config: missing hint for $action"
+  fi
+done
 
 "$ACFG" --enforce-guardrails "$CTEST/studio.json" >/dev/null 2>&1
 assert_eq "host" "$(jq -r '.palette' "$CTEST/studio.json")" "config: guardrail palette enforced to host"
@@ -256,6 +290,19 @@ if "$ACFG" --enforce-guardrails "$CTEST/highver.json" >/dev/null 2>&1; then
 else
   ok "config: aborts safely on unsupported configSchemaVersion"
 fi
+
+for name in missing bad arr highver; do
+  rc=0
+  "$ACFG" --check --json "$CTEST/$name.json" > "$CTEST/report" || rc=$?
+  if [ "$rc" -eq 1 ] && jq -e '
+    .ok == false and .checkedCount == 0 and .drift == [] and
+    (.error | length > 0) and (.remediation | length > 0)
+  ' "$CTEST/report" >/dev/null; then
+    ok "config: structured error for $name"
+  else
+    fail "config: structured error for $name"
+  fi
+done
 
 # Host config preservation
 cat > "$CTEST/host.json" <<'EOF'
@@ -359,6 +406,39 @@ fi
 printf '\n=== 5. lib.sh & Dry-Run ===\n'
 source "$REPO_ROOT/scripts/lib.sh"
 init_paths
+
+for invalid in '{bad' '[]' '{"value":NaN}'; do
+  printf '%s\n' "$invalid" > "$TMP_ROOT/state.json"
+  rc=0
+  ( AGY_STATE_FILE="$TMP_ROOT/state.json" AGY_PLUGIN_ROOT="$TMP_ROOT/plugins" check_fail_closed_gate ) 2>"$TMP_ROOT/gate.err" || rc=$?
+  if [ "$rc" -eq 1 ] && grep -q 'Gợi ý:.*rollback.sh' "$TMP_ROOT/gate.err" &&
+    grep -q 'state.json' "$TMP_ROOT/gate.err" && ! grep -q Traceback "$TMP_ROOT/gate.err"; then
+    ok "gate: rejects $invalid without traceback"
+  else
+    fail "gate: invalid state diagnostics for $invalid"
+  fi
+done
+
+releases="$TMP_ROOT/releases"
+assert_eq 0 "$(prune_old_releases "$releases" "" active)" "prune: missing directory"
+mkdir -p "$releases"/{active,previous,live,stale/subdir,.hidden}
+touch "$releases/file" "$releases/.dotfile"
+ln -s releases/live "$TMP_ROOT/current"
+ln -s active "$releases/alias"
+ln -s releases "$TMP_ROOT/releases-link"
+if prune_old_releases "$TMP_ROOT/releases-link" "" active >/dev/null 2>&1 || [ ! -d "$releases/stale" ]; then
+  fail "prune: must refuse symlink root before deletion"
+else
+  ok "prune: refuses symlink root"
+fi
+assert_eq 1 "$(prune_old_releases "$releases" "$TMP_ROOT/current" active previous "")" "prune: count"
+if [ ! -e "$releases/stale" ] && [ -d "$releases/active" ] && [ -d "$releases/previous" ] &&
+  [ -L "$TMP_ROOT/current" ] && [ -d "$TMP_ROOT/current" ] && [ -L "$releases/alias" ] &&
+  [ -d "$releases/.hidden" ] && [ -f "$releases/file" ] && [ -f "$releases/.dotfile" ]; then
+  ok "prune: protects explicit releases, current target, symlinks, files and hidden entries"
+else
+  fail "prune: unexpected release contents"
+fi
 
 # atomic_write_file refuses symlink target
 printf 'orig\n' > "$TMP_ROOT/real_target"
