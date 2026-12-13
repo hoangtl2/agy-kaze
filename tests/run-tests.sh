@@ -434,6 +434,36 @@ assert desktop.read_bytes() == baseline.replace(b" %U", b" --remote-debugging-po
 assert preview["sha256"] == hashlib.sha256(desktop.read_bytes()).hexdigest()
 assert run("--restore")["mode"] == "surgical"
 assert desktop.read_bytes() == baseline
+
+# Include directory mtime to catch even a temporary file removed before exit.
+def snapshot():
+    return (root.stat().st_mtime_ns,
+            {p.name: (p.stat().st_mtime_ns, p.read_bytes()) for p in root.iterdir() if p.is_file()})
+
+def preview_only(*args):
+    before = snapshot()
+    result = run(*args, "--dry-run")
+    assert snapshot() == before
+    return result
+
+actions = (b"\r\n[Desktop Action New]\r\nExec=antigravity --new-window %F\r\n"
+           b"[Desktop Action Other]\nExec=other --remote-debugging-port=123")
+for suffix in (actions, b""):
+    backup.unlink()
+    prefix = b"[Desktop Entry]\nExec="
+    raw = rb'/opt/My\ Apps/antigravity "say\s\"hi\"" a\ b %U'
+    canonical = rb'"/opt/My Apps/antigravity" "say \\"hi\\"" "a b" %U'
+    desktop.write_bytes(prefix + raw + suffix)
+    predicted = preview_only("--apply")
+    pinned = run("--apply")
+    assert predicted["sha256"] == pinned["sha256"]
+    assert desktop.read_bytes() == prefix + canonical.replace(
+        b' "say', b' --remote-debugging-port=0 "say') + suffix
+    assert preview_only("--apply")["already_present"]
+    assert preview_only("--restore", "--expected-hash", pinned["sha256"])["mode"] == "backup"
+    assert preview_only("--restore")["mode"] == "surgical"
+    run("--restore")
+    assert desktop.read_bytes() == prefix + canonical + suffix
 PY
 then
   ok "desktop: Type, UTF-8, symlink backup, dry-run and CRLF checks"

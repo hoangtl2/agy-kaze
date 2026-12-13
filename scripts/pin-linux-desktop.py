@@ -92,7 +92,7 @@ def parse_exec_tokens(exec_str: str) -> list[str]:
                 if i + 1 >= n:
                     raise ValueError("Dangling escape inside Exec quote")
                 nxt = exec_str[i + 1]
-                if nxt in ('"', "`", "$", "\\"):
+                if nxt in ('"', "`", "$", "\\", " "):
                     buf.append(nxt)
                     i += 2
                     continue
@@ -113,8 +113,12 @@ def parse_exec_tokens(exec_str: str) -> list[str]:
             elif ch == "'":
                 raise ValueError("Single quotes are unsupported/non-standard in Desktop Exec=")
             elif ch == "\\":
-                # Unquoted backslashes in Exec are non-portable across implementations
-                raise ValueError("Unquoted backslash in Exec= is unsafe to rewrite automatically")
+                # Normalize escaped spaces/quotes to a quoted argument on output.
+                if i + 1 >= n or exec_str[i + 1] not in (' ', '"'):
+                    raise ValueError("Unquoted backslash in Exec= is unsafe to rewrite automatically")
+                buf.append(exec_str[i + 1])
+                in_token = True
+                i += 2
             else:
                 buf.append(ch)
                 in_token = True
@@ -285,7 +289,7 @@ def update_desktop_db(desktop_file: str) -> None:
 
 def render_exec_line(tokens: list[str], original: str) -> str:
     exec_str = " ".join(format_exec_token(t) for t in tokens)
-    ending = "\r\n" if original.endswith("\r\n") else "\n"
+    ending = original[len(original.rstrip("\r\n")):]
     return "Exec=" + escape_desktop_string(exec_str) + ending
 
 
@@ -369,10 +373,6 @@ def cmd_apply(args: argparse.Namespace) -> int:
             f"Conflicting or multiple --remote-debugging-port flags present in {args.file}"
         )
 
-    # Backup baseline before first modification
-    if args.backup and not args.dry_run and not os.path.exists(args.backup):
-        atomic_write_bytes(args.backup, raw, mode=stat.S_IMODE(os.lstat(args.file).st_mode))
-
     # Insert right after executable (before any app args, `--`, or field codes)
     tokens = list(info["tokens"])
     insert_at = info["exe_idx"] + 1
@@ -394,6 +394,8 @@ def cmd_apply(args: argparse.Namespace) -> int:
         print(json.dumps(result, ensure_ascii=False) if args.json else f"[dry-run] Would update {args.file}: {new_lines[info['exec_line_idx']].strip()}")
         return 0
 
+    if args.backup and not os.path.exists(args.backup):
+        atomic_write_bytes(args.backup, raw, mode=stat.S_IMODE(os.lstat(args.file).st_mode))
     atomic_write_bytes(args.file, new_bytes)
     update_desktop_db(args.file)
     result = {
