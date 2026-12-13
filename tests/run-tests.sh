@@ -554,6 +554,8 @@ const context = {
     removeEventListener(_, fn) { live.listeners.delete(fn); }
   }; },
   document: {
+    hidden: false,
+    registrations: new Map(),
     contains(el) { return el === host; },
     querySelectorAll() { return [host]; },
     createElement() {
@@ -580,12 +582,26 @@ const context = {
         }
       };
     },
-    addEventListener(type, fn) { this[type] = fn; live.listeners.add(fn); },
+    addEventListener(type, fn) {
+      if (!this.registrations.has(type)) this.registrations.set(type, new Map());
+      const listeners = this.registrations.get(type);
+      if (listeners.has(fn)) return;
+      const registration = {type, fn};
+      listeners.set(fn, registration);
+      live.listeners.add(registration);
+    },
     removeEventListener(type, fn) {
-      assert.equal(this[type], fn);
-      delete this[type];
-      assert.ok(live.listeners.delete(fn));
-    }
+      const listeners = this.registrations.get(type);
+      assert.ok(live.listeners.delete(listeners?.get(fn)));
+      listeners.delete(fn);
+      if (!listeners.size) this.registrations.delete(type);
+    },
+    dispatchEvent(event) {
+      for (const fn of this.registrations.get(event.type)?.keys() || []) fn.call(this, event);
+    },
+    keydown(event) { this.dispatchEvent({...event, type:'keydown'}); },
+    click(event) { this.dispatchEvent({...event, type:'click'}); },
+    input(event) { this.dispatchEvent({...event, type:'input'}); }
   }
 };
 vm.runInNewContext(fs.readFileSync(process.argv[2], 'utf8'), context);
@@ -791,7 +807,7 @@ for (const [idx, [bubbleName,inputStyle,count]] of [
     ? (host.dataset.animation === 'idle' ? 4 : 3)
     : (host.dataset.animation === 'idle' ? 5 : 4);
   for (const [key, resources] of Object.entries(live)) {
-    const expected = {rigs: 4, timers: expectedTimers, listeners: 10}[key] || 1;
+    const expected = {rigs: 4, timers: expectedTimers, listeners: 11}[key] || 1;
     assert.equal(resources.size, count * expected);
   }
   host.dataset.animation = 'idle';
@@ -831,6 +847,92 @@ function pose(animation) {
   host.dataset.animation = animation;
   for (const observer of live.observers) observer.notify([{type:'attributes', target:host}]);
 }
+
+{
+  pose('idle');
+  context.window.applyFixtureTheme({bubbleName:'Itachi'}, '', {}, {});
+  const find = name => [...live.rigs].find(el => el.className === 'itachi-' + name);
+  const hit = find('crow-hit');
+  const rig = find('crow');
+  const mangekyo = find('mangekyo');
+  const flame = [...live.flames][0];
+  const event = {button:0, stopPropagation() {}};
+  const setHidden = hidden => {
+    context.document.hidden = hidden;
+    context.document.dispatchEvent({type:'visibilitychange'});
+  };
+  const fire = delay => {
+    const timer = [...live.timers].find(fn => fn.delay === delay);
+    assert.ok(live.timers.delete(timer), 'expected timer at ' + delay + 'ms');
+    timer();
+  };
+  const checkIdleTimers = () => {
+    assert.equal(live.timers.size, 2);
+    const delays = [...live.timers].map(fn => fn.delay);
+    assert.ok(delays.includes(32), 'idle breath timer');
+    assert.ok(delays.some(delay => delay >= 3600 && delay < 7000), 'idle blink timer');
+  };
+  const checkPaused = () => {
+    assert.equal(live.timers.size, 0);
+    assert.equal(live.rigs.size, 3);
+    assert.equal(live.flames.size, 1);
+    assert.deepEqual(flame.children.map(node => node.className), ['ash-base']);
+    assert.deepEqual(composer.dataset, {});
+    assert.deepEqual(rig.dataset, {pose:'idle'});
+    assert.deepEqual(mangekyo.dataset, {});
+  };
+
+  checkIdleTimers();
+  fire(32);
+  hit.dblclick(event);
+  hit.click(event);
+  hit.pointerdown(event);
+  fire(110);
+  fire([...live.timers].find(fn => fn.delay >= 3600).delay);
+  assert.equal(rig.dataset.beat, 'inhale');
+  assert.equal(rig.dataset.blink, '1');
+  assert.ok(find('bunshin') && find('charge'));
+  assert.equal(mangekyo.dataset.active, '1');
+  assert.equal(rig.dataset.cast, '1');
+  setHidden(true);
+  checkPaused();
+  setHidden(false);
+  checkIdleTimers();
+
+  hit.pointerdown(event);
+  fire(450);
+  assert.ok(find('susanoo'));
+  setHidden(true);
+  checkPaused();
+  hit.pointerdown(event);
+  hit.click(event);
+  hit.dblclick(event);
+  field.value = 'Xin chào';
+  enter();
+  clickSend();
+  pose('thinking');
+  assert.equal(flame.dataset.flame, 'smolder');
+  pose('happy');
+  assert.equal(rig.dataset.pose, 'happy');
+  assert.equal(rig.dataset.plume, undefined);
+  pose('idle');
+  checkPaused();
+  setHidden(false);
+  checkIdleTimers();
+
+  enter();
+  pose('thinking');
+  pose('happy');
+  assert.ok(composer.dataset.send && find('done'));
+  pose('idle');
+  setHidden(true);
+  checkPaused();
+  setHidden(false);
+  checkIdleTimers();
+  context.window.removeCustomTheme();
+  for (const [key, resources] of Object.entries(live)) assert.equal(resources.size, 0, key);
+}
+
 for (const [bubbleName, prefix, duration] of [['1-Liz','liz',440], ['Itachi','itachi',420]]) {
   const send = () => [...live.flames].find(el => el.className === prefix+'-send');
   const done = () => [...live.rigs].find(el => el.className === prefix+'-done');
@@ -906,7 +1008,7 @@ for (const [bubbleName, prefix, duration] of [['1-Liz','liz',440], ['Itachi','it
 
 JS
 then
-  ok "patch-no-video: Liz and crow gestures, IME-safe sends, completion cues and teardown"
+  ok "patch-no-video: Liz and crow gestures, visibility pause, IME-safe cues and teardown"
 else
   fail "patch-no-video: companion lifecycle"
 fi

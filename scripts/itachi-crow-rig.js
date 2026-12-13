@@ -2,11 +2,14 @@
 function mountItachiCrowRig(root = document) {
   const hosts = new Map();
   const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+  const doc = root.ownerDocument || root;
+  const isHidden = () => Boolean(doc?.hidden);
+  const canAnimate = () => motion.matches && !isHidden();
   const selector = '.ag-cs-crab';
   const parts = ['tail', 'far', 'feet', 'body', 'head', 'eye', 'lid', 'tips', 'wing', 'cover', 'feather'];
 
   // The rim resonance ends before the last clone or aura disappears.
-  const cues = mountComposerCues(root, motion, 'itachi', frame =>
+  const cues = mountComposerCues(root, {get matches() { return canAnimate(); }}, 'itachi', frame =>
     [...hosts.values()].some(entry => entry.composer === frame &&
       (entry.rig.dataset.bunshin || entry.rig.dataset.susanoo)));
 
@@ -29,14 +32,14 @@ function mountItachiCrowRig(root = document) {
     const state = host.dataset.animation || 'idle';
     const prevPose = entry.state;
     // A completion replaces the ordinary happy feather for this pose.
-    if (state === 'happy' && prevPose !== 'thinking' && motion.matches) entry.rig.dataset.plume = '1';
+    if (state === 'happy' && prevPose !== 'thinking' && canAnimate()) entry.rig.dataset.plume = '1';
     else delete entry.rig.dataset.plume;
     entry.state = state;
     cues.pose(host, entry.composer, prevPose, state);
     syncFlame(entry.flame);
     entry.rig.dataset.pose = state;
     delete entry.rig.dataset.beat;
-    if (!motion.matches) return;
+    if (!canAnimate()) return;
 
     function beat(name, duration, next) {
       entry.rig.dataset.beat = name;
@@ -146,15 +149,16 @@ function mountItachiCrowRig(root = document) {
   }
 
   function playSusanoo(host, entry) {
+    if (!canAnimate()) return;
+    const restarting = entry.rig.dataset.susanoo || entry.rig.dataset.cast || entry.susanoo;
     clearTimeout(entry.mangekyoTimer);
     delete entry.mangekyo.dataset.active;
     delete entry.rig.dataset.cast;
     clearBunshin(entry);
     clearSusanoo(entry);
-    if (!motion.matches) return;
     cues.cancel(host, entry.composer);
     // Commit cleared pose before triggering Susanoo keyframes.
-    void entry.rig.offsetWidth;
+    if (restarting) void entry.rig.offsetWidth;
     entry.rig.dataset.susanoo = '1';
     entry.mangekyo.dataset.susanoo = '1';
     if (entry.composer?.dataset) {
@@ -183,7 +187,8 @@ function mountItachiCrowRig(root = document) {
   }
 
   function playBunshin(host, entry) {
-    if (!motion.matches) return;
+    if (!canAnimate()) return;
+    const restarting = entry.rig.dataset.bunshin || entry.rig.dataset.cast || entry.burst;
     clearTimeout(entry.mangekyoTimer);
     delete entry.mangekyo.dataset.active;
     delete entry.rig.dataset.cast;
@@ -191,7 +196,7 @@ function mountItachiCrowRig(root = document) {
     clearBunshin(entry);
     cues.cancel(host, entry.composer);
     // Commit the old pose and ripple before restarting their keyframes.
-    void entry.rig.offsetWidth;
+    if (restarting) void entry.rig.offsetWidth;
     entry.rig.dataset.bunshin = '1';
     entry.mangekyo.dataset.bunshin = '1';
     if (entry.composer?.dataset) {
@@ -268,7 +273,7 @@ function mountItachiCrowRig(root = document) {
       if (event.button !== undefined && event.button !== 0) return;
       cancelCharge(entry);
       holdSuppressed = false;
-      if (!motion.matches) return;
+      if (!canAnimate()) return;
       entry.holding = true;
       hasCoords = typeof event.clientX === 'number' && typeof event.clientY === 'number';
       if (hasCoords) {
@@ -302,6 +307,7 @@ function mountItachiCrowRig(root = document) {
     };
     entry.cast = event => {
       event.stopPropagation();
+      if (isHidden()) return;
       if (holdSuppressed) {
         holdSuppressed = false;
         lastClick = -Infinity;
@@ -384,16 +390,20 @@ function mountItachiCrowRig(root = document) {
   }
 
   function discover(node) {
-    if (node.nodeType !== 1 || !root.contains(node) || node.closest('.itachi-crow')) return;
+    if (node.nodeType !== 1) return;
+    if (typeof node.className === 'string' && /^(?:itachi-|bunshin-|susanoo-|ash-|crow-)/.test(node.className)) return;
+    if (!root.contains(node) || node.closest('.itachi-crow')) return;
     if (node.matches(selector)) attach(node);
     else if (node.childElementCount) node.querySelectorAll(selector).forEach(attach);
   }
 
   const observer = new MutationObserver(records => {
-    for (const [host, entry] of hosts) {
-      if (!root.contains(host) || entry.rig.parentNode !== host || host.closest('.surface-composer') !== entry.composer) {
-        detach(host, entry);
-        if (root.contains(host)) attach(host);
+    if (records.some(record => record.type === 'childList')) {
+      for (const [host, entry] of hosts) {
+        if (!root.contains(host) || entry.rig.parentNode !== host || host.closest('.surface-composer') !== entry.composer) {
+          detach(host, entry);
+          if (root.contains(host)) attach(host);
+        }
       }
     }
     for (const record of records) {
@@ -417,13 +427,30 @@ function mountItachiCrowRig(root = document) {
     }
   }
 
+  function refreshVisibility() {
+    const hidden = isHidden();
+    if (hidden) cues.reset();
+    for (const [host, entry] of hosts) {
+      if (hidden) {
+        clearTimeout(entry.mangekyoTimer);
+        delete entry.mangekyo.dataset.active;
+        delete entry.rig.dataset.cast;
+        clearBunshin(entry);
+        clearSusanoo(entry);
+      }
+      setPose(host, entry);
+    }
+  }
+
   root.querySelectorAll(selector).forEach(attach);
   observer.observe(root, {subtree: true, childList: true, attributes: true, attributeFilter: ['data-animation']});
   motion.addEventListener('change', refreshMotion);
+  doc?.addEventListener?.('visibilitychange', refreshVisibility);
   return () => {
     observer.disconnect();
     cues.destroy();
     motion.removeEventListener('change', refreshMotion);
+    doc?.removeEventListener?.('visibilitychange', refreshVisibility);
     for (const [host, entry] of hosts) detach(host, entry);
   };
 }
