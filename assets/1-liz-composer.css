@@ -241,7 +241,7 @@
   box-shadow: 0 0 6px #ff446c, inset 0 0 8px #fa326f;
   transform-origin: center;
 }
-.liz-harmonic { left: 13%; right: -13%; top: -42%; bottom: 42%; animation: liz-ring 1100ms ease-out both }
+.liz-harmonic { inset: -42% -13% 42% 13%; animation: liz-ring 1100ms ease-out both }
 .liz-charge::before { animation: liz-gather 340ms ease-out both }
 .liz-encore, .liz-finale {
   contain: layout style;
@@ -263,37 +263,33 @@
 }
 .liz-ruby { background: linear-gradient(#ffabb8, #f522607d 44%, transparent); animation-direction: reverse }
 .liz-finale { --duration: 2200ms }
+.liz-finale::before, .liz-crest, .liz-arc, .liz-mote { position: absolute }
+.liz-arc, .liz-mote { border-radius: 50% }
 .liz-finale::before {
   content: "";
-  position: absolute;
   inset: -155% -95% -4%;
   background: radial-gradient(ellipse at 50% 65%, #fff0b8aa, #e9215466 32%, #8043c133 51%, transparent 66%);
 }
 .liz-crest {
-  position: absolute;
   z-index: 1;
   inset: -138% -12% 128%;
   background: url("1-liz-crest.svg") center / contain no-repeat;
   animation: liz-float var(--duration) cubic-bezier(.22,1,.36,1) both;
 }
 .liz-arc {
-  position: absolute;
   inset: -22% -48% 3%;
   transform-origin: center top;
-  border-radius: 50%;
   border-top: 2px solid #ffe5ae;
   box-shadow: 0 -5px 14px #ffd68955;
   animation: liz-sweep-arc 1650ms ease-in-out 180ms both;
 }
 .liz-mote {
-  position: absolute;
   left: 48%;
   bottom: 25%;
   width: 5px;
   height: 5px;
   background: #ffdf99;
   box-shadow: 0 0 6px #ffcc80;
-  border-radius: 50%;
   animation: liz-drift var(--duration) ease-out both;
 }
 .liz-encore .liz-mote:nth-child(odd) {
@@ -387,47 +383,47 @@
 }
 @keyframes liz-breathe { 50% { transform: scaleY(1.022) } }
 @keyframes liz-bob { 35% { transform: translateY(1px) rotate(3deg) scaleY(.96) } 75% { transform: translateY(-1px) } }
-@keyframes liz-pulse { 0%,100% { opacity: .22 } 42% { opacity: 1 } }
+@keyframes liz-pulse { 0%,to { opacity: .22 } 42% { opacity: 1 } }
 @keyframes liz-wave { 50% { transform: scaleY(1); opacity: 1 } }
 @keyframes liz-prism {
-  from { transform: translate(-50%,-50%) scale(.12) rotate(-35deg) }
+  0% { transform: translate(-50%,-50%) scale(.12) rotate(-35deg) }
   28% { opacity: 1 }
   to { transform: translate(-50%,-50%) scale(1.3) rotate(40deg); opacity: 0 }
 }
-@keyframes liz-ring { from { transform: scale(.15) } to { transform: scale(1.8); opacity: 0 } }
-@keyframes liz-gather { from { transform: scale(1.35); opacity: 0 } to { transform: scale(.88) } }
-@keyframes liz-curtain { 0%,100% { opacity: 0 } 14%,68% { opacity: 1 } }
-@keyframes liz-sweep { from { transform: rotate(-40deg) } to { transform: rotate(32deg) } }
+@keyframes liz-ring { 0% { transform: scale(.15) } to { transform: scale(1.8); opacity: 0 } }
+@keyframes liz-gather { 0% { transform: scale(1.35); opacity: 0 } to { transform: scale(.88) } }
+@keyframes liz-curtain { 0%,to { opacity: 0 } 14%,68% { opacity: 1 } }
+@keyframes liz-sweep { 0% { transform: rotate(-40deg) } to { transform: rotate(32deg) } }
 @keyframes liz-float {
-  from { transform: translateY(36%) scale(.72); opacity: 0 }
+  0% { transform: translateY(36%) scale(.72); opacity: 0 }
   42% { transform: translateY(-4%); opacity: 1; animation-timing-function: ease-in-out }
   72% { transform: translateY(1%); animation-timing-function: ease-in-out }
   to { transform: translateY(-10%) }
 }
 @keyframes liz-sweep-arc {
-  from { transform: translate(-16%, 30%) scaleX(.2) rotate(-15deg); opacity: 0 }
+  0% { transform: translate(-16%, 30%) scaleX(.2) rotate(-15deg); opacity: 0 }
   38% { transform: translate(-4%, 9%) scaleX(.84) rotate(-5deg); opacity: 1 }
   65% { transform: scaleX(1); opacity: .78 }
   to { transform: translate(12%, 12%) scaleX(1.12) rotate(8deg); opacity: 0 }
 }
 @keyframes liz-drift {
-  from { opacity: 0; transform: scale(.3) }
+  0% { opacity: 0; transform: scale(.3) }
   22% { opacity: 1 }
   to { opacity: 0; transform: translate(var(--dx),var(--dy)) rotate(240deg) }
 }
 
 @keyframes liz-curtain-cue {
-  from { transform: translateX(-38%) scaleX(.18); opacity: 0 }
+  0% { transform: translateX(-38%) scaleX(.18); opacity: 0 }
   40% { transform: scaleX(.94); opacity: 1 }
   to { transform: translateX(38%) scaleX(.18); opacity: 0 }
 }
 @keyframes liz-sparks {
-  from { transform: scale(.3); opacity: 0 }
+  0% { transform: scale(.3); opacity: 0 }
   32% { opacity: 1 }
   to { transform: translateY(-29px) scale(1.45); opacity: 0 }
 }
 @keyframes liz-twinkle {
-  from { transform: scale(.2) rotate(-20deg); opacity: 0 }
+  0% { transform: scale(.2) rotate(-20deg); opacity: 0 }
   26% { transform: scale(1); opacity: 1 }
   to { transform: scale(.4) rotate(40deg); opacity: 0 }
 }
