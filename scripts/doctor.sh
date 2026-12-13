@@ -97,7 +97,9 @@ issue() { issues+=("$section" "$1" "$2" "$3"); }
   report=''
   if data="$(_validate_abs_clean_path XDG_DATA_HOME "${XDG_DATA_HOME:-${HOME:-}/.local/share}" 2>/dev/null)"; then
     AGY_STATE_FILE="$data/agy-kaze/state.json"
-    if [[ -f $AGY_STATE_FILE ]]; then
+    if [[ -L $AGY_STATE_FILE && ! -e $AGY_STATE_FILE ]]; then
+      issue errors "Liên kết trạng thái bị hỏng: $AGY_STATE_FILE" "ls -l \"$AGY_STATE_FILE\""
+    elif [[ -f $AGY_STATE_FILE ]]; then
       # Never let status.sh enter init_paths' mkdir branch.
       status=0
       report="$(XDG_RUNTIME_DIR="${runtime:-/run/user/$UID}" "$REPO_ROOT/status.sh" --json 2>/dev/null)" || status=$?

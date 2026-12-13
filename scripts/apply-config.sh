@@ -116,8 +116,8 @@ cmd_enforce_guardrails() {
   changed_report="$(jq -r -n --slurpfile cur "$target" --slurpfile gr "$GUARDRAILS_FILE" '
     ($cur[0]) as $c |
     ($gr[0].guardrails) as $g |
-    [ $g | to_entries[] | select($c[.key] != .value.value) |
-      "  - \(.key): \($c[.key] // "<unset>" | tojson) -> \(.value.value | tojson) (\(.value.reason))"
+    [ $g | to_entries[] | select($c[.key] != .value.value) | .key as $key |
+      "  - \(.key): \(if ($c | has($key)) then $c[$key] else "<unset>" end | tojson) -> \(.value.value | tojson) (\(.value.reason))"
     ] | .[]
   ')"
 
@@ -156,14 +156,17 @@ cmd_set_host_plugin() {
     die "Giá trị enabled phải là true hoặc false (nhận: $enabled)"
   fi
 
+  if [ -f "$host_cfg" ]; then
+    if ! jq -es 'length == 1 and (.[0] | type) == "object"' "$host_cfg" >/dev/null 2>&1; then
+      log_hint "jq -s . \"$host_cfg\""
+      die "Host config không phải JSON object hợp lệ: $host_cfg"
+    fi
+  fi
+
   local tmp
   tmp="$(mktemp)"
   trap 'rm -f "$tmp"' RETURN
-
   if [ -f "$host_cfg" ]; then
-    if ! jq -e 'type == "object"' "$host_cfg" >/dev/null 2>&1; then
-      die "Host config không phải JSON object hợp lệ: $host_cfg"
-    fi
     jq --argjson en "$enabled" '
       .plugins = (if (.plugins | type) == "object" then .plugins else {} end) |
       .plugins["agy-claude-studio"] = (
@@ -185,7 +188,8 @@ cmd_restore_host_plugin() {
   if [ ! -f "$host_cfg" ]; then
     return 0
   fi
-  if ! jq -e 'type == "object"' "$host_cfg" >/dev/null 2>&1; then
+  if ! jq -es 'length == 1 and (.[0] | type) == "object"' "$host_cfg" >/dev/null 2>&1; then
+    log_hint "jq -s . \"$host_cfg\""
     die "Host config bị lỗi JSON, không dám sửa: $host_cfg"
   fi
 

@@ -491,6 +491,38 @@ assert_eq "off" "$(jq -r '.mascot' "$CTEST/studio.json")" "config: preserves use
 assert_eq "false" "$(jq -r '.smoothCaret' "$CTEST/studio.json")" "config: preserves user smoothCaret=false"
 assert_eq "42" "$(jq -r '.customUserKey' "$CTEST/studio.json")" "config: preserves unknown user key"
 
+printf '{"palette":false}' > "$CTEST/false.json"
+"$ACFG" --enforce-guardrails "$CTEST/false.json" 2>"$CTEST/err"
+if grep -Fq 'palette: false -> "host"' "$CTEST/err"; then
+  ok "config: guardrail reports explicit false"
+else
+  fail "config: guardrail reports explicit false"
+fi
+
+printf '{"palette":"\xff"}' > "$CTEST/invalid-utf8.json"
+rc=0
+"$ACFG" --check --json "$CTEST/invalid-utf8.json" >"$CTEST/report" 2>"$CTEST/err" || rc=$?
+if [[ $rc == 1 && ! -s $CTEST/err ]] &&
+  jq -es 'length == 1 and (.[0] | .ok == false and (.error | length > 0) and (.remediation | contains("--reset-config")))' "$CTEST/report" >/dev/null; then
+  ok "config: structured error for invalid UTF-8"
+else
+  fail "config: structured error for invalid UTF-8"
+fi
+
+for content in '' '{}{}'; do
+  for op in --set-host-plugin --restore-host-plugin; do
+    printf '%s' "$content" > "$CTEST/invalid-host.json"
+    rc=0
+    "$ACFG" "$op" "$CTEST/invalid-host.json" true 2>"$CTEST/err" || rc=$?
+    if [[ $rc != 0 ]] && grep -Fq 'Gợi ý: jq' "$CTEST/err" &&
+      printf '%s' "$content" | cmp -s - "$CTEST/invalid-host.json"; then
+      ok "config: $op rejects ${content:-empty} without changes"
+    else
+      fail "config: $op rejects ${content:-empty} without changes"
+    fi
+  done
+done
+
 # Malformed JSON / array / unsupported schema must abort
 printf '{bad json' > "$CTEST/bad.json"
 if "$ACFG" --enforce-guardrails "$CTEST/bad.json" >/dev/null 2>&1; then
@@ -2348,6 +2380,25 @@ check_status_json 2 "healthy installation awaiting CDP" '
   .tiers.artifacts.ok and .tiers.systemd.ok and .tiers.config.ok and
   .tiers.runtime.verified == false and .tiers.runtime.cdp.status == "no_port_file" and
   .tiers.runtime.furinaVerify == "skipped"'
+mkdir -p "$AGY_PERSIST_DATA"
+for content in '{broken' '' '{}{}' '[]' dangling; do
+  if [[ $content == dangling ]]; then
+    ln -s missing-theme "$AGY_THEME_CONFIG"
+  else
+    printf '%s' "$content" > "$AGY_THEME_CONFIG"
+  fi
+  check_status_json 1 "invalid theme ${content:-empty}" '
+    .tiers.config.ok == false and any(.remediations[];
+      .tier == "config" and (.command | startswith("jq . ") and contains("theme_config.json")))'
+  rm "$AGY_THEME_CONFIG"
+done
+mv "$AGY_FURINA_CURRENT" "$AGY_FURINA_CURRENT.saved"
+ln -s missing-release "$AGY_FURINA_CURRENT"
+check_status_json 1 "dangling Furina current" '
+  .tiers.artifacts.ok == false and any(.remediations[]; .tier == "artifacts" and .command == "./rollback.sh")'
+rm "$AGY_FURINA_CURRENT"
+mv "$AGY_FURINA_CURRENT.saved" "$AGY_FURINA_CURRENT"
+
 if PATH="$STATUS_BIN:$PATH" STATUS_PID="$$" "$REPO_ROOT/scripts/doctor.sh" --json |
   jq -e '.ok and .checks.session.systemd == "degraded" and .checks.install.ok and
     .checks.install.overall == "unverified" and .checks.install.exitCode == 2 and
@@ -2543,6 +2594,15 @@ printf '{"smoothCaret":true}\n' > "$doctor_studio/config.json"
 check_doctor 0 'IME advisory' '
   .ok and any(.warnings[]; contains("smoothCaret")) and any(.hints[]; contains("false"))' GTK_IM_MODULE=fcitx
 mkdir -p "$doctor_home/data/agy-kaze"
+ln -s missing-state "$doctor_home/data/agy-kaze/state.json"
+doctor_snapshot() {
+  find "$doctor_home" "$TMP_ROOT/doctor-runtime" "$TMPDIR" -printf '%p %y %l %s %T@ %C@\n' | sort
+}
+snapshot="$(doctor_snapshot)"
+check_doctor 1 'dangling state link' '
+  .checks.install.ok == false and any(.hints[]; startswith("ls -l ") and contains("state.json"))'
+assert_eq "$snapshot" "$(doctor_snapshot)" 'doctor preserves HOME, runtime and tmp with dangling state'
+rm "$doctor_home/data/agy-kaze/state.json"
 printf '{broken' > "$doctor_home/data/agy-kaze/state.json"
 check_doctor 1 'installed status failure' '
   .checks.install.installed and .checks.install.ok == false and .checks.install.overall == "error" and

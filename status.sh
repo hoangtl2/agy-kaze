@@ -101,6 +101,9 @@ if [ ! -f "$AGY_STATE_FILE" ]; then
   finish
 fi
 INSTALLED=true
+if [ -L "$AGY_FURINA_CURRENT" ] && [ ! -d "$AGY_FURINA_CURRENT" ]; then
+  issue errors "Liên kết Furina bị hỏng: $AGY_FURINA_CURRENT" './rollback.sh'
+fi
 
 # Read one snapshot. Keep malformed state and embedded line breaks out of
 # the field list, and only pass validated booleans to jq --argjson.
@@ -191,6 +194,12 @@ fi
 
 TIER=config
 printf '\n[3/4] Cấu hình & Launcher\n'
+if [ -e "$AGY_THEME_CONFIG" ] || [ -L "$AGY_THEME_CONFIG" ]; then
+  if [ ! -f "$AGY_THEME_CONFIG" ] || ! jq -es 'length == 1 and (.[0] | type) == "object"' "$AGY_THEME_CONFIG" >/dev/null 2>&1; then
+    issue errors "Không đọc được cấu hình theme hợp lệ: $AGY_THEME_CONFIG" "jq . \"$AGY_THEME_CONFIG\""
+  fi
+fi
+
 if "$REPO_ROOT/scripts/apply-config.sh" --check "$AGY_STUDIO_CONFIG"; then
   GUARD_OK=true
   log_ok "10 khóa guardrail Studio đạt chuẩn."
