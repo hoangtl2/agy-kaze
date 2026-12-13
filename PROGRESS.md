@@ -23,7 +23,7 @@ NEW_FEATURES_CREATED: 0/4
 - [x] DONE **R2.3**: Harden rapid-click, overlapping gesture & rapid state-transition handling in `scripts/liz-stage-rig.js`, `scripts/itachi-crow-rig.js`, and `scripts/composer-cues.js` + stress tests in `tests/run-tests.sh`
 
 ## Round 3 — Nâng cấp CLI vận hành (`status.sh`, `lib.sh`, `apply-config.sh`, `update.sh`, `rollback.sh`)
-- [ ] **R3.1**: Add `--json` machine-readable 4-tier health output to `status.sh` + actionable remediation hints
+- [x] DONE **R3.1**: Add `--json` machine-readable 4-tier health output to `status.sh` + actionable remediation hints
 - [ ] **R3.2**: Enhance diagnostics, drift detection, and actionable recovery hints in `scripts/lib.sh` & `scripts/apply-config.sh`
 - [ ] **R3.3**: Harden safe old-release cleanup (always preserving `active` + `previous`) & drift/rollback diagnostics in `update.sh` and `rollback.sh` + isolated unit tests in `tests/run-tests.sh`
 
@@ -47,3 +47,4 @@ NEW_FEATURES_CREATED: 0/4
 - Completed **R2.1**: Polished `1-Liz` contrast (code/blockquote/table), narrow-viewport layout (320px–540px), charge crouch, GPU-only stage/body transitions, and layout/style containment (`94 passed, 0 failed`).
 - Completed **R2.2**: Polished `Itachi` contrast (blockquote/code/table), narrow-viewport layout (320px–540px), layout/style containment, Amaterasu opacity transition, and reduced-motion transition reset (`94 passed, 0 failed`).
 - Completed **R2.3**: Hardened multi-pointer tracking, rapid gesture/pose thrashing, and detached/missing-WAAPI edge cases across `itachi-crow-rig.js`, `liz-stage-rig.js`, and `composer-cues.js` + 20-step/10-cycle VM stress tests (`94 passed, 0 failed`). Round 2 complete!
+- Completed **R3.1**: Added `--json` 4-tier health report & actionable Vietnamese remediation hints to `status.sh` + 11 isolated tests (`105 passed, 0 failed`).

@@ -1361,5 +1361,129 @@ else
   fail "lifecycle regression"
 fi
 
+# ── 7. Status ───────────────────────────────────────────────────────────────
+printf '\n=== 7. Status ===\n'
+source "$REPO_ROOT/config/upstream.env"
+export HOME="$TMP_ROOT/status-home" XDG_DATA_HOME="$TMP_ROOT/status-data"
+export XDG_CONFIG_HOME="$TMP_ROOT/status-config" XDG_RUNTIME_DIR="$TMP_ROOT/status-runtime"
+mkdir -m 0700 "$HOME" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_RUNTIME_DIR"
+init_paths
+STATUS_BIN="$TMP_ROOT/status-bin"
+mkdir -m 0700 "$STATUS_BIN"
+cat > "$STATUS_BIN/systemctl" <<'MOCK'
+#!/usr/bin/env bash
+[ "$1" = --user ] || exit 1
+case "$2" in
+  is-enabled)
+    if [ -n "${MOCK_MASKED:-}" ]; then echo masked; exit 1; fi
+    echo enabled ;;
+  show)
+    case "$5" in
+      ActiveState) echo active ;;
+      SubState) echo running ;;
+      MainPID) echo "$STATUS_PID" ;;
+      NRestarts) echo 0 ;;
+      FragmentPath) echo "$XDG_CONFIG_HOME/systemd/user/$3" ;;
+      *) exit 1 ;;
+    esac ;;
+  *) exit 1 ;;
+esac
+MOCK
+chmod +x "$STATUS_BIN/systemctl"
+
+run_status() {
+  STATUS_RC=0
+  PATH="$STATUS_BIN:$PATH" STATUS_PID="$$" "$REPO_ROOT/status.sh" "$@" \
+    > "$TMP_ROOT/status.out" 2> "$TMP_ROOT/status.err" || STATUS_RC=$?
+}
+
+check_status_json() {
+  local expected="$1" label="$2" predicate="$3"
+  run_status --json
+  if [ "$STATUS_RC" = "$expected" ] &&
+    jq -es --argjson rc "$expected" 'length == 1 and (.[0] |
+      .schemaVersion == 1 and .exitCode == $rc and
+      (.tiers | keys == ["artifacts","config","runtime","systemd"]) and
+      all(.tiers[]; (.ok|type) == "boolean" and (.errors|type) == "array" and (.warnings|type) == "array") and
+      ('"$predicate"'))' "$TMP_ROOT/status.out" >/dev/null; then
+    ok "status: $label"
+  else
+    cat "$TMP_ROOT/status.out" "$TMP_ROOT/status.err" >&2
+    fail "status: $label (exit $STATUS_RC)"
+  fi
+}
+
+run_status --unknown-flag
+if [ "$STATUS_RC" = 2 ] && grep -q 'Usage:' "$TMP_ROOT/status.err" && [ ! -s "$TMP_ROOT/status.out" ]; then
+  ok "status: unknown option prints usage to stderr"
+else
+  fail "status: unknown option"
+fi
+XDG_RUNTIME_DIR="$TMP_ROOT/missing-runtime" check_status_json 1 "invalid XDG runtime directory" '.overall == "error"'
+check_status_json 1 "uninstalled" '
+  .installed == false and .overall == "error" and any(.remediations[]; .command == "./setup.sh")'
+
+mkdir -p "$AGY_FURINA_CURRENT/target/release" "$AGY_PLUGIN_ROOT" "$(dirname "$AGY_STUDIO_CONFIG")"
+ln -s "/proc/$$/exe" "$AGY_FURINA_CURRENT/target/release/agy-theme-daemon"
+mkdir -p "$AGY_PLUGIN_DIR"
+cp -a "$ETEST/rel_ok/." "$AGY_PLUGIN_DIR/"
+test -f "$AGY_PLUGIN_DIR/plugin.json"
+"$ACFG" --init "$AGY_STUDIO_CONFIG" >/dev/null
+"$ACFG" --set-host-plugin "$AGY_HOST_CONFIG" true >/dev/null
+jq -n --arg fc "$FURINA_COMMIT" --arg sv "$EOSGLYPH_VERSION" --arg dh "$HASH_C" '
+  {schemaVersion:2, skipDesktop:true, previous:null, pending:null,
+   active:{releaseId:"fixture", furinaCommit:$fc, studioVersion:$sv, deployedHash:$dh}}
+' > "$AGY_STATE_FILE"
+check_status_json 2 "healthy installation awaiting CDP" '
+  .installed == true and .overall == "unverified" and
+  .tiers.artifacts.ok and .tiers.systemd.ok and .tiers.config.ok and
+  .tiers.runtime.verified == false and .tiers.runtime.cdp.status == "no_port_file" and
+  .tiers.runtime.furinaVerify == "skipped"'
+MOCK_MASKED=1 check_status_json 1 "masked unit" '
+  .tiers.systemd.ok == false and any(.remediations[]; .command == "systemctl --user unmask antigravity-custom-theme.service")'
+
+# Simulate a live probe without opening a socket. Delegate all other Python calls.
+export STATUS_PYTHON="$(command -v python3)"
+cat > "$STATUS_BIN/python3" <<'MOCK'
+#!/usr/bin/env bash
+if [ "$1" = - ] && [ "$2" = "$XDG_CONFIG_HOME/Antigravity" ]; then
+  echo '{"status":"alive","listen_addrs":["127.0.0.1"],"owner_pid_match":true,"insecure_bind":false,"page_targets":1}'
+else
+  exec "$STATUS_PYTHON" "$@"
+fi
+MOCK
+cat > "$AGY_FURINA_CURRENT/target/release/agy-theme" <<'MOCK'
+#!/usr/bin/env bash
+echo "verify stdout"
+echo "verify stderr" >&2
+exit "${MOCK_VERIFY_RC:-0}"
+MOCK
+chmod +x "$STATUS_BIN/python3" "$AGY_FURINA_CURRENT/target/release/agy-theme"
+check_status_json 0 "verified runtime with noisy Furina" '
+  .overall == "ok" and .tiers.runtime.verified and .tiers.runtime.furinaVerify == "pass" and .remediations == []'
+MOCK_VERIFY_RC=1 check_status_json 1 "failed Furina verification" '
+  .overall == "error" and .tiers.runtime.ok == false and .tiers.runtime.furinaVerify == "fail"'
+rm "$STATUS_BIN/python3"
+
+jq '.pending = {txId:"tx-test"}' "$AGY_STATE_FILE" > "$TMP_ROOT/pending.json"
+mv "$TMP_ROOT/pending.json" "$AGY_STATE_FILE"
+jq '.glassEffect = true' "$AGY_STUDIO_CONFIG" > "$TMP_ROOT/drift.json"
+mv "$TMP_ROOT/drift.json" "$AGY_STUDIO_CONFIG"
+check_status_json 1 "pending transaction and guardrail drift" '
+  .overall == "error" and .tiers.artifacts.ok == false and .tiers.config.ok == false and
+  any(.remediations[]; .command == "./rollback.sh") and
+  any(.remediations[]; .command | contains("--enforce-guardrails"))'
+run_status
+if [ "$STATUS_RC" = 1 ] && grep -q 'Gợi ý: ./rollback.sh' "$TMP_ROOT/status.err" &&
+  grep -q 'Gợi ý: .*--enforce-guardrails' "$TMP_ROOT/status.err"; then
+  ok "status: human remediation hints"
+else
+  fail "status: human remediation hints"
+fi
+printf '{"active":null,"pending":{"txId":"initial"}}' > "$AGY_STATE_FILE"
+check_status_json 1 "interrupted first install" 'any(.remediations[]; .command == "./rollback.sh")'
+printf '{broken' > "$AGY_STATE_FILE"
+check_status_json 1 "malformed state" '.overall == "error" and (.tiers.artifacts.errors | length > 0)'
+
 printf '\n=== SUMMARY: %d passed, %d failed ===\n' "$PASS_COUNT" "$FAIL_COUNT"
 [ "$FAIL_COUNT" -eq 0 ]
