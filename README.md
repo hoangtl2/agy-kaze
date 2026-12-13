@@ -203,16 +203,18 @@ Mở lại Antigravity **từ menu ứng dụng**, chọn **Custom theme → 1-L
 - Chạy `./scripts/bench-runtime.mjs --strict` để đo hiệu năng VM, số DOM node/timer và xác minh zero-leak cho hai rig và bộ phản hồi khung soạn thảo.
 - Chạy `./tests/run-tests.sh` để chạy bộ kiểm thử tự động trong môi trường cô lập.
 
-### Kết quả kiểm tra lần 5
+### Kết quả kiểm tra lần 6
 
-Tại lần kiểm tra thứ 5, 195/195 kiểm thử đạt. Cả 10 thiết lập bảo vệ giữ nguyên so với `origin/main`. Tổng cộng 26 tệp tài nguyên (478,97 KiB), không có tệp thừa hoặc trùng lặp. CSS nhúng chiếm 206.191 byte.
+196/196 kiểm thử đạt. Cả 10 thiết lập bảo vệ giữ nguyên so với `origin/main`. CSS nhúng chiếm 205.566 byte. Không có tệp thừa hoặc trùng lặp trong 26 tệp tài nguyên (478,45 KiB).
 
-| Preset | CSS nhúng | Số nút DOM tối đa (1 khung) | Số bộ hẹn giờ tối đa (1 khung) |
+| Preset | CSS nhúng | Đỉnh DOM / bộ hẹn giờ trong 1 khung | Xử lý 3.000 chu kỳ trên Node, từ `main` đến bản mới |
 | --- | ---: | ---: | ---: |
-| 1-Liz | 47,21 KiB | 26 | 3 |
-| Itachi | 154,15 KiB | 72 | 7 |
+| 1-Liz | 46,82 KiB | 26 / 3 | 83,84 → 61,57 ms |
+| Itachi | 153,93 KiB | 72 / 7 | 122,28 → 87,31 ms |
 
-Mỗi preset vượt qua 200 vòng thử với hai khung soạn thảo độc lập. Khi cửa sổ mất tiêu điểm, vòng báo nhấn giữ biến mất và bộ hẹn giờ bị hủy. Enter không kích hoạt hiệu ứng gửi khi đang gõ tiếng Việt bằng IME. Sau khi tháo hiệu ứng, không còn nút DOM, bộ hẹn giờ hay trình lắng nghe sự kiện nào do preset tạo ra.
+Thời gian trên là trung vị 12 lượt mô phỏng gửi tin, đổi tư thế và thao tác chuột. Trong Firefox headless, 1-Liz đạt khoảng 60 FPS và Itachi đạt 50,7 FPS, gần bằng `main`. Chưa đo RAM hay FPS trong Antigravity.
+
+Chạy `node --expose-gc ./scripts/bench-runtime.mjs --strict --iterations=10000` để xem phân vị thời gian từng thao tác và bộ nhớ Node sau thu gom rác. Cả hai preset vượt qua 10.000 chu kỳ với hai khung độc lập, hủy nhấn giữ khi mất tiêu điểm, xử lý đúng Enter khi gõ IME và dọn sạch tài nguyên khi tháo hiệu ứng.
 
 ### Ghi nhận
 
