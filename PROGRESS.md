@@ -60,7 +60,25 @@ NEW_FEATURES_CREATED: 4/4
 - [x] DONE **R9.3**: Expand `tests/lifecycle-fixture.sh` & `tests/run-tests.sh` coverage (reverse rollback `active -> previous -> active`, no-op update vs guardrail-drift update, clean residual stdout check in `extract-studio-zip.py` tests)
 
 ## Audit 3 (sau Vòng 9)
-- [ ] **A3.1**: Comprehensive Audit 3 (`inspect-presets.py --strict`, `bench-runtime.mjs --strict`, 10/10 guardrails, CSS guardrails, zero-leak, dead code/debug output cleanup, `README.md` update)
+- [x] DONE **A3.1**: Comprehensive Audit 3 (`inspect-presets.py --strict`, `bench-runtime.mjs --strict`, 10/10 guardrails, CSS guardrails, zero-leak, dead code/debug output cleanup, `README.md` update)
+
+## Round 10 — Tối ưu sâu Dung lượng SVG & CSS Payload (Pixel-Exact & Zero-Regression)
+- [ ] **R10.1**: Audit & losslessly optimize remaining SVG assets in `assets/` (`1-liz-*.svg`, `itachi-*.svg`, verified 0-pixel diff at 1x–4x via `librsvg`/`cairo` and valid XML) to shrink inlined `themes.json` payload further
+- [ ] **R10.2**: Enhance `scripts/patch-furina-no-video.py` safe CSS & SVG compaction (strip redundant CSS `0px`/`0em`/`0rem` units safely outside `calc()`/custom properties, compact trailing semicolons & numeric precision where exact, deduplicate repeated inline asset data-URI encoding) + regression tests
+- [ ] **R10.3**: Audit & deduplicate redundant CSS rules/shorthands in `assets/1-liz-*.css` and `assets/itachi-*.css` while keeping identical visuals, narrow-viewport support, contrast, and 100% CSS guardrails
+
+## Round 11 — Gia cố Đa khung, IME Tiếng Việt, Resize/Focus & Hiệu năng Runtime 60fps
+- [ ] **R11.1**: Harden `scripts/composer-cues.js` edge cases (nested elements inside `contenteditable`/`plaintext-only`, `compositionstart`/`compositionend` + `isComposing`/`keyCode===229` Vietnamese IME safety, multi-composer isolation, detached/reparented frame cleanup) + VM tests
+- [ ] **R11.2**: Optimize `scripts/itachi-crow-rig.js` and `scripts/liz-stage-rig.js` for multi-host & dynamic frame reparenting/removal mid-gesture (eliminate residual reflows, guard `window.blur` / `visibilitychange` mid-charge, avoid redundant attribute/class mutations) + expand `scripts/bench-runtime.mjs` checks
+- [ ] **R11.3**: Polish subtle GPU-only visual details & reduced-motion transitions in `assets/1-liz-*.css`, `assets/itachi-*.css`, and `assets/minimal-composer.css` (zero layout shift on state changes, `prefers-contrast: more` legibility polish, crisp 320px–540px alignment)
+
+## Round 12 — Gia cố Độ bền CLI/Shell/Python Edge-Cases (Paths, Env, Error Recovery)
+- [ ] **R12.1**: Harden `scripts/lib.sh` & `scripts/tx-helpers.sh` for edge-case paths (spaces/special chars in `XDG_*`/`HOME`, `NO_COLOR`, missing optional tools, corrupted baseline/manifest diagnostics with actionable hints) + isolated tests
+- [ ] **R12.2**: Harden `scripts/apply-config.sh`, `status.sh`, and `scripts/doctor.sh` edge cases (empty/corrupted `theme_config.json`, broken symlinks, non-UTF8 files, consistent JSON schema & exit codes) + isolated tests
+- [ ] **R12.3**: Harden `scripts/inspect-presets.py` & `scripts/bench-runtime.mjs` edge cases (corrupt/truncated SVG/WebP handling, CLI arg validation, deterministic sorted output) + isolated tests
+
+## Audit 4 (sau Vòng 12)
+- [ ] **A4.1**: Comprehensive Audit 4 (`inspect-presets.py --strict`, `bench-runtime.mjs --strict`, 10/10 guardrails, CSS guardrails, zero-leak, dead code check, `README.md` & `PROGRESS.md` update)
 
 ---
 
@@ -92,3 +110,4 @@ NEW_FEATURES_CREATED: 4/4
 - Completed **R9.1**: Polished `docs/preview.html` sandbox lifecycle (paused telemetry `MutationObserver`/rAF & cancelled active press when `document.hidden`, guarded async `done` microtask with monotonic `actionSeq`, added `400 px` narrow-pane width option) + static checks in `tests/run-tests.sh` (`156 passed, 0 failed`).
 - Completed **R9.2**: Hardened `probe_cdp_runtime()` in `scripts/lib.sh` (bounded 4 KiB `DevToolsActivePort` read + 1..65535 port validation, defensive `/proc/net/tcp*` & `ss` parsing, 1 MiB HTTP response cap, strict JSON schema validation, fixed partial-failure `endpoint_alive`/status state bug) + 9 isolated loopback HTTP tests (`165 passed, 0 failed`).
 - Completed **R9.3**: Expanded `tests/lifecycle-fixture.sh` with guardrail-drift dry-run & auto-repair update checks (preserving user preferences & `previous.releaseId`) and reverse rollback (`active -> previous -> active`) preview & execution checks; silenced stray `limits-out` stdout in Section 4 (`165 passed, 0 failed`). Round 9 complete!
+- Completed **A3.1 (Audit 3)**: Verified `inspect-presets.py --strict` (26 assets, 479.07 KiB, `1-Liz` 47.24 KiB, `Itachi` 154.12 KiB, SVG compaction 1,555 B saved, 0 orphans/duplicates/errors/warnings), `bench-runtime.mjs --strict` (`1-Liz` peak 26 DOM / 3 timers / 0 leaks; `Itachi` peak 72 DOM / 7 timers / 0 leaks), 10/10 Studio guardrails untouched, 0 forbidden CSS constructs, clean permissions & zero `__pycache__`, updated `README.md` (`165 passed, 0 failed`).

@@ -187,8 +187,9 @@ Mở lại Antigravity **từ menu ứng dụng**, chọn **Custom theme → 1-L
 Đóng hẳn Antigravity trước khi gỡ cài đặt:
 
 ```bash
-./uninstall.sh          # Gỡ cài đặt và giữ lại dữ liệu cá nhân
-./uninstall.sh --purge  # Xóa sạch cả dữ liệu cá nhân (có hỏi xác nhận)
+./uninstall.sh --dry-run  # Xem trước kế hoạch gỡ cài đặt (chỉ đọc)
+./uninstall.sh            # Gỡ cài đặt và giữ lại dữ liệu cá nhân
+./uninstall.sh --purge    # Xóa sạch cả dữ liệu cá nhân (có hỏi xác nhận)
 ```
 
 ---
@@ -198,6 +199,7 @@ Mở lại Antigravity **từ menu ứng dụng**, chọn **Custom theme → 1-L
 - Preset được khai báo trong [config/custom-themes.json](config/custom-themes.json), mã pin upstream trong [config/upstream.env](config/upstream.env), ảnh và CSS trong [assets/](assets/).
 - Mở [docs/preview.html](docs/preview.html) (hoạt động 100% offline hoặc qua `python3 -m http.server --bind 127.0.0.1`) để xem trước và thử nhanh các cử chỉ/pose, giả lập `prefers-reduced-motion` và theo dõi DOM/rig trực tiếp cho `1-Liz` và `Itachi`.
 - Chạy `./scripts/inspect-presets.py --strict` để kiểm tra ngân sách dung lượng CSS/SVG, guardrail và phát hiện asset dư thừa/trùng lặp.
+- Chạy `./scripts/bench-runtime.mjs --strict` để đo hiệu năng VM, số DOM node/timer và xác minh zero-leak cho hai rig và bộ phản hồi khung soạn thảo.
 - Chạy `./tests/run-tests.sh` để chạy bộ kiểm thử tự động trong môi trường cô lập.
 - [Furina](https://github.com/furinamikuvn/antigravity-custom-theme-mod) cung cấp bộ máy theme nền; `agy-kaze` dùng ảnh tĩnh và chạy dịch vụ qua `systemd --user`.
 - [Claude Studio](https://github.com/eosglyph/agy-claude-studio) bổ sung cua Clawd, thanh chọn mức suy luận và con trỏ gõ mượt.
