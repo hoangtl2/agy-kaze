@@ -78,8 +78,8 @@ const root = {
     listeners.delete(type);
   }
 };
-const mount = vm.runInNewContext(require('node:fs').readFileSync(process.argv[2], 'utf8') +
-  '\nmountComposerCues', {
+const [mount, reusableArtwork] = vm.runInNewContext(require('node:fs').readFileSync(process.argv[2], 'utf8') +
+  '\n[mountComposerCues, reusableArtwork]', {
   document: {createElement() {
     const node = {setAttribute() {}, remove() { nodes.delete(node); }};
     nodes.add(node);
@@ -88,6 +88,12 @@ const mount = vm.runInNewContext(require('node:fs').readFileSync(process.argv[2]
   setTimeout(fn) { timers.add(fn); return fn; },
   clearTimeout(fn) { timers.delete(fn); }
 });
+const artwork = reusableArtwork(() => ({parentNode:null}));
+const firstLayer = artwork();
+firstLayer.parentNode = root;
+assert.notEqual(artwork(), firstLayer, 'a second host gets its own live layer');
+firstLayer.parentNode = null;
+assert.equal(artwork(), firstLayer, 'detached artwork can be replayed');
 const cues = mount(root, {matches:true}, 'liz', () => false);
 function composer(selector) {
   const frame = {dataset:{}, append() {}, querySelectorAll:() => [field]};
@@ -1971,10 +1977,14 @@ const fire = delay => {
   const hit = find('cat-hit');
   const cat = find('cat');
   const event = {button:0, pointerId:1, stopPropagation() {}};
-  let pulses = 0, cancellations = 0;
+  let pulses = 0, cancellations = 0, rewinds = 0;
   composer.animate = () => {
     pulses++;
-    return {cancel() { cancellations++; }};
+    return {
+      playState:'running',
+      set currentTime(t) { assert.equal(t, 0); rewinds++; },
+      cancel() { cancellations++; }
+    };
   };
   field.value = 'Xin chào';
   const checkIdle = () => {
@@ -1991,7 +2001,8 @@ const fire = delay => {
     assert.equal(cat.dataset.charge, undefined);
   };
   checkIdle();
-  context.document.input({target:field});
+  for (let i = 0; i < 100; i++) context.document.input({target:field});
+  assert.equal(rewinds, 99);
   assert.equal(pulses, 1);
   assert.equal(cancellations, 0);
   setHidden(true);
@@ -2852,7 +2863,7 @@ node "$bench" --unknown >"$TMP_ROOT/bench.out" 2>&1 || bench_rc=$?
 assert_eq 2 "$bench_rc" 'benchmark rejects unknown flags'
 
 if node "$bench" --iterations=10 --json >"$TMP_ROOT/bench.json" &&
-  jq -e '.iterations == 10' "$TMP_ROOT/bench.json" >/dev/null; then
+  jq -e '.iterations == 10 and .memory.finalPostGcBytes == null' "$TMP_ROOT/bench.json" >/dev/null; then
   ok 'benchmark accepts --iterations=10'
 else
   fail 'benchmark accepts --iterations=10'
@@ -2868,16 +2879,23 @@ for value in 0 -1 abc 100001 1.5 ''; do
   fi
 done
 
-if node "$bench" --strict --json --iterations 50 >"$TMP_ROOT/bench.json" &&
+if node --expose-gc "$bench" --strict --json --iterations 50 >"$TMP_ROOT/bench.json" &&
   jq -es 'length == 1 and (.[0] |
     .schemaVersion == 1 and .iterations == 50 and .ok == true and .failures == [] and
+    .memory.initialPostGcBytes > 0 and .memory.finalPostGcBytes > 0 and .memory.peakRssKiB > 0 and
+    .presets["1-Liz"].phases.doubleClick.createdNodes == 15 and
+    .presets.Itachi.phases.doubleClick.createdNodes == 42 and
     all(.presets["1-Liz"], .presets.Itachi;
+      (.phases | keys) == ["click","doubleClick","idle","longPress","pointerMove","typing"] and
+      all(.phases[]; (.medianUs | type) == "number" and .medianUs >= 0 and
+        .p95Us >= .medianUs and .p99Us >= .p95Us and .timerStarts >= 0) and
+      .phases.pointerMove.createdNodes == 0 and .phases.longPress.detachedNodes >= 50 and
       .stress.imeBlocked == true and .stress.imeResumed == true and
       .stress.blurCancelled == true and .stress.blurTimers == 0 and
       .stress.isolatedCycles == 50 and
       .leaks.total == 0 and .hiddenTimers == 0 and .resumedTimers > 0 and
       .noise.closestCalls == 0 and .noise.querySelectorAllCalls == 0 and
-      .noise.internalClosestCalls == 0 and .noise.internalQuerySelectorAllCalls == 0 and .thrash.reflowReads > 0))' \
+      .noise.internalClosestCalls == 0 and .noise.internalQuerySelectorAllCalls == 0 and .thrash.reflowReads == 50))' \
     "$TMP_ROOT/bench.json" >/dev/null; then
   ok 'benchmark strict JSON passes noise, visibility, IME, blur, two-frame and teardown checks'
 else

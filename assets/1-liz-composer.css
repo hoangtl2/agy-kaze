@@ -99,9 +99,11 @@
 /* Studio perches Clawd just above the editor card, in the toolbar row. */
 :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > [data-testid="input-box-bottom-toolbar"],
 :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] {
-  max-width: calc(100% - 138px);
+  max-width: calc(100% - var(--agy-toolbar-gap, 138px));
   padding-inline-end: 4px;
   flex-wrap: wrap;
+  @container agy-composer (max-width: 540px) { --agy-toolbar-gap: 120px; }
+  @container agy-composer (max-width: 400px) { --agy-toolbar-gap: 104px; }
 }
 
 .surface-composer :is(button, [role="button"]):focus-visible {
@@ -111,14 +113,13 @@
 
 /* Footlights stay within the empty top padding, clear of the toolbar. */
 .liz-stage {
-  contain: layout style;
+  contain: content;
   position: absolute;
   inset: 0 4% auto;
   height: 13px;
   mask-image: linear-gradient(90deg, transparent, #000 10% 90%, transparent),
               linear-gradient(#000, transparent 100%);
   mask-composite: intersect;
-  overflow: hidden;
   pointer-events: none;
   opacity: .22;
   color: #ffdc9d;
@@ -140,13 +141,9 @@
 .agy-shell .ag-cs-crab { --liz-size: 68px }
 @container agy-composer (max-width: 540px) {
   .agy-shell .ag-cs-crab { --liz-size: 56px }
-  :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > [data-testid="input-box-bottom-toolbar"],
-  :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] { max-width: calc(100% - 120px) }
 }
 @container agy-composer (max-width: 400px) {
   .agy-shell .ag-cs-crab { --liz-size: 48px }
-  :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > [data-testid="input-box-bottom-toolbar"],
-  :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] { max-width: calc(100% - 104px) }
 }
 
 /* The query container cannot select itself or its own pseudo-elements. */
@@ -267,7 +264,7 @@
 .liz-ruby { background: linear-gradient(#ffabb8, #f522607d 44%, transparent); animation-direction: reverse }
 .liz-finale { --duration: 2200ms }
 .liz-finale::before, .liz-crest, .liz-arc, .liz-mote { position: absolute }
-.liz-arc, .liz-mote { border-radius: 50% }
+.liz-arc, .liz-mote { border-radius: 50%; opacity: 0 }
 .liz-finale::before {
   content: "";
   inset: -155% -95% -4%;
@@ -284,7 +281,7 @@
   transform-origin: center top;
   border-top: 2px solid #ffe5ae;
   box-shadow: 0 -5px 14px #ffd68955;
-  animation: liz-sweep-arc 1650ms ease-in-out 180ms both;
+  animation: liz-sweep-arc 1650ms ease-in-out 180ms;
 }
 .liz-mote {
   left: 48%;
@@ -293,7 +290,7 @@
   height: 5px;
   background: #ffdf99;
   box-shadow: 0 0 6px #ffcc80;
-  animation: liz-drift var(--duration) ease-out both;
+  animation: liz-drift var(--duration) ease-out;
 }
 .liz-encore .liz-mote:nth-child(odd) {
   background: linear-gradient(135deg, #ffacac, #df164f 58%, #790f3b);
@@ -349,7 +346,6 @@
   }
   .liz-send::before {
     inset: 0;
-    overflow: hidden;
     background: linear-gradient(90deg, transparent, #eb486d, #fff4bf, #ffba89, transparent);
     box-shadow: 0 0 10px #ffbc8577;
     animation: liz-curtain-cue 440ms ease-out both;

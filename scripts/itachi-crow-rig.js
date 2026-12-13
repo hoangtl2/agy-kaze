@@ -3,7 +3,7 @@ function mountItachiCrowRig(root = document) {
   const hosts = new Map();
   const motion = matchMedia('(prefers-reduced-motion: no-preference)');
   const doc = root.ownerDocument || root;
-  const isHidden = () => Boolean(doc?.hidden);
+  const isHidden = () => !!doc?.hidden;
   const canAnimate = () => motion.matches && !isHidden();
   const selector = '.ag-cs-crab';
   const parts = ['tail', 'far', 'feet', 'body', 'head', 'eye', 'lid', 'tips', 'wing', 'cover', 'feather'].map(name => 'crow-' + name);
@@ -39,8 +39,10 @@ function mountItachiCrowRig(root = document) {
 
   function setPose(host, entry) {
     clearTimeout(entry.timer);
-    clearTimeout(entry.blinkTimer);
-    delete entry.rig.dataset.blink;
+    if (entry.state === 'idle') {
+      clearTimeout(entry.blinkTimer);
+      if (entry.rig.dataset.blink) delete entry.rig.dataset.blink;
+    }
     const state = host.dataset.animation || 'idle';
     const prevPose = entry.state;
     // A completion replaces the ordinary happy feather for this pose.
@@ -53,39 +55,44 @@ function mountItachiCrowRig(root = document) {
     delete entry.rig.dataset.beat;
     if (!canAnimate()) return;
 
+    entry.animatePose(state);
+  }
+
+  // Pose changes reuse these callbacks. Only the deadlines change.
+  function poseScheduler(entry) {
+    const data = entry.rig.dataset;
     function beat(name, duration, next) {
-      entry.rig.dataset.beat = name;
+      data.beat = name;
       entry.timer = setTimeout(next, duration);
     }
-    if (state === 'idle') {
-      function scheduleBlink() {
-        entry.blinkTimer = setTimeout(() => {
-          entry.rig.dataset.blink = '1';
-          entry.blinkTimer = setTimeout(() => {
-            delete entry.rig.dataset.blink;
-            scheduleBlink();
-          }, 110);
-        }, 3600 + Math.random() * 3400);
+    function blink() {
+      data.blink = '1';
+      entry.blinkTimer = setTimeout(scheduleBlink, 110);
+    }
+    function scheduleBlink() {
+      if (data.blink) delete data.blink;
+      entry.blinkTimer = setTimeout(blink, 3600 + Math.random() * 3400);
+    }
+    const down = () => beat('down', 210, up);
+    const up = () => beat('up', 390, down);
+    const exhale = () => { data.beat = 'exhale'; };
+    const inhale = () => beat('inhale', 2400, exhale);
+    const settle = () => { data.beat = 'settle'; };
+    return state => {
+      if (state === 'typing') {
+        beat('up', 160, down);
+      } else if (state === 'idle' || state === 'sleeping') {
+        if (state === 'idle') scheduleBlink();
+        // Let the initial static pose paint before the single breath.
+        entry.timer = setTimeout(inhale, 32);
+      } else if (accentPoses.has(state)) {
+        beat('accent', state === 'happy' ? 225 : 155, settle);
       }
-      scheduleBlink();
-    }
-    if (state === 'typing') {
-      const down = () => beat('down', 210, up);
-      const up = () => beat('up', 390, down);
-      beat('up', 160, down);
-    } else if (state === 'idle' || state === 'sleeping') {
-      // Let the initial static pose paint before the single breath.
-      entry.timer = setTimeout(() => beat('inhale', 2400, () => {
-        entry.rig.dataset.beat = 'exhale';
-      }), 32);
-    } else if (accentPoses.has(state)) {
-      beat('accent', state === 'happy' ? 225 : 155, () => {
-        entry.rig.dataset.beat = 'settle';
-      });
-    }
+    };
   }
 
   function endResonance(entry) {
+    if (!entry.resonating) return;
     clearTimeout(entry.resonanceTimer);
     entry.resonating = false;
     const composer = entry.composer;
@@ -95,6 +102,7 @@ function mountItachiCrowRig(root = document) {
   }
 
   function endSusanooResonance(entry) {
+    if (!entry.susanooResonating) return;
     clearTimeout(entry.susanooResonanceTimer);
     entry.susanooResonating = false;
     const composer = entry.composer;
@@ -104,6 +112,7 @@ function mountItachiCrowRig(root = document) {
   }
 
   function cancelCharge(entry) {
+    if (!entry.holding) return;
     clearTimeout(entry.chargeDelayTimer);
     clearTimeout(entry.holdTimer);
     entry.holding = false;
@@ -114,6 +123,7 @@ function mountItachiCrowRig(root = document) {
   }
 
   function clearSusanoo(entry) {
+    if (!entry.susanoo) return;
     endSusanooResonance(entry);
     clearTimeout(entry.susanooTimer);
     entry.susanoo?.remove();
@@ -144,6 +154,7 @@ function mountItachiCrowRig(root = document) {
   }
 
   function endSurge(entry) {
+    if (!entry.surge) return;
     clearTimeout(entry.surgeTimer);
     entry.surge?.remove();
     entry.surge = null;
@@ -155,6 +166,7 @@ function mountItachiCrowRig(root = document) {
   }
 
   function endBurst(entry) {
+    if (!entry.burst) return;
     endResonance(entry);
     clearTimeout(entry.bunshinTimer);
     entry.burst?.remove();
@@ -166,27 +178,17 @@ function mountItachiCrowRig(root = document) {
   // Only a new cast or teardown owns the press. An older aura may expire mid-hold.
   function resetCast(host, entry) {
     cancelCharge(entry);
-    clearTimeout(entry.mangekyoTimer);
-    delete entry.mangekyo.dataset.active;
-    delete entry.rig.dataset.cast;
+    if (entry.mangekyo.dataset.active) {
+      clearTimeout(entry.mangekyoTimer);
+      delete entry.mangekyo.dataset.active;
+      delete entry.rig.dataset.cast;
+    }
     clearBunshin(entry);
     clearSusanoo(entry);
     cues.cancel(host, entry.composer);
   }
 
-  function playSusanoo(host, entry) {
-    if (host.isConnected === false || !canAnimate()) return;
-    const restarting = entry.rig.dataset.susanoo || entry.rig.dataset.cast || entry.susanoo;
-    resetCast(host, entry);
-    // Commit cleared pose before triggering Susanoo keyframes.
-    if (restarting) void entry.rig.offsetWidth;
-    entry.rig.dataset.susanoo = '1';
-    entry.mangekyo.dataset.susanoo = '1';
-    if (entry.composer?.dataset) {
-      entry.susanooResonating = true;
-      entry.composer.dataset.susanoo = '1';
-      entry.susanooResonanceTimer = setTimeout(() => endSusanooResonance(entry), 1400);
-    }
+  const makeSusanoo = reusableArtwork(() => {
     const susanoo = span('itachi-susanoo', true);
     for (const part of susanooParts) {
       const layer = span('susanoo-' + part);
@@ -197,32 +199,10 @@ function mountItachiCrowRig(root = document) {
       }
       susanoo.append(layer);
     }
-    entry.susanoo = susanoo;
-    host.append(susanoo);
-    entry.susanooTimer = setTimeout(() => clearSusanoo(entry), 2250);
-  }
+    return susanoo;
+  });
 
-  function playBunshin(host, entry) {
-    if (host.isConnected === false || !canAnimate()) return;
-    const restarting = entry.rig.dataset.bunshin || entry.rig.dataset.cast || entry.burst;
-    resetCast(host, entry);
-    // Commit the old pose and ripple before restarting their keyframes.
-    if (restarting) void entry.rig.offsetWidth;
-    entry.rig.dataset.bunshin = '1';
-    entry.mangekyo.dataset.bunshin = '1';
-    if (entry.composer?.dataset) {
-      entry.resonating = true;
-      entry.composer.dataset.bunshin = '1';
-      entry.resonanceTimer = setTimeout(() => endResonance(entry), 850);
-    }
-    if (entry.flame) {
-      for (const other of hosts.values()) {
-        if (other.flame === entry.flame && other.surge) endSurge(other);
-      }
-      entry.surge = burningLayers('ash-surge');
-      entry.flame.append(entry.surge);
-      entry.surgeTimer = setTimeout(() => endSurge(entry), 2050);
-    }
+  const makeBurst = reusableArtwork(() => {
     const burst = span('itachi-bunshin', true);
     for (const direction of bunshinDirs) {
       const clone = span('bunshin-clone');
@@ -238,6 +218,52 @@ function mountItachiCrowRig(root = document) {
       feather.dataset.plume = String(i);
       burst.append(feather);
     }
+    return burst;
+  });
+
+  function playSusanoo(host, entry) {
+    if (host.isConnected === false || !canAnimate()) return;
+    const restarting = entry.susanoo;
+    resetCast(host, entry);
+    // Commit cleared pose before triggering Susanoo keyframes.
+    if (restarting) void entry.rig.offsetWidth;
+    entry.rig.dataset.susanoo = '1';
+    entry.mangekyo.dataset.susanoo = '1';
+    if (entry.composer?.dataset) {
+      entry.susanooResonating = true;
+      entry.composer.dataset.susanoo = '1';
+      entry.susanooResonanceTimer = setTimeout(() => endSusanooResonance(entry), 1400);
+    }
+    const susanoo = makeSusanoo();
+    entry.susanoo = susanoo;
+    host.append(susanoo);
+    entry.susanooTimer = setTimeout(() => clearSusanoo(entry), 2250);
+  }
+
+  const makeSurge = reusableArtwork(() => burningLayers('ash-surge'));
+
+  function playBunshin(host, entry) {
+    if (host.isConnected === false || !canAnimate()) return;
+    const restarting = entry.burst;
+    resetCast(host, entry);
+    // Commit the old pose and ripple before restarting their keyframes.
+    if (restarting) void entry.rig.offsetWidth;
+    entry.rig.dataset.bunshin = '1';
+    entry.mangekyo.dataset.bunshin = '1';
+    if (entry.composer?.dataset) {
+      entry.resonating = true;
+      entry.composer.dataset.bunshin = '1';
+      entry.resonanceTimer = setTimeout(() => endResonance(entry), 850);
+    }
+    if (entry.flame) {
+      for (const other of hosts.values()) {
+        if (other.flame === entry.flame && other.surge) endSurge(other);
+      }
+      entry.surge = makeSurge();
+      entry.flame.append(entry.surge);
+      entry.surgeTimer = setTimeout(() => endSurge(entry), 2050);
+    }
+    const burst = makeBurst();
     entry.burst = burst;
     host.append(burst);
     entry.bunshinTimer = setTimeout(() => endBurst(entry), 1500);
@@ -265,6 +291,7 @@ function mountItachiCrowRig(root = document) {
     const hit = span('itachi-crow-hit', true);
     const mangekyo = span('itachi-mangekyo', true);
     const entry = {rig, flame, composer, hit, mangekyo, mangekyoTimer: 0, timer: 0, state: ''};
+    entry.animatePose = poseScheduler(entry);
     let lastClick = -Infinity;
     let paired = false;
     let holdSuppressed = false;

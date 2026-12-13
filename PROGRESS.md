@@ -101,6 +101,38 @@ NEW_FEATURES_CREATED: 4/4
 ## Runtime compatibility
 - [x] DONE **CDP.1**: Recognize Antigravity HTTP pages on Linux and rebuild Furina when the selector changes.
 
+## Round 16 — Runtime CPU & memory
+- [x] DONE **R16.1**: Profile gestures and eliminate redundant cleanup.
+- [x] DONE **R16.2**: Measure and reduce transient node allocations with bounded reuse.
+- [x] DONE **R16.3**: Reduce pose/timer and composer scheduling overhead.
+- [x] DONE **R16.4**: Reduce Linux HTTP target verification work without weakening socket checks.
+
+## Round 17 — Rendering and frame pacing
+- [x] DONE **R17.1**: Reduce unnecessary Itachi animation and layout work.
+- [x] DONE **R17.2**: Optimize 1-Liz stage and typing effects.
+- [x] DONE **R17.3**: Audit CSS repaint, compositing and selector cost.
+- [x] DONE **R17.4**: Extend runtime benchmark with gesture, allocation and latency metrics.
+
+## Audit 6
+- [x] DONE **A6.1**: Compare results against main and the pre-round snapshot, check guardrails and record limitations.
+
+### Audit 6 measurements
+
+| Metric | main c7fd3d6 | Before R16 8a2636a | After R17 60c93f8 |
+| --- | ---: | ---: | ---: |
+| Liz mixed JS time (ms) | 83.84 | 101.38 | 61.57 |
+| Itachi mixed JS time (ms) | 122.28 | 145.72 | 87.31 |
+| Liz Node peak RSS (MiB) | 73.26 | 72.83 | 72.53 |
+| Itachi Node peak RSS (MiB) | 87.87 | 86.41 | 77.50 |
+| Liz estimated allocations / live heap after GC (MiB) | 169.19 / 4.24 | 93.40 / 4.27 | 72.02 / 4.27 |
+| Itachi estimated allocations / live heap after GC (MiB) | 194.23 / 4.32 | 145.10 / 4.37 | 99.91 / 4.37 |
+| Liz Firefox FPS / P95 interval (ms) | 60.0 / 18 | 60.0 / 18 | 60.0 / 18 |
+| Itachi Firefox FPS / P95 interval (ms) | 50.73 / 39 | 51.14 / 38 | 50.67 / 39 |
+
+- Common Node v22.23.4 VM workload from 8a2636a, one preset per process, 3,000 cycles. Time and peak RSS are medians of 12 runs rotating all three versions. V8 allocation estimates and live heap are medians of five separate GC-traced runs. Weak references stay live within a synchronous job. Real browser reuse depends on GC.
+- Offline Firefox headless, six orders, 720 frame intervals per preset and version. Itachi missed the 58 FPS and 25 ms P95 goals. The short R17.1 gain did not reproduce. Three consecutive double-clicks replayed all 15 Liz and 22 Itachi subtree animations. These measurements do not establish Antigravity RAM, GPU load or FPS.
+- Strict VM stress (10,000 cycles per preset) passed IME, blur, multi-frame isolation and teardown. Zero internal traversals, hidden timers and leaks. One layout read per cycle. All 10 guardrails unchanged, 59 transform/opacity keyframes, no forbidden CSS or Python caches in audited paths.
+
 ---
 
 ## Execution Log
@@ -153,3 +185,12 @@ NEW_FEATURES_CREATED: 4/4
 - Completed **R15.3**: Brightened gold and rose keyboard outlines, enabled long-word wrapping and increased usable bubble width at 320px. Inlined CSS 205,994 -> 206,191 B (+197 B), strict inspection passed (195 passed, 0 failed, composer cues and git diff --check passed).
 - Completed **A5.1**: Audit 5 verified 26 assets (478.97 KiB), 206,191 B inline (1-Liz 47.21 KiB, Itachi 154.15 KiB), no orphans, duplicates, errors or warnings. Peak DOM/timers 26/3 and 72/7, 200 two-frame cycles each, zero leaks and internal traversals. 10/10 guardrails unchanged, 58 transform/opacity keyframes, no forbidden CSS or Python caches. Updated Vietnamese README (195 passed, 0 failed, composer cues and git diff --check passed).
 - Completed **CDP.1**: Patched the shared Furina selector before Cargo builds. Verified the HTTP URL, title, WebSocket ID and port, and both listener owners via /proc. Offline release build passed in an isolated copy. The read-only filter matched exactly one live Antigravity page. No deployment or service restart. 196 passed, 0 failed, composer cues, strict inspector, strict benchmark and git diff --check passed.
+- Completed **R16.1**: Skip inactive gesture cleanup. Median of 5 VM runs, 1,000 holds: Liz 5.83 -> 4.54 ms, Itachi 7.95 -> 6.40 ms (196 passed, 0 failed, composer cues and diff checks passed).
+- Completed **R16.2**: Weakly reuse detached artwork, one slot per effect. Estimated V8 allocations over 3,000 synchronous cycles: 92.7 -> 73.2 MiB Liz, 144.8 -> 106.3 MiB Itachi. Post-GC heap within 8 KiB. Browser GC may reclaim between gestures (196 passed, 0 failed, composer cues and diff checks passed).
+- Completed **R16.3**: Reuse per-host pose callbacks, skip inactive blink resets and check submit eligibility once. VM pose batches Liz 3.36 -> 2.84 ms, Itachi 4.70 -> 4.29 ms. Itachi peak RSS 82.5 -> 79.3 MiB, estimated allocations 106.4 -> 114.0 MiB (196 passed, 0 failed, composer cues and diff checks passed).
+- Completed **R16.4**: Scan TCP rows once and revalidate cached FD numbers. 1,000 optimized Rust fixture polls (512 background rows, 200 extra FDs per process) 258 -> 55 ms. Duplicate, malformed and reused descriptor checks and isolated offline release build passed (196 passed, 0 failed, composer cues and diff checks passed).
+- Completed **R17.1**: Separate Bunshin ripple and release transparent finished animations. Layout reads 400 -> 200 per 200 cycles. Firefox headless, 480 frames each vs R16: >25 ms 102 -> 71, average 41.6 -> 47.9 fps, below target (196 passed, 0 failed, composer cues and diff checks passed).
+- Completed **R17.2**: Rewind running Liz typing pulses and retire transparent arc/motes. Firefox headless WAAPI calls 5 -> 1 per run, ~60 fps and 18 ms P95 both sides. Verified 100 inputs and hidden cleanup (196 passed, 0 failed, composer cues and diff checks passed).
+- Completed **R17.3**: Contain paint only on the previously clipped crow and stage. Consolidate responsive toolbar rules. Inlined CSS 206,323 -> 205,566 bytes. Firefox matched toolbar and artwork geometry at 320, 400, 401, 540, 541 and 860 px for both presets (196 passed, 0 failed, composer cues and diff checks passed).
+- Completed **R17.4**: Report six VM action profiles with median/P95/P99, allocation counters, peak RSS and optional post-GC samples. 10,000 cycles passed. Disabling reuse in isolated copies correctly triggered four failures (196 passed, 0 failed, composer cues and diff checks passed).
+- Completed **A6.1**: Recorded three-way Node and Firefox comparisons, including unmet Itachi FPS and P95 goals. Strict inspector passed with 26 assets, 205,566 inline bytes, no warnings, duplicates or orphans. No installation or merge (196 passed, 0 failed, composer cues and diff checks passed).

@@ -2,7 +2,7 @@
 function mountLizStageRig(root = document) {
   const motion = matchMedia('(prefers-reduced-motion: no-preference)');
   const doc = root.ownerDocument || root;
-  const isHidden = () => Boolean(doc?.hidden);
+  const isHidden = () => !!doc?.hidden;
   const canAnimate = () => motion.matches && !isHidden();
   const hosts = new Map();
   const stages = new Map();
@@ -28,6 +28,24 @@ function mountLizStageRig(root = document) {
     return el;
   }
 
+  function effect(name, first, second) {
+    return reusableArtwork(() => {
+      const show = layer(name);
+      layer(first, show);
+      layer(second, show);
+      if (name !== 'liz-glint') {
+        for (let i = 0; i < 12; i++) layer('liz-mote', show);
+      }
+      return show;
+    });
+  }
+
+  const artwork = {
+    glint: effect('liz-glint', 'liz-prism', 'liz-harmonic'),
+    encore: effect('liz-encore', 'liz-gold', 'liz-ruby'),
+    finale: effect('liz-finale', 'liz-crest', 'liz-arc')
+  };
+
   function stopPulse(frame) {
     pulses.get(frame)?.cancel();
     pulses.delete(frame);
@@ -40,7 +58,13 @@ function mountLizStageRig(root = document) {
     const frame = target.closest('.surface-composer');
     if (frame?.isConnected === false || typeof frame?.animate !== 'function' ||
         frame.dataset.send || frame.dataset.encore || frame.dataset.finale) return;
-    stopPulse(frame);
+    // Rapid typing restarts the same 480 ms pulse on this frame.
+    const running = pulses.get(frame);
+    if (running?.playState === 'running') {
+      running.currentTime = 0;
+      return;
+    }
+    if (running) stopPulse(frame);
     const pulse = frame.animate(pulseKeyframes, pulseOptions);
     pulses.set(frame, pulse);
     pulse.onfinish = () => {
@@ -84,10 +108,11 @@ function mountLizStageRig(root = document) {
   }
 
   function clearShow(entry) {
+    if (!entry.show) return;
     clearTimeout(entry.end);
     entry.show?.remove();
     entry.show = null;
-    delete entry.effect;
+    entry.effect = undefined;
     delete entry.cat.dataset.effect;
   }
 
@@ -107,17 +132,24 @@ function mountLizStageRig(root = document) {
     const entry = {frame, cat, hit, refresh, destroy, blur};
     hosts.set(host, entry);
 
+    function blinkOnce() {
+      cat.dataset.blink = '1';
+      blink = setTimeout(scheduleBlink, 115);
+    }
+
     function scheduleBlink() {
-      clearTimeout(blink);
-      delete cat.dataset.blink;
-      if (!canAnimate() || cat.dataset.pose !== 'idle' || entry.show || start) return;
-      blink = setTimeout(() => {
-        cat.dataset.blink = '1';
-        blink = setTimeout(scheduleBlink, 115);
-      }, 3200 + Math.random() * 3100);
+      if (blink !== undefined) {
+        clearTimeout(blink);
+        blink = undefined;
+        if (cat.dataset.blink) delete cat.dataset.blink;
+      }
+      if (cat.dataset.pose === 'idle' && !entry.show && !start && canAnimate()) {
+        blink = setTimeout(blinkOnce, 3200 + Math.random() * 3100);
+      }
     }
 
     function cancelPress() {
+      if (!start) return;
       clearTimeout(charge);
       clearTimeout(hold);
       start = null;
@@ -143,29 +175,18 @@ function mountLizStageRig(root = document) {
         sync(frame);
         void cat.offsetWidth;
       }
-      const show = entry.show = layer('liz-' + name);
+      const show = entry.show = artwork[name]();
       entry.effect = cat.dataset.effect = name;
-      if (name === 'glint') {
-        layer('liz-prism', show);
-        layer('liz-harmonic', show);
-      } else {
-        if (name === 'finale') {
-          layer('liz-crest', show);
-          layer('liz-arc', show);
-        } else {
-          layer('liz-gold', show);
-          layer('liz-ruby', show);
-        }
-        for (let i = 0; i < 12; i++) layer('liz-mote', show);
-      }
       host.append(show);
       scheduleBlink();
       sync(frame);
-      entry.end = setTimeout(() => {
-        clearShow(entry);
-        sync(frame);
-        scheduleBlink();
-      }, showDurations[name]);
+      entry.end = setTimeout(finishShow, showDurations[name]);
+    }
+
+    function finishShow() {
+      clearShow(entry);
+      sync(frame);
+      scheduleBlink();
     }
 
     function release(event) {
