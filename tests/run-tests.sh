@@ -109,6 +109,10 @@ styles = re.findall(r"<style\b[^>]*>(.*?)</style>", html, re.S | re.I)
 module = re.search(r'<script type="module">(.*?)</script>', html, re.S)
 if not styles or not module:
     sys.exit("Missing preview style or module")
+width_select = re.search(r'<select\b[^>]*name="width"[^>]*>(.*?)</select>', html, re.S)
+for width in ("320", "400", "540"):
+    if not width_select or f'<option value="{width}">{width} px</option>' not in width_select[1]:
+        sys.exit(f"Missing preview width: {width} px")
 for action in ("click", "dblclick", "longpress", "send", "done", "error", "reset"):
     if f'<button type="button" data-action="{action}"' not in html:
         sys.exit(f"Missing sandbox button: {action}")

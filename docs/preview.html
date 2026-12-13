@@ -89,7 +89,7 @@
     <label>Giao diện <select name="main"></select></label>
     <label>Bong bóng <select name="bubble"></select></label>
     <label>Khung chat <select name="width">
-      <option value="auto">Tự động</option><option value="540">540 px</option><option value="320">320 px</option>
+      <option value="auto">Tự động</option><option value="540">540 px</option><option value="400">400 px</option><option value="320">320 px</option>
     </select></label>
     <label>Linh vật <select name="mascot">
       <option value="idle">idle</option>
@@ -393,13 +393,29 @@
         `composer ${composer.querySelectorAll("*").length} · crab ${crab.childElementCount} · transient ${composer.querySelectorAll(effects).length} · flags ${flags.join(", ") || "–"}`
       ].join("\n");
     }
-    new MutationObserver(scheduleMetrics).observe(composer, {attributes: true, childList: true, subtree: true});
-    document.addEventListener("visibilitychange", scheduleMetrics);
+    const metricsObserver = new MutationObserver(scheduleMetrics);
+    let releaseTimer;
+    let actionSeq = 0;
+    function syncTelemetryObserver() {
+      if (document.hidden) {
+        metricsObserver.disconnect();
+        if (metricsFrame) {
+          cancelAnimationFrame(metricsFrame);
+          metricsFrame = 0;
+        }
+        cancelPress();
+        return;
+      }
+      metricsObserver.observe(composer, {attributes: true, childList: true, subtree: true});
+      scheduleMetrics();
+    }
+    document.addEventListener("visibilitychange", syncTelemetryObserver);
+    syncTelemetryObserver();
     updateMotion();
 
-    let releaseTimer;
     const pointer = {pointerId: 41, isPrimary: true, bubbles: true};
     function cancelPress() {
+      ++actionSeq;
       if (!releaseTimer) return;
       clearTimeout(releaseTimer);
       releaseTimer = 0;
@@ -435,12 +451,13 @@
         for (const name of Object.keys(themes)) select.add(new Option(name, name));
         if (Object.hasOwn(themes, params.get(key))) select.value = params.get(key);
       }
-      if (["320", "540"].includes(params.get("width"))) controls.width.value = params.get("width");
+      if (["320", "400", "540"].includes(params.get("width"))) controls.width.value = params.get("width");
       const mascotStates = Array.from(controls.mascot.options, opt => opt.value);
       if (mascotStates.includes(params.get("mascot"))) controls.mascot.value = params.get("mascot");
       controls.minimal.checked = params.get("minimal") === "1";
       const asset = path => 'url("../' + path + '")';
       function apply() {
+        ++actionSeq;
         unmountCompanion?.();
         unmountCompanion = undefined;
         const main = themes[controls.main.value];
@@ -490,9 +507,11 @@
           apply();
         } else if (action === "error") setPose("error");
         else if (action === "done") {
+          const seq = ++actionSeq;
           setPose("thinking");
           // Let the rig's MutationObserver record the intermediate pose.
           await Promise.resolve();
+          if (seq !== actionSeq || document.hidden) return;
           setPose("happy");
         } else if (action === "send") {
           if (!editor.value.trim()) editor.value = "Kiểm tra hiệu ứng gửi tin nhắn nhé.";
