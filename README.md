@@ -201,6 +201,20 @@ Mở lại Antigravity **từ menu ứng dụng**, chọn **Custom theme → 1-L
 - Chạy `./scripts/inspect-presets.py --strict` để kiểm tra ngân sách dung lượng CSS/SVG, guardrail và phát hiện asset dư thừa/trùng lặp.
 - Chạy `./scripts/bench-runtime.mjs --strict` để đo hiệu năng VM, số DOM node/timer và xác minh zero-leak cho hai rig và bộ phản hồi khung soạn thảo.
 - Chạy `./tests/run-tests.sh` để chạy bộ kiểm thử tự động trong môi trường cô lập.
+
+### Kết quả kiểm tra lần 5
+
+195/195 kiểm thử đạt. Cả 10 thiết lập bảo vệ giữ nguyên so với `origin/main`. Tổng cộng 26 tệp tài nguyên (478,97 KiB), không có tệp thừa hoặc trùng lặp. CSS nhúng chiếm 206.191 byte.
+
+| Preset | CSS nhúng | Số nút DOM tối đa (1 khung) | Số bộ hẹn giờ tối đa (1 khung) |
+| --- | ---: | ---: | ---: |
+| 1-Liz | 47,21 KiB | 26 | 3 |
+| Itachi | 154,15 KiB | 72 | 7 |
+
+Mỗi preset vượt qua 200 vòng thử với hai khung soạn thảo độc lập. Khi cửa sổ mất tiêu điểm, vòng báo nhấn giữ biến mất và bộ hẹn giờ bị hủy. Enter không kích hoạt hiệu ứng gửi khi đang gõ tiếng Việt bằng IME. Sau khi tháo hiệu ứng, không còn nút DOM, bộ hẹn giờ hay trình lắng nghe sự kiện nào do preset tạo ra.
+
+### Ghi nhận
+
 - [Furina](https://github.com/furinamikuvn/antigravity-custom-theme-mod) cung cấp bộ máy theme nền; `agy-kaze` dùng ảnh tĩnh và chạy dịch vụ qua `systemd --user`.
 - [Claude Studio](https://github.com/eosglyph/agy-claude-studio) bổ sung cua Clawd, thanh chọn mức suy luận và con trỏ gõ mượt.
 
