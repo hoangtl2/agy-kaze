@@ -839,10 +839,19 @@ const field = {
   value:'  ', matches(selector) { return selector === 'textarea'; },
   closest(selector) { return selector === '.surface-composer' ? composer : this; }
 };
-composer.querySelectorAll = () => [field];
+let editorQueries = 0;
+composer.querySelectorAll = () => {
+  editorQueries++;
+  return [field];
+};
 const submit = {closest() { return {closest() { return composer; }}; }};
 const enter = (options = {}) => context.document.keydown({target:field, key:'Enter', ...options});
-const clickSend = () => context.document.click({target:submit});
+const clickSend = (options = {}) => context.document.click({target:submit, ...options});
+function assertNoEditorQuery(options) {
+  const before = editorQueries;
+  clickSend(options);
+  assert.equal(editorQueries, before);
+}
 function pose(animation) {
   host.dataset.animation = animation;
   for (const observer of live.observers) observer.notify([{type:'attributes', target:host}]);
@@ -1019,12 +1028,17 @@ for (const [bubbleName, prefix, duration] of [['1-Liz','liz',440], ['Itachi','it
     enter({keyCode:229});
     enter({key:'Tab'});
     enter({target:null});
+    assertNoEditorQuery({button:2});
+    context.document.hidden = true;
+    enter();
+    assertNoEditorQuery();
+    context.document.hidden = false;
     assert.ok(!send() && !composer.dataset.send);
     enter();
     const original = send();
     assert.ok(original);
     assert.equal(composer.dataset.send,'1');
-    clickSend();
+    assertNoEditorQuery();
     assert.equal(send(), original);
     expire(duration);
     assert.ok(!send() && !composer.dataset.send);
@@ -1033,13 +1047,18 @@ for (const [bubbleName, prefix, duration] of [['1-Liz','liz',440], ['Itachi','it
     expire(duration);
     pose('happy');
     assert.ok(!done());
-    pose('thinking');
+    for (const next of ['error', 'thinking']) {
+      pose('thinking');
+      pose('happy');
+      assert.ok(done());
+      const timer = [...live.timers].find(fn => fn.delay === 950);
+      assert.ok(timer);
+      pose(next);
+      assert.ok(!done());
+      assert.ok(!live.timers.has(timer));
+    }
     pose('happy');
-    const first = done();
-    assert.ok(first);
-    pose('thinking');
-    pose('happy');
-    assert.ok(done() && !live.rigs.has(first));
+    assert.ok(done());
     expire(950);
     assert.ok(!done());
     const hit = [...live.rigs].find(el => el.className.endsWith('-hit'));
@@ -1047,6 +1066,7 @@ for (const [bubbleName, prefix, duration] of [['1-Liz','liz',440], ['Itachi','it
     pose('thinking');
     pose('happy');
     enter();
+    assertNoEditorQuery();
     assert.ok(!done() && !send());
     context.window.applyFixtureTheme({bubbleName}, '', {}, {});
     pose('thinking');
