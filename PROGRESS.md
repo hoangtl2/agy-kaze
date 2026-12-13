@@ -42,7 +42,12 @@ NEW_FEATURES_CREATED: 3/4
 - [x] DONE **R6.3**: Harden `scripts/extract-studio-zip.py` (ZIP entry count & uncompressed size bomb guards, path/permission checks) and `scripts/pin-linux-desktop.py` (edge-case Exec/quoting checks) + unit tests in `tests/run-tests.sh`
 
 ## Audit 2 (sau Vòng 6)
-- [ ] **A2.1**: Comprehensive audit (payload budget via `inspect-presets.py --strict`, 10 guardrails, CSS guardrails, zero-leak, dead code check, `README.md` update)
+- [x] DONE **A2.1**: Comprehensive audit (payload budget via `inspect-presets.py --strict`, 10 guardrails, CSS guardrails, zero-leak, dead code check, `README.md` update)
+
+## Round 7 — Runtime Benchmark Gate (`NEW_FEATURES_CREATED: 4/4`), CSS Minifier Polish & Preset Micro-Interactions
+- [ ] **R7.1**: Create `scripts/bench-runtime.mjs` (`NEW_FEATURES_CREATED: 4/4` — final new tool, hard cap reached) zero-dependency Node VM runtime & zero-leak benchmark for `itachi-crow-rig.js`, `liz-stage-rig.js`, and `composer-cues.js` (table + `--json` + `--strict`) and integrate into `tests/run-tests.sh`
+- [ ] **R7.2**: Enhance `scripts/patch-furina-no-video.py` CSS minifier (safe hex shortening `#aabbcc -> #abc`, leading-zero removal `0.5 -> .5`, safe combinator whitespace compaction outside `calc()`/strings) + unit tests verifying visual equivalence and extra byte savings
+- [ ] **R7.3**: Refine subtle GPU-only micro-interactions & keyboard focus polish for `1-Liz` & `Itachi` (`assets/1-liz-*.css`, `assets/itachi-*.css`) while staying strictly within CSS guardrails and `inspect-presets.py --strict`
 
 ---
 
@@ -64,3 +69,4 @@ NEW_FEATURES_CREATED: 3/4
 - Completed **R6.1**: Losslessly optimized `itachi-susanoo-aura.svg`, `itachi-amaterasu.svg`, and `1-liz-corner.svg` (verified pixel-for-pixel identical at 1x–4x via librsvg), saving 1,076 bytes in inlined `Itachi.composerCss` (`140 passed, 0 failed`).
 - Completed **R6.2 (`NEW_FEATURES_CREATED: 3/4`)**: Created strictly read-only `scripts/doctor.sh` preflight & diagnostic CLI (toolchain, Wayland/XDG/systemd/IME, guardrails/presets, install status, human + `--json`) + 10 isolated tests (`151 passed, 0 failed`).
 - Completed **R6.3**: Hardened `scripts/extract-studio-zip.py` (entry/byte/stream bomb limits, duplicate/control-char rejection, `_write_all`, randomized temp dir) and `scripts/pin-linux-desktop.py` (symlink backup `O_NOFOLLOW`, `Type=Application` check, UTF-8 error handling, CRLF preservation) + unit tests (`153 passed, 0 failed`). Round 6 complete!
+- Completed **A2.1 (Audit 2)**: Verified `inspect-presets.py --strict` (26 assets, 477.94 KiB, `1-Liz` 46.77 KiB, `Itachi` 153.80 KiB, 0 orphans/duplicates/errors/warnings), 10/10 Studio guardrails unchanged, zero-leak pass, updated `README.md` (`153 passed, 0 failed`).

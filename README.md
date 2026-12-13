@@ -65,6 +65,7 @@ Mở lại Antigravity **từ menu ứng dụng**, rồi chạy `./status.sh` đ
 | Lưu các phiên bản vừa duyệt cho lần cập nhật sau | `./update.sh --latest --save-pin` |
 | Kiểm tra kế hoạch & checksum trước khi quay lui (chỉ đọc) | `./rollback.sh --dry-run` |
 | Quay về bản trước khi còn bản dự phòng, kể cả khi offline | `./rollback.sh` |
+| Kiểm tra công cụ, Wayland/IME, preset và trạng thái (chỉ đọc) | `./scripts/doctor.sh` (hoặc `--json`) |
 | Kiểm tra sức khỏe 4 tầng dạng JSON (tự động hóa / CI) | `./status.sh --json` |
 
 Mặc định, script dùng phiên bản đã pin trong [config/upstream.env](config/upstream.env). Với `--latest`, hãy kiểm tra kỹ commit và mã SHA-256 trước khi xác nhận; thêm `--save-pin` để ghi mốc mới vào repo.
@@ -123,6 +124,14 @@ Cài các gói tương đương bằng trình quản lý gói của hệ điều
 </details>
 
 ### 2. Kiểm tra công cụ
+
+Chạy lệnh chẩn đoán chỉ đọc để kiểm tra nhanh toàn bộ công cụ, `systemd --user`, phiên Wayland/IME và tính toàn vẹn preset:
+
+```bash
+./scripts/doctor.sh
+```
+
+Hoặc kiểm tra thủ công từng thành phần:
 
 ```bash
 node --version
@@ -187,6 +196,8 @@ Mở lại Antigravity **từ menu ứng dụng**, chọn **Custom theme → 1-L
 ## Phát triển và ghi nhận
 
 - Preset được khai báo trong [config/custom-themes.json](config/custom-themes.json), mã pin upstream trong [config/upstream.env](config/upstream.env), ảnh và CSS trong [assets/](assets/).
+- Mở [docs/preview.html](docs/preview.html) (hoạt động 100% offline hoặc qua `python3 -m http.server --bind 127.0.0.1`) để xem trước và thử nhanh các cử chỉ/pose, giả lập `prefers-reduced-motion` và theo dõi DOM/rig trực tiếp cho `1-Liz` và `Itachi`.
+- Chạy `./scripts/inspect-presets.py --strict` để kiểm tra ngân sách dung lượng CSS/SVG, guardrail và phát hiện asset dư thừa/trùng lặp.
 - Chạy `./tests/run-tests.sh` để chạy bộ kiểm thử tự động trong môi trường cô lập.
 - [Furina](https://github.com/furinamikuvn/antigravity-custom-theme-mod) cung cấp bộ máy theme nền; `agy-kaze` dùng ảnh tĩnh và chạy dịch vụ qua `systemd --user`.
 - [Claude Studio](https://github.com/eosglyph/agy-claude-studio) bổ sung cua Clawd, thanh chọn mức suy luận và con trỏ gõ mượt.
