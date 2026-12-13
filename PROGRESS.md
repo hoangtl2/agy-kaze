@@ -15,7 +15,7 @@ NEW_FEATURES_CREATED: 0/4
 - [x] DONE **R1.1**: Optimize `scripts/itachi-crow-rig.js` (`visibilitychange` pause/resume for idle blink/breath, fast-path `MutationObserver`, reduced reflows) + zero-leak VM tests in `tests/run-tests.sh`
 - [x] DONE **R1.2**: Optimize `scripts/liz-stage-rig.js` (`visibilitychange` pause/resume for idle blink & WAAPI pulses, fast-path `MutationObserver` skipping `.liz-*` subtrees, reduced reflows) + zero-leak VM tests in `tests/run-tests.sh`
 - [x] DONE **R1.3**: Optimize `scripts/composer-cues.js` (visibility/hidden cleanup, lighter DOM lookup on submit click, zero-leak verification) + VM tests in `tests/run-tests.sh`
-- [ ] **R1.4**: Optimize `scripts/patch-furina-no-video.py` (safe CSS minification & safe SVG whitespace/comment compaction before base64 inlining to reduce `themes.json` payload) + tests verifying reduction, XML integrity & guardrails
+- [x] DONE **R1.4**: Optimize `scripts/patch-furina-no-video.py` (safe CSS minification & safe SVG whitespace/comment compaction before base64 inlining to reduce `themes.json` payload) + tests verifying reduction, XML integrity & guardrails
 
 ## Round 2 — Nâng cấp chiều sâu Preset `1-Liz` & `Itachi` (Motion & Visual Polish)
 - [ ] **R2.1**: Polish `1-Liz` narrow viewport (320px–540px), contrast (text/code blocks/blockquotes), and pose transitions in `assets/1-liz-extra.css` & `assets/1-liz-composer.css`
@@ -43,3 +43,4 @@ NEW_FEATURES_CREATED: 0/4
 - Completed **R1.1**: `scripts/itachi-crow-rig.js` visibility pause/resume, fast-path `MutationObserver`, reduced reflows + VM zero-leak tests (`95 passed, 0 failed`).
 - Completed **R1.2**: `scripts/liz-stage-rig.js` visibility pause/resume (blink + WAAPI pulses), fast-path `MutationObserver`, reduced glint reflow + VM zero-leak tests (`95 passed, 0 failed`).
 - Completed **R1.3**: `scripts/composer-cues.js` hidden self-guard, passive capture listeners, zero-alloc DOM lookup with early exit, stale `done` cleanup + VM tests (`95 passed, 0 failed`).
+- Completed **R1.4**: `scripts/patch-furina-no-video.py` safe CSS minification + validated SVG compaction + transition guardrails, saving 11,721 bytes across inlined CSS payloads (`94 passed, 0 failed`). Round 1 complete!

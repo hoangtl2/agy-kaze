@@ -11,6 +11,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 
 
 def atomic_write_text(target: str, text: str) -> None:
@@ -66,28 +67,80 @@ def _resolve_extra_css_path(rel_path: str, furina_dir: str, custom_themes_path: 
     raise RuntimeError(f"Missing extraCssFile {rel_path!r} (checked {candidates})")
 
 
+def _compact_svg_bytes(raw: bytes) -> bytes:
+    ET.fromstring(raw)
+    svg = raw.decode("utf-8")
+    # Keep opaque XML sections intact, including any literal comment markers.
+    if "<!DOCTYPE" in svg:
+        return raw
+
+    def compact_tag(match):
+        parts = re.split(r"""("[^"]*"|'[^']*')""", match.group())
+        for i in range(0, len(parts), 2):
+            parts[i] = re.sub(r"\s+", " ", parts[i])
+        parts[-1] = parts[-1].replace(" />", "/>")
+        return "".join(parts)
+
+    opaque = r"(<!\[CDATA\[.*?\]\]>|<\?.*?\?>)"
+    svg = re.sub(opaque + r"|<!--.*?-->", lambda m: m[1] or "", svg, flags=re.S)
+    sections = re.split(opaque, svg, flags=re.S)
+    preserve_space = "<text" in svg or "xml:space" in svg
+    for i in range(0, len(sections), 2):
+        section = sections[i]
+        if not preserve_space:
+            section = re.sub(r">\s+<", "><", section)
+        sections[i] = re.sub(r"""<[\w:](?:[^"'<>]|"[^"]*"|'[^']*')*>""", compact_tag, section)
+    compacted = "".join(sections).strip().encode("utf-8")
+    ET.fromstring(compacted)
+    return compacted if len(compacted) <= len(raw) else raw
+
+
+_CSS_STRING = r""""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'"""
+_CSS_LITERAL = rf"""\burl\((?:{_CSS_STRING}|\\.|[^"'\\)])*\)|{_CSS_STRING}"""
+
+
+def _minify_css(css: str) -> str:
+    # Match literals first so comment delimiters inside them remain data.
+    css = re.sub(rf"({_CSS_LITERAL})|/\*.*?\*/", lambda m: m[1] or "", css, flags=re.I | re.S)
+    parts = re.split(f"({_CSS_LITERAL})", css, flags=re.I | re.S)
+    for i in range(0, len(parts), 2):
+        chunk = re.sub(r"\s+", " ", parts[i])
+        chunk = re.sub(r" *([{};,]) *", r"\1", chunk)
+        parts[i] = chunk.replace(": ", ":").replace(";}", "}")
+    return "".join(parts).strip()
+
+
 def _load_safe_extra_css(css_path: str) -> str:
     with open(css_path, "r", encoding="utf-8") as f:
-        css = f.read()
-    if ":has(" in css:
+        css = _minify_css(f.read())
+    rules = re.sub(_CSS_LITERAL, '""', css, flags=re.I | re.S)
+    if ":has(" in rules.lower():
         raise RuntimeError(f"Forbidden :has() selector in {css_path}")
-    if re.search(r"backdrop-filter\s*:\s*(?!none\b)[^;]*blur\(", css, re.IGNORECASE):
+    if re.search(r"backdrop-filter\s*:\s*(?!none\b)[^;{}]*blur\(", rules, re.I):
         raise RuntimeError(f"Forbidden live backdrop-filter blur() in {css_path}")
-    # Strip CSS comments and compact newlines cleanly for payload size
-    css = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
-    # Injected styles have no stylesheet URL to resolve sibling assets against.
-    def inline_image(match):
-        asset = os.path.join(os.path.dirname(css_path), match.group(1))
-        if os.path.islink(asset) or not os.path.isfile(asset):
-            raise RuntimeError(f"Missing or unsafe CSS asset: {asset}")
-        with open(asset, "rb") as image:
-            encoded = base64.b64encode(image.read()).decode("ascii")
-        subtype = "svg+xml" if asset.endswith(".svg") else "webp"
-        return f'url("data:image/{subtype};base64,{encoded}")'
+    if re.search(r"transition(?:-property)?\s*:[^;{}]*\b(?:filter|all)\b", rules, re.I):
+        raise RuntimeError(f"Forbidden filter or unbounded transition in {css_path}")
 
-    css = re.sub(r'url\("([\w.-]+\.(?:webp|svg))"\)', inline_image, css)
-    lines = [ln.strip() for ln in css.splitlines() if ln.strip()]
-    return " ".join(lines)
+    # Injected styles have no stylesheet URL to resolve sibling assets against.
+    cache = {}
+
+    def inline_image(match):
+        local = re.fullmatch(r'url\("([\w.-]+\.(?:webp|svg))"\)', match.group())
+        if not local:
+            return match.group()
+        asset = os.path.join(os.path.dirname(css_path), local[1])
+        if asset not in cache:
+            if os.path.islink(asset) or not os.path.isfile(asset):
+                raise RuntimeError(f"Missing or unsafe CSS asset: {asset}")
+            with open(asset, "rb") as image:
+                raw = image.read()
+            if asset.endswith(".svg"):
+                raw = _compact_svg_bytes(raw)
+            cache[asset] = base64.b64encode(raw).decode("ascii")
+        subtype = "svg+xml" if asset.endswith(".svg") else "webp"
+        return f'url("data:image/{subtype};base64,{cache[asset]}")'
+
+    return re.sub(_CSS_LITERAL, inline_image, css, flags=re.I | re.S)
 
 
 def patch_themes_json(furina_dir: str, custom_themes_path: str = "", custom_assets_dir: str = "") -> int:

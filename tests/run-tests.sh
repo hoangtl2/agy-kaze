@@ -461,63 +461,108 @@ assert_eq "true" "$(jq -r '.["1-Liz"].isOrnament' "$FTEST/themes/themes.json")" 
 assert_eq "false" "$(jq -r '.["1-Liz"] | has("extraCssFile")' "$FTEST/themes/themes.json")" "patch-no-video: resolves extraCssFile"
 jq -e '.["1-Liz"].extraCss | length > 100' "$FTEST/themes/themes.json" >/dev/null \
   && ok "patch-no-video: inlines extraCss into themes.json" || fail "patch-no-video: extraCss inline"
-if python3 - "$FTEST/themes/themes.json" "$REPO_ROOT/assets" <<'PY'
-import base64, json, sys
+if python3 -B - "$FTEST/themes/themes.json" "$REPO_ROOT" "$TMP_ROOT" <<'PY'
+import importlib.util
 from pathlib import Path
+import sys
+import xml.etree.ElementTree as ET
+
+root = Path(sys.argv[2])
+spec = importlib.util.spec_from_file_location("patch", root / "scripts/patch-furina-no-video.py")
+patch = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(patch)
+
+css = """/* remove */
+@media (max-width: 540px) {
+  .a :hover, .b :where(i) {
+    width: calc(100% - 12px);
+    content: "; { }";
+    background: url("a  /*keep*/ ; b");
+  }
+}"""
+assert patch._minify_css(css) == (
+    '@media (max-width:540px){.a :hover,.b :where(i){width:calc(100% - 12px);'
+    'content:"; { }";background:url("a  /*keep*/ ; b")}}'
+)
+assert patch._minify_css("a { content: 'a  /*b*/'; }") == "a{content:'a  /*b*/'}"
+
+raw = b"""<svg>
+    <!-- remove -->
+    <path   id="a  b"   d='M0  1' />
+</svg>"""
+compact = patch._compact_svg_bytes(raw)
+assert len(compact) < len(raw)
+assert compact == b"""<svg><path id="a  b" d='M0  1'/></svg>"""
+ET.fromstring(compact)
+sensitive = b'<svg><text><tspan>A</tspan>  <tspan>B</tspan></text></svg>'
+assert patch._compact_svg_bytes(sensitive) == sensitive
+try:
+    patch._compact_svg_bytes(b"<svg><path></svg>")
+except ET.ParseError:
+    pass
+else:
+    raise AssertionError("Malformed XML accepted")
+
+fixture = Path(sys.argv[3]) / "guard.css"
+for rule in (".a:has(b) {}", "a { backdrop-filter: blur(3px); }",
+             "a { transition: all 1s; }", "a { transition: filter 1s; }",
+             "a { transition-property: opacity, filter; }"):
+    fixture.write_text(rule)
+    try:
+        patch._load_safe_extra_css(fixture)
+    except RuntimeError as error:
+        assert "Forbidden" in str(error)
+    else:
+        raise AssertionError(rule)
+PY
+then
+  ok "patch-no-video: CSS and SVG compaction and CSS guardrails"
+else
+  fail "patch-no-video: CSS and SVG compaction and CSS guardrails"
+fi
+if python3 -B - "$FTEST/themes/themes.json" "$REPO_ROOT" <<'PY'
+import base64
+import importlib.util
+import json
+from pathlib import Path
+import re
+import sys
+
+root = Path(sys.argv[2])
+spec = importlib.util.spec_from_file_location("patch", root / "scripts/patch-furina-no-video.py")
+patch = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(patch)
 themes = json.loads(Path(sys.argv[1]).read_text())
-for preset in ("Itachi", "1-Liz"):
-    asset = Path(sys.argv[2]) / (preset.lower() + "-greeting.svg")
-    encoded = base64.b64encode(asset.read_bytes()).decode("ascii")
-    assert themes[preset]["extraCss"].count(f'url("data:image/svg+xml;base64,{encoded}")') == 1
+liz = themes["1-Liz"]
+assert liz["sidebarBlur"] == liz["headerBlur"] == "0px"
+for preset, assets in {
+    "Itachi": "rim.svg amaterasu.svg mangekyo.svg crow-rig.webp susanoo-aura.svg susanoo.webp",
+    "1-Liz": "wave.svg tiara.svg lids.svg crest.svg mascot.webp",
+}.items():
+    for field, suffix in (("extraCss", "extra"), ("composerCss", "composer")):
+        source = root / "assets" / f"{preset.lower()}-{suffix}.css"
+        raw_css = source.read_text()
+        actual = themes[preset][field]
+        names = re.findall(r'url\("([\w.-]+\.(?:webp|svg))"\)', raw_css)
+        required = ["greeting.svg"] if suffix == "extra" else assets.split()
+        for name in required:
+            assert names.count(f"{preset.lower()}-{name}") == 1, name
+        baseline = raw_css
+        for name in set(names):
+            raw = (source.parent / name).read_bytes()
+            subtype = "svg+xml" if name.endswith(".svg") else "webp"
+            expected = patch._compact_svg_bytes(raw) if name.endswith(".svg") else raw
+            prefix = f'url("data:image/{subtype};base64,'
+            url = prefix + base64.b64encode(expected).decode() + '")'
+            assert actual.count(url) == names.count(name), (preset, field, name)
+            original = prefix + base64.b64encode(raw).decode() + '")'
+            baseline = baseline.replace(f'url("{name}")', original)
+        assert len(actual.encode()) < len(baseline.encode()), (preset, field)
 PY
 then
-  ok "patch-no-video: both greeting SVGs inlined once in extraCss"
+  ok "patch-no-video: both themes shrink each CSS field with compact SVGs and exact WebPs"
 else
-  fail "patch-no-video: greeting inlining"
-fi
-if python3 - "$FTEST/themes/themes.json" "$REPO_ROOT/assets/itachi-rim.svg" "$REPO_ROOT/assets/itachi-amaterasu.svg" "$REPO_ROOT/assets/itachi-mangekyo.svg" "$REPO_ROOT/assets/itachi-crow-rig.webp" "$REPO_ROOT/assets/itachi-susanoo-aura.svg" "$REPO_ROOT/assets/itachi-susanoo.webp" <<'PY'
-import base64
-import json
-from pathlib import Path
-import sys
-
-composer = json.loads(Path(sys.argv[1]).read_text())["Itachi"]["composerCss"]
-missing = []
-for asset in map(Path, sys.argv[2:]):
-    subtype = {".svg": "svg+xml", ".webp": "webp"}[asset.suffix]
-    encoded = base64.b64encode(asset.read_bytes()).decode("ascii")
-    if composer.count(f'url("data:image/{subtype};base64,{encoded}")') != 1:
-        missing.append(asset.name)
-if missing:
-    sys.exit(f"Missing inlined assets: {missing}")
-PY
-then
-  ok "patch-no-video: inlines Itachi SVGs and WebP assets once each into composerCss"
-else
-  fail "patch-no-video: Itachi asset inlining"
-fi
-if python3 - "$FTEST/themes/themes.json" "$REPO_ROOT"/assets/1-liz-{wave,tiara,lids,crest}.svg "$REPO_ROOT/assets/1-liz-mascot.webp" <<'PY'
-import base64
-import json
-from pathlib import Path
-import sys
-
-composer = json.loads(Path(sys.argv[1]).read_text())["1-Liz"]["composerCss"]
-theme = json.loads(Path(sys.argv[1]).read_text())["1-Liz"]
-assert theme["sidebarBlur"] == theme["headerBlur"] == "0px"
-missing = []
-for asset in map(Path, sys.argv[2:]):
-    subtype = {".svg": "svg+xml", ".webp": "webp"}[asset.suffix]
-    encoded = base64.b64encode(asset.read_bytes()).decode("ascii")
-    if composer.count(f'url("data:image/{subtype};base64,{encoded}")') != 1:
-        missing.append(asset.name)
-if missing:
-    sys.exit(f"Missing inlined assets: {missing}")
-PY
-then
-  ok "patch-no-video: inlines 1-Liz SVGs and WebP assets once each into composerCss"
-else
-  fail "patch-no-video: 1-Liz asset inlining"
+  fail "patch-no-video: theme CSS size or inlined assets"
 fi
 assert_eq "" "$(jq -r '.["1-Liz"].wallpaperVideo' "$FTEST/themes/themes.json")" "patch-no-video: 1-Liz has empty wallpaperVideo"
 assert_eq "" "$(jq -r '.["Gemini-chan Live"].wallpaperVideo' "$FTEST/themes/themes.json")" "patch-no-video: clears wallpaperVideo"
