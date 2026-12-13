@@ -1,7 +1,7 @@
 /* This sheet follows the selected bubble even when the reading preset changes. */
 .agy-user-bubble-frame {
   padding: 1px !important;
-  border-radius: 14px 14px 5px 14px !important;
+  border-radius: 14px 14px 5px !important;
   box-shadow: 0 3px 12px #100b0e66 !important;
 }
 
@@ -15,7 +15,7 @@
 
 .agy-user-bubble {
   padding: 8px 16px 8px 35px !important;
-  border-radius: 13px 13px 4px 13px !important;
+  border-radius: 13px 13px 4px !important;
 }
 
 /* Mount the eye on the rim, within the host's 16px top margin. */
@@ -635,12 +635,14 @@
     from { transform: rotate(-360deg); }
     to { transform: rotate(0deg); }
   }
-  .surface-composer[data-bunshin] .surface-composer-card::after {
+  .surface-composer:is([data-bunshin], [data-susanoo]) .surface-composer-card::after {
     content: "";
     position: absolute;
     inset: 0;
     pointer-events: none;
     border-radius: inherit;
+  }
+  .surface-composer[data-bunshin] .surface-composer-card::after {
     box-shadow: inset 0 0 0 1px #f64868, inset 0 0 10px #9a15353d;
     animation: itachi-rim-light 640ms ease-out 100ms both;
   }
@@ -818,11 +820,6 @@
     animation: itachi-rim-turn 760ms var(--itachi-ease-out) 60ms;
   }
   .surface-composer[data-susanoo] .surface-composer-card::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    border-radius: inherit;
     box-shadow: inset 0 0 0 1.5px #ff8547, inset 0 0 14px #e8461c55;
     animation: itachi-susanoo-rim 1300ms ease-out 60ms both;
   }
@@ -830,9 +827,7 @@
     0%, 100% { opacity: 0; }
     18%, 55% { opacity: .95; }
   }
-}
 
-@media (prefers-reduced-motion: no-preference) {
   .itachi-send, .itachi-done {
     position: absolute;
     pointer-events: none;

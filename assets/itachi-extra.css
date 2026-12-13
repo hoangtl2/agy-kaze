@@ -59,8 +59,9 @@
   font: .9rem/1.5 ui-monospace, monospace;
   background: #141317 !important;
   border: 1px solid #4f4149 !important;
-  border-top: 2px solid #875361 !important;
+  border-top: 2px solid #a02c43 !important;
   border-radius: 4px 9px 4px 4px !important;
+  box-shadow: inset 3px 0 #a02c4366;
 }
 
 .agy-shell [data-testid="agent-response"] hr {
@@ -153,10 +154,6 @@
   margin: 0 auto 8px;
   pointer-events: none;
   background: url("itachi-greeting.svg") center / contain no-repeat;
-}
-.agy-shell [data-testid="agent-response"] pre {
-  border-top-color: #a02c43 !important;
-  box-shadow: inset 3px 0 #a02c4366;
 }
 .agy-shell [data-testid="agent-response"] pre:is(:hover, :focus-visible, :focus-within) {
   border-top-color: #ff6775 !important;

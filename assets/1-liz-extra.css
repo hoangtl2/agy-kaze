@@ -65,10 +65,11 @@
   font: .9rem/1.5 ui-monospace, monospace;
   background:
     linear-gradient(90deg, #814459, #a68b73 50%, #75688e) center top / 100% 1px no-repeat padding-box,
-    linear-gradient(160deg, rgba(16, 15, 36, 0.90) 0%, rgba(9, 11, 26, 0.94) 100%) padding-box !important;
+    linear-gradient(160deg, rgba(16, 15, 36, 0.90), rgba(9, 11, 26, 0.94)) padding-box !important;
   border: 1px solid rgba(189, 171, 230, 0.24) !important;
   border-radius: 6px 12px 10px 10px !important;
-  box-shadow: inset 0 1px 0 rgba(255, 240, 204, 0.10), 0 4px 14px rgba(8, 6, 22, 0.30) !important;
+  border-top-color: #e36784 !important;
+  box-shadow: inset 3px 0 #e3678466, inset 0 1px 0 rgba(255, 240, 204, 0.10), 0 4px 14px rgba(8, 6, 22, 0.30) !important;
 }
 
 .agy-shell [data-testid="agent-response"] blockquote {
@@ -114,7 +115,7 @@
 }
 
 .agy-button-custom.border.border-border {
-  background: linear-gradient(135deg, rgba(64, 22, 46, 0.72) 0%, rgba(30, 22, 60, 0.72) 100%) !important;
+  background: linear-gradient(135deg, rgba(64, 22, 46, 0.72), rgba(30, 22, 60, 0.72)) !important;
   border-color: rgba(246, 207, 155, 0.38) !important;
   box-shadow: 0 3px 10px rgba(0, 0, 0, .28) !important;
 }
@@ -185,10 +186,6 @@
   margin: 0 auto 8px;
   pointer-events: none;
   background: url("1-liz-greeting.svg") center / contain no-repeat;
-}
-.agy-shell [data-testid="agent-response"] pre {
-  border-top-color: #e36784 !important;
-  box-shadow: inset 3px 0 #e3678466, inset 0 1px 0 rgba(255, 240, 204, 0.10), 0 4px 14px rgba(8, 6, 22, 0.30) !important;
 }
 .agy-shell [data-testid="agent-response"] pre:is(:hover, :focus-visible, :focus-within) {
   border-top-color: #ffe2ad !important;
