@@ -2,7 +2,7 @@
 function mountLizStageRig(root = document) {
   const motion = matchMedia('(prefers-reduced-motion: no-preference)');
   const doc = root.ownerDocument || root;
-  const isHidden = () => Boolean(doc?.hidden);
+  const isHidden = () => !!doc?.hidden;
   const canAnimate = () => motion.matches && !isHidden();
   const hosts = new Map();
   const stages = new Map();
@@ -84,10 +84,11 @@ function mountLizStageRig(root = document) {
   }
 
   function clearShow(entry) {
+    if (!entry.show) return;
     clearTimeout(entry.end);
     entry.show?.remove();
     entry.show = null;
-    delete entry.effect;
+    entry.effect = undefined;
     delete entry.cat.dataset.effect;
   }
 
@@ -118,6 +119,7 @@ function mountLizStageRig(root = document) {
     }
 
     function cancelPress() {
+      if (!start) return;
       clearTimeout(charge);
       clearTimeout(hold);
       start = null;

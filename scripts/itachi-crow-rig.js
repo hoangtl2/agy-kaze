@@ -3,7 +3,7 @@ function mountItachiCrowRig(root = document) {
   const hosts = new Map();
   const motion = matchMedia('(prefers-reduced-motion: no-preference)');
   const doc = root.ownerDocument || root;
-  const isHidden = () => Boolean(doc?.hidden);
+  const isHidden = () => !!doc?.hidden;
   const canAnimate = () => motion.matches && !isHidden();
   const selector = '.ag-cs-crab';
   const parts = ['tail', 'far', 'feet', 'body', 'head', 'eye', 'lid', 'tips', 'wing', 'cover', 'feather'].map(name => 'crow-' + name);
@@ -86,6 +86,7 @@ function mountItachiCrowRig(root = document) {
   }
 
   function endResonance(entry) {
+    if (!entry.resonating) return;
     clearTimeout(entry.resonanceTimer);
     entry.resonating = false;
     const composer = entry.composer;
@@ -95,6 +96,7 @@ function mountItachiCrowRig(root = document) {
   }
 
   function endSusanooResonance(entry) {
+    if (!entry.susanooResonating) return;
     clearTimeout(entry.susanooResonanceTimer);
     entry.susanooResonating = false;
     const composer = entry.composer;
@@ -104,6 +106,7 @@ function mountItachiCrowRig(root = document) {
   }
 
   function cancelCharge(entry) {
+    if (!entry.holding) return;
     clearTimeout(entry.chargeDelayTimer);
     clearTimeout(entry.holdTimer);
     entry.holding = false;
@@ -114,6 +117,7 @@ function mountItachiCrowRig(root = document) {
   }
 
   function clearSusanoo(entry) {
+    if (!entry.susanoo) return;
     endSusanooResonance(entry);
     clearTimeout(entry.susanooTimer);
     entry.susanoo?.remove();
@@ -144,6 +148,7 @@ function mountItachiCrowRig(root = document) {
   }
 
   function endSurge(entry) {
+    if (!entry.surge) return;
     clearTimeout(entry.surgeTimer);
     entry.surge?.remove();
     entry.surge = null;
@@ -155,6 +160,7 @@ function mountItachiCrowRig(root = document) {
   }
 
   function endBurst(entry) {
+    if (!entry.burst) return;
     endResonance(entry);
     clearTimeout(entry.bunshinTimer);
     entry.burst?.remove();
@@ -166,9 +172,11 @@ function mountItachiCrowRig(root = document) {
   // Only a new cast or teardown owns the press. An older aura may expire mid-hold.
   function resetCast(host, entry) {
     cancelCharge(entry);
-    clearTimeout(entry.mangekyoTimer);
-    delete entry.mangekyo.dataset.active;
-    delete entry.rig.dataset.cast;
+    if (entry.mangekyo.dataset.active) {
+      clearTimeout(entry.mangekyoTimer);
+      delete entry.mangekyo.dataset.active;
+      delete entry.rig.dataset.cast;
+    }
     clearBunshin(entry);
     clearSusanoo(entry);
     cues.cancel(host, entry.composer);
