@@ -19,7 +19,11 @@ while [ "$#" -gt 0 ]; do
     --yes|-y) AUTO_YES=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
     -h|--help) usage; exit 0 ;;
-    *) die "Tham số không hợp lệ: $1" ;;
+    *)
+      log_err "Tham số không hợp lệ: $1"
+      usage >&2
+      exit 2
+      ;;
   esac
 done
 
@@ -70,7 +74,9 @@ recover_pending_tx() {
 
   log_info "Kế hoạch phục hồi pending: txId=$tx_id, op=$op"
   if [[ -z "$tx_id" || "$tx_id" = */* || "$tx_id" = . || "$tx_id" = .. || -z "$op" ]] ||
-     ! jq -e --arg tx "$tx_id" --arg op "$op" '.txId == $tx and .op == $op' "$tx_dir/manifest.json" >/dev/null 2>&1; then
+     [[ -L "$tx_dir" || -L "$tx_dir/manifest.json" || ! -f "$tx_dir/manifest.json" ]] ||
+     ! jq -es --arg tx "$tx_id" --arg op "$op" \
+       'length == 1 and (.[0] | type) == "object" and .[0].txId == $tx and .[0].op == $op' "$tx_dir/manifest.json" >/dev/null 2>&1; then
     log_err "Không tìm thấy snapshot hợp lệ cho $tx_id. Giữ giao dịch pending để phục hồi."
     log_hint "Khôi phục snapshot gốc tại $tx_dir (gồm manifest.json) rồi chạy lại ./rollback.sh."
     exit 1
@@ -158,6 +164,12 @@ if [ ! -f "$AGY_STATE_FILE" ]; then
   exit 0
 fi
 
+if ! jq -es 'length == 1 and (.[0] | type) == "object"' "$AGY_STATE_FILE" >/dev/null 2>&1; then
+  log_err "state.json không hợp lệ. Không thể quay lui."
+  log_hint "./status.sh"
+  exit 1
+fi
+
 PENDING_VAL="$(jq -c '.pending' "$AGY_STATE_FILE")"
 if [ "$PENDING_VAL" != "null" ]; then
   recover_pending_tx
@@ -178,20 +190,31 @@ fi
 
 CUR_ID="$(jq -r '.active.releaseId' "$AGY_STATE_FILE")"
 PREV_ID="$(jq -r '.previous.releaseId' "$AGY_STATE_FILE")"
-PREV_FC="$(jq -r '.previous.furinaBuildId // .previous.furinaCommit' "$AGY_STATE_FILE")"
+PREV_FC="$(jq -r '(.previous.furinaBuildId // .previous.furinaCommit) | strings' "$AGY_STATE_FILE")"
 PREV_SV="$(jq -r '.previous.studioVersion' "$AGY_STATE_FILE")"
 PREV_SC="$(jq -r '.previous.studioCommit' "$AGY_STATE_FILE")"
-PREV_SRD="$(jq -r '.previous.studioReleaseDir' "$AGY_STATE_FILE")"
+PREV_SRD="$(jq -r '.previous.studioReleaseDir | strings' "$AGY_STATE_FILE")"
 PREV_HASH="$(jq -r '.previous.deployedHash' "$AGY_STATE_FILE")"
-
-PREV_FURINA_DIR="$AGY_FURINA_RELEASES/$PREV_FC"
-PREV_STUDIO_DIR="$AGY_DATA_DIR/$PREV_SRD"
 
 previous_error() {
   log_err "$1"
-  log_hint "Khôi phục artifact gốc của $PREV_ID từ bản sao lưu vào $2 rồi kiểm tra lại bằng ./rollback.sh --dry-run."
+  if [ "$#" -eq 1 ]; then
+    log_hint "./status.sh"
+  else
+    log_hint "Khôi phục artifact gốc của $PREV_ID từ bản sao lưu vào $2 rồi kiểm tra lại bằng ./rollback.sh --dry-run."
+  fi
   exit 1
 }
+
+if [[ -z "$PREV_FC" || "$PREV_FC" == /* || "/$PREV_FC/" == */../* ]]; then
+  previous_error "Đường dẫn Furina của previous không hợp lệ."
+fi
+if [[ -z "$PREV_SRD" || "$PREV_SRD" == /* || "/$PREV_SRD/" == */../* ]]; then
+  previous_error "Đường dẫn Studio của previous không hợp lệ."
+fi
+
+PREV_FURINA_DIR="$AGY_FURINA_RELEASES/$PREV_FC"
+PREV_STUDIO_DIR="$AGY_DATA_DIR/$PREV_SRD"
 
 printf 'Quay lui phiên bản: %s -> %s\n' "$CUR_ID" "$PREV_ID"
 daemon="$PREV_FURINA_DIR/target/release/agy-theme-daemon"

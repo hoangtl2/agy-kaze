@@ -87,7 +87,7 @@ NEW_FEATURES_CREATED: 4/4
 
 ## Round 14 — Gia cố Sâu Lifecycle CLI (`setup.sh`, `update.sh`, `rollback.sh`, `uninstall.sh`) & Desktop Parser
 - [x] DONE **R14.1**: Harden `setup.sh` & `update.sh` CLI argument validation (`-h`/`--help`, unknown flag exit 2, `--save-pin` validation, actionable hints) + isolated tests in `tests/run-tests.sh`
-- [ ] **R14.2**: Harden `rollback.sh` & `uninstall.sh` edge cases (corrupted `manifest.json`, missing `tx` backup dir, unknown flags exit 2, actionable hints) + isolated tests in `tests/run-tests.sh`
+- [x] DONE **R14.2**: Harden `rollback.sh` & `uninstall.sh` edge cases (corrupted `manifest.json`, missing `tx` backup dir, unknown flags exit 2, actionable hints) + isolated tests in `tests/run-tests.sh`
 - [ ] **R14.3**: Harden `scripts/pin-linux-desktop.py` edge cases (multiple `[Desktop Action]` groups, escaped quotes/spaces in `Exec=`, missing trailing newline, strict `--dry-run` immutability) + unit tests in `tests/run-tests.sh`
 
 ## Round 15 — Tối ưu Sâu Runtime Memory/CPU, Benchmark Stress & Accessibility Polish
@@ -143,3 +143,4 @@ NEW_FEATURES_CREATED: 4/4
 - Completed **R13.2**: Added offline `Tương phản cao` (`prefers-contrast: more`) simulator with URL persistence & preset-specific palettes, cached telemetry element + unchanged-text skip, and composition-safe Enter handling in `docs/preview.html` + static checks (`195 passed, 0 failed`).
 - Completed **R13.3**: Deduplicated overlay declarations, consolidated compatible motion blocks, and compacted exact keyframe stops in `assets/1-liz-composer.css` & `assets/itachi-composer.css` (1,329 normalized selector/property entries verified 100% identical, total inlined CSS 206,272 B -> 205,994 B, -278 B; `195 passed, 0 failed`). Round 13 complete!
 - Completed **R14.1**: Standardized CLI argument validation (exit 2 + usage on stderr, `--save-pin` requires `--latest`) and added read-only malformed `state.json` & pending-tx diagnostics with actionable `./rollback.sh` hints to `setup.sh` & `update.sh` + isolated fingerprint-checked tests (`195 passed, 0 failed`).
+- Completed **R14.2**: Hardened `rollback.sh` & `uninstall.sh` (exit-2 usage on unknown flags, single-object `jq -es` validation of `state.json`/baseline `manifest.json`/tx `manifest.json`, symlink snapshot rejection, and `..`/absolute path traversal guards on `previous` release paths) + isolated read-only tests (`195 passed, 0 failed`).

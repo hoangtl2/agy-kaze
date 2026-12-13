@@ -21,14 +21,18 @@ while [ "$#" -gt 0 ]; do
     --purge) PURGE=1; shift ;;
     --yes|-y) AUTO_YES=1; shift ;;
     -h|--help) usage; exit 0 ;;
-    *) die "Tham số không hợp lệ: $1" ;;
+    *)
+      log_err "Tham số không hợp lệ: $1"
+      usage >&2
+      exit 2
+      ;;
   esac
 done
 
 if [ "$DRY_RUN" -eq 1 ]; then
   init_preview_paths
   log_info "[dry-run] Không thay đổi file, lockfile hay systemd."
-  if [ -f "$AGY_STATE_FILE" ] && ! jq -e '.pending == null' "$AGY_STATE_FILE" >/dev/null; then
+  if [ -f "$AGY_STATE_FILE" ] && ! jq -es 'length == 1 and (.[0] | type) == "object" and .[0].pending == null' "$AGY_STATE_FILE" >/dev/null 2>&1; then
     log_err "Giao dịch còn pending hoặc state.json không hợp lệ."
     log_hint "./rollback.sh"
     exit 1
@@ -45,6 +49,18 @@ if [ ! -f "$AGY_STATE_FILE" ]; then
   fi
 elif [ "$DRY_RUN" -eq 0 ]; then
   check_host_closed
+fi
+
+MANIFEST="$AGY_BASELINE_DIR/manifest.json"
+if [ ! -f "$MANIFEST" ]; then
+  log_err "Thiếu baseline để khôi phục bản cài trước."
+  log_hint "Khôi phục $AGY_BASELINE_DIR từ bản sao lưu rồi chạy lại ./uninstall.sh."
+  exit 1
+fi
+if ! jq -es 'length == 1 and (.[0] | type) == "object"' "$MANIFEST" >/dev/null 2>&1; then
+  log_err "manifest.json của baseline không hợp lệ."
+  log_hint "Khôi phục $AGY_BASELINE_DIR từ bản sao lưu rồi chạy lại ./uninstall.sh."
+  exit 1
 fi
 
 if [ "$PURGE" -eq 1 ]; then
@@ -72,12 +88,6 @@ fi
 OWN_UNIT="$(jq -r '.ownership.unit == true' "$AGY_STATE_FILE")"
 OWN_PLUGIN="$(jq -r '.ownership.plugin == true' "$AGY_STATE_FILE")"
 OWN_DESKTOP="$(jq -r '.ownership.desktop == true' "$AGY_STATE_FILE")"
-MANIFEST="$AGY_BASELINE_DIR/manifest.json"
-if [ ! -f "$MANIFEST" ]; then
-  log_err "Thiếu baseline để khôi phục bản cài trước."
-  log_hint "Khôi phục $AGY_BASELINE_DIR từ bản sao lưu rồi chạy lại ./uninstall.sh."
-  exit 1
-fi
 
 restore_unit_available() {
   [ -f "$MANIFEST" ] && [ "$(jq -r '.serviceBefore.exists // false' "$MANIFEST")" = true ] &&

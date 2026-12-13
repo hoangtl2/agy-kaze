@@ -1022,7 +1022,7 @@ test_transactions() (
     before="$(fingerprint)"
     output="$("$REPO_ROOT/$script" --dry-run "${args[@]}" </dev/null 2>&1)" || rc=$?
     if [ "$rc" != "$expected" ] || [ "$before" != "$(fingerprint)" ] ||
-       [[ "$output" == *"jq: "* || "$output" == *"parse error:"* ]]; then
+       [[ "$output" == *"jq:"* || "$output" == *"parse error:"* ]]; then
       printf 'Preview failed or mutated files (%s, rc=%s): %s\n' "$script" "$rc" "$output" >&2
       return 1
     fi
@@ -1032,8 +1032,11 @@ test_transactions() (
   }
 
   local script flag rc before
-  for script in setup.sh update.sh; do
+  for script in setup.sh update.sh rollback.sh uninstall.sh; do
     for flag in -h --help --bogus --save-pin; do
+      if [[ "$flag" == --save-pin && ( "$script" == rollback.sh || "$script" == uninstall.sh ) ]]; then
+        continue
+      fi
       before="$(fingerprint)"
       rc=0
       "$REPO_ROOT/$script" "$flag" </dev/null >"$TMP_ROOT/cli.out" 2>"$TMP_ROOT/cli.err" || rc=$?
@@ -1055,7 +1058,7 @@ test_transactions() (
       esac
     done
   done
-  ok "setup and update: help and invalid arguments use correct streams and exit codes"
+  ok "setup, update, rollback and uninstall: help and invalid arguments use correct streams and exit codes"
 
   # Trap fallback runtime resolution before it can create anything in /tmp.
   unset XDG_RUNTIME_DIR
@@ -1103,12 +1106,20 @@ test_transactions() (
     for script in setup.sh update.sh; do
       preview 0 "$script" "Pending tx: interrupted" "Gợi ý: ./rollback.sh" || exit 1
     done
-    for invalid_state in '{broken' '' '[]' '{} {}'; do
+    for invalid_state in '{broken' '' '[]' '{}{}'; do
       printf '%s' "$invalid_state" > "$AGY_STATE_FILE"
-      for script in setup.sh update.sh; do
+      preview 1 rollback.sh "state.json không hợp lệ" "Gợi ý: ./status.sh" || exit 1
+      for script in setup.sh update.sh uninstall.sh; do
         preview 1 "$script" "state.json không hợp lệ" "Gợi ý: ./rollback.sh" || exit 1
       done
     done
+    echo '{}' > "$AGY_STATE_FILE"
+    for invalid_manifest in '{broken' '' '[]' '{}{}'; do
+      printf '%s' "$invalid_manifest" > "$AGY_BASELINE_DIR/manifest.json"
+      preview 1 uninstall.sh "manifest.json của baseline không hợp lệ" "Gợi ý" || exit 1
+    done
+    echo '{}' > "$AGY_BASELINE_DIR/manifest.json"
+    ok "rollback and uninstall: malformed state and baseline previews are read-only"
     rm "$AGY_STATE_FILE"
     preview 0 uninstall.sh --purge "  - $AGY_DATA_DIR" || exit 1
   ) || return 1
@@ -1137,7 +1148,21 @@ test_transactions() (
     grep -q WARN "$TMP_ROOT/gc.warn" && [ "$before" = "$(fingerprint)" ] || return 1
   done
   preview 1 rollback.sh "txId=old" "snapshot" "Gợi ý" || return 1
-  echo '{"txId":"old","op":"update"}' > "$tx/old/manifest.json"
+  for invalid in '{broken' '' '[]' '{}{"txId":"old","op":"update"}'; do
+    printf '%s' "$invalid" > "$tx/old/manifest.json"
+    preview 1 rollback.sh "txId=old" "snapshot" "Gợi ý" || return 1
+  done
+  echo '{"pending":{"txId":"missing","op":"update"}}' > "$AGY_STATE_FILE"
+  preview 1 rollback.sh "txId=missing" "snapshot" "Gợi ý" || return 1
+  echo '{"pending":{"txId":"link","op":"update"}}' > "$AGY_STATE_FILE"
+  echo '{"txId":"link","op":"update"}' > "$tx/old/manifest.json"
+  preview 1 rollback.sh "txId=link" "snapshot" "Gợi ý" || return 1
+  echo '{"pending":{"txId":"old","op":"update"}}' > "$AGY_STATE_FILE"
+  echo '{"txId":"old","op":"update"}' > "$tx/old/original"
+  ln -sf original "$tx/old/manifest.json"
+  preview 1 rollback.sh "txId=old" "snapshot" "Gợi ý" || return 1
+  mv -f "$tx/old/original" "$tx/old/manifest.json"
+  ok "rollback: missing, corrupt and symlinked snapshots rejected without writes"
   preview 0 rollback.sh "txId=old" "op=update" "Snapshot hợp lệ" || return 1
   touch -d @100 "$tx/old"
 
@@ -1165,6 +1190,15 @@ test_transactions() (
   touch "$f/b/target/release/agy-theme-daemon"
   chmod +x "$f/b/target/release/agy-theme-daemon"
   preview 0 rollback.sh "A -> B" "deployedHash hợp lệ" || return 1
+  cp "$AGY_STATE_FILE" "$TMP_ROOT/valid-previous.json"
+  for invalid in '' '/absolute' 'studio/releases/../releases/previous'; do
+    jq --arg path "$invalid" '.previous.studioReleaseDir = $path' "$TMP_ROOT/valid-previous.json" > "$AGY_STATE_FILE"
+    preview 1 rollback.sh "Đường dẫn Studio" "Gợi ý" || return 1
+    jq --arg path "$invalid" '.previous.furinaBuildId = $path' "$TMP_ROOT/valid-previous.json" > "$AGY_STATE_FILE"
+    preview 1 rollback.sh "Đường dẫn Furina" "Gợi ý" || return 1
+  done
+  cp "$TMP_ROOT/valid-previous.json" "$AGY_STATE_FILE"
+  ok "rollback: unsafe previous release paths rejected without writes"
   echo changed >> "$s/previous/plugin.json"
   preview 1 rollback.sh "checksum" "Gợi ý" || return 1
   rm "$s/previous/plugin.json"
