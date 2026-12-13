@@ -7,10 +7,22 @@ function mountItachiCrowRig(root = document) {
   const canAnimate = () => motion.matches && !isHidden();
   const selector = '.ag-cs-crab';
   const parts = ['tail', 'far', 'feet', 'body', 'head', 'eye', 'lid', 'tips', 'wing', 'cover', 'feather'];
+  const accentPoses = new Set(['happy', 'error', 'tickle', 'idle-wave']);
+  const burningParts = ['glow', 'plasma', 'fronts', 'core', 'embers', 'sparks'];
+  const susanooParts = ['shadow', 'glow', 'flames', 'avatar', 'ribs', 'slash', 'magatama', 'shock', 'sparks', 'sparks-b'];
+  const bunshinDirs = ['distant-left', 'distant-right', 'left', 'up', 'right'];
+  const bunshinParts = ['tail', 'body', 'head', 'wing'];
+  const endEventTypes = ['pointerup', 'pointercancel', 'pointerleave'];
+  const internalClassRe = /^(?:itachi-|bunshin-|susanoo-|ash-|crow-)/;
+
+  function hasHost(predicate) {
+    for (const entry of hosts.values()) if (predicate(entry)) return true;
+    return false;
+  }
 
   // The rim resonance ends before the last clone or aura disappears.
   const cues = mountComposerCues(root, {get matches() { return canAnimate(); }}, 'itachi', frame =>
-    [...hosts.values()].some(entry => entry.composer === frame &&
+    hasHost(entry => entry.composer === frame &&
       (entry.rig.dataset.bunshin || entry.rig.dataset.susanoo)));
 
   function syncFlame(flame) {
@@ -22,7 +34,7 @@ function mountItachiCrowRig(root = document) {
       if (entry.state === 'thinking') mode = 'smolder';
       if (entry.state === 'typing' && mode === 'off') mode = 'stoke';
     }
-    flame.dataset.flame = mode;
+    if (flame.dataset.flame !== mode) flame.dataset.flame = mode;
   }
 
   function setPose(host, entry) {
@@ -66,7 +78,7 @@ function mountItachiCrowRig(root = document) {
       entry.timer = setTimeout(() => beat('inhale', 2400, () => {
         entry.rig.dataset.beat = 'exhale';
       }), 32);
-    } else if (['happy', 'error', 'tickle', 'idle-wave'].includes(state)) {
+    } else if (accentPoses.has(state)) {
       beat('accent', state === 'happy' ? 225 : 155, () => {
         entry.rig.dataset.beat = 'settle';
       });
@@ -77,7 +89,7 @@ function mountItachiCrowRig(root = document) {
     clearTimeout(entry.resonanceTimer);
     entry.resonating = false;
     const composer = entry.composer;
-    if (composer?.dataset && ![...hosts.values()].some(other => other.composer === composer && other.resonating)) {
+    if (composer?.dataset && !hasHost(other => other.composer === composer && other.resonating)) {
       delete composer.dataset.bunshin;
     }
   }
@@ -86,7 +98,7 @@ function mountItachiCrowRig(root = document) {
     clearTimeout(entry.susanooResonanceTimer);
     entry.susanooResonating = false;
     const composer = entry.composer;
-    if (composer?.dataset && ![...hosts.values()].some(other => other.composer === composer && other.susanooResonating)) {
+    if (composer?.dataset && !hasHost(other => other.composer === composer && other.susanooResonating)) {
       delete composer.dataset.susanoo;
     }
   }
@@ -113,7 +125,7 @@ function mountItachiCrowRig(root = document) {
   function burningLayers(className) {
     const group = document.createElement('span');
     group.className = className;
-    for (const part of ['glow', 'plasma', 'fronts', 'core', 'embers', 'sparks']) {
+    for (const part of burningParts) {
       const layer = document.createElement('span');
       layer.className = 'ash-' + part;
       if (part === 'fronts') {
@@ -175,7 +187,7 @@ function mountItachiCrowRig(root = document) {
     const susanoo = document.createElement('span');
     susanoo.className = 'itachi-susanoo';
     susanoo.setAttribute('aria-hidden', 'true');
-    for (const part of ['shadow', 'glow', 'flames', 'avatar', 'ribs', 'slash', 'magatama', 'shock', 'sparks', 'sparks-b']) {
+    for (const part of susanooParts) {
       const layer = document.createElement('span');
       layer.className = 'susanoo-' + part;
       if (part === 'flames') {
@@ -216,11 +228,11 @@ function mountItachiCrowRig(root = document) {
     const burst = document.createElement('span');
     burst.className = 'itachi-bunshin';
     burst.setAttribute('aria-hidden', 'true');
-    for (const direction of ['distant-left', 'distant-right', 'left', 'up', 'right']) {
+    for (const direction of bunshinDirs) {
       const clone = document.createElement('span');
       clone.className = 'bunshin-clone';
       clone.dataset.flight = direction;
-      for (const part of ['tail', 'body', 'head', 'wing']) {
+      for (const part of bunshinParts) {
         const layer = document.createElement('span');
         layer.className = 'crow-' + part;
         clone.append(layer);
@@ -352,7 +364,7 @@ function mountItachiCrowRig(root = document) {
       paired = false;
       lastClick = -Infinity;
     };
-    entry.endHandlers = ['pointerup', 'pointercancel', 'pointerleave'].map(type => {
+    entry.endHandlers = endEventTypes.map(type => {
       const handler = event => {
         if (differentPointer(event)) return;
         cancelCharge(entry);
@@ -376,7 +388,7 @@ function mountItachiCrowRig(root = document) {
     clearTimeout(entry.blinkTimer);
     hosts.delete(host);
     if (entry.flame) {
-      if ([...hosts.values()].some(other => other.flame === entry.flame)) syncFlame(entry.flame);
+      if (hasHost(other => other.flame === entry.flame)) syncFlame(entry.flame);
       else entry.flame.remove();
     }
     for (const [type, handler] of entry.endHandlers) {
@@ -393,20 +405,22 @@ function mountItachiCrowRig(root = document) {
 
   function discover(node) {
     if (node.nodeType !== 1) return;
-    if (typeof node.className === 'string' && /^(?:itachi-|bunshin-|susanoo-|ash-|crow-)/.test(node.className)) return;
+    if (typeof node.className === 'string' && internalClassRe.test(node.className)) return;
     if (!root.contains(node) || node.closest('.itachi-crow')) return;
     if (node.matches(selector)) attach(node);
     else if (node.childElementCount) node.querySelectorAll(selector).forEach(attach);
   }
 
   const observer = new MutationObserver(records => {
-    if (records.some(record => record.type === 'childList')) {
+    for (const record of records) {
+      if (record.type !== 'childList') continue;
       for (const [host, entry] of hosts) {
         if (!root.contains(host) || entry.rig.parentNode !== host || host.closest('.surface-composer') !== entry.composer) {
           detach(host, entry);
           if (root.contains(host)) attach(host);
         }
       }
+      break;
     }
     for (const record of records) {
       if (record.type === 'childList') record.addedNodes.forEach(discover);
