@@ -107,6 +107,7 @@
 
 /* Footlights stay within the empty top padding, clear of the toolbar. */
 .liz-stage {
+  contain: layout style;
   position: absolute;
   inset: 0 4% auto;
   height: 13px;
@@ -135,6 +136,25 @@
 .agy-shell .ag-cs-crab { --liz-size: 68px }
 @container agy-composer (max-width: 540px) {
   .agy-shell .ag-cs-crab { --liz-size: 56px }
+  :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > [data-testid="input-box-bottom-toolbar"],
+  :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] { max-width: calc(100% - 120px) }
+}
+@container agy-composer (max-width: 400px) {
+  .agy-shell .ag-cs-crab { --liz-size: 48px }
+  :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > [data-testid="input-box-bottom-toolbar"],
+  :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] { max-width: calc(100% - 104px) }
+}
+
+/* The query container cannot select itself or its own pseudo-elements. */
+@media (max-width: 400px) {
+  .surface-composer { border-radius: 18px !important }
+  .surface-composer-card { border-radius: 0 0 17px 17px !important }
+  .surface-composer::after {
+    width: 42px;
+    height: 25px;
+    left: calc(50% - 21px);
+    top: -13px;
+  }
 }
 .ag-cs-crab > :is(.liz-cat, .liz-cat-hit, .liz-glint, .liz-charge, .liz-encore, .liz-finale) {
   display: block;
@@ -216,6 +236,7 @@
 .liz-harmonic { left: 13%; right: -13%; top: -42%; bottom: 42%; animation: liz-ring 1100ms ease-out both }
 .liz-charge::before { animation: liz-gather 340ms ease-out both }
 .liz-encore, .liz-finale {
+  contain: layout style;
   z-index: 7;
   --duration: 1500ms;
   animation: liz-curtain var(--duration) ease-out both;
@@ -284,19 +305,25 @@
 .liz-mote:nth-child(6n) { --dx: 31px; --dy: -152px }
 .liz-mote:nth-child(n+9) { left: 20%; bottom: 5%; animation-duration: 1350ms }
 
+.liz-cat[data-charge] .liz-body {
+  transform: translateY(1px) scaleY(.94);
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .liz-stage { transition: opacity 220ms ease-out }
+  .liz-body { transition: transform 160ms ease-out }
   .liz-cat { transition: transform 280ms cubic-bezier(.22,1,.36,1) }
   .liz-cat::before, .liz-jewel { transition: opacity 180ms ease-out }
   .liz-lids { transition: opacity 55ms ease-out }
-  .liz-cat[data-pose="idle"] .liz-body { animation: liz-breathe 3600ms ease-in-out infinite }
-  .liz-cat[data-pose="typing"] .liz-body { animation: liz-bob 600ms ease-in-out infinite }
+  .liz-cat[data-pose="idle"]:not([data-charge]) .liz-body { animation: liz-breathe 3600ms ease-in-out infinite }
+  .liz-cat[data-pose="typing"]:not([data-charge]) .liz-body { animation: liz-bob 600ms ease-in-out infinite }
   .liz-cat[data-pose="typing"] .liz-jewel,
   .liz-stage[data-stage="tempo"]::before { animation: liz-pulse 600ms ease-in-out infinite }
   .liz-cat[data-pose="thinking"]::before,
   .liz-stage[data-stage="rehearse"]::before { animation: liz-pulse 2400ms ease-in-out infinite }
   .liz-cat:is([data-pose="waking"], [data-pose="happy"], [data-pose="error"]) .liz-jewel,
   .liz-stage[data-stage="flare"]::before { animation: liz-pulse 850ms ease-in-out 2 }
-  .liz-cat[data-effect="glint"] .liz-body { animation: liz-bob 440ms ease-out }
+  .liz-cat[data-effect="glint"]:not([data-charge]) .liz-body { animation: liz-bob 440ms ease-out }
   .surface-composer[data-encore]::before { animation: liz-wave 500ms ease-in-out 3 }
   .surface-composer[data-finale]::before { animation: liz-wave 1100ms ease-in-out 2 }
 }
@@ -403,5 +430,5 @@
 
 /* Dropping duration alone can let an in-flight transition finish in Chromium. */
 @media (prefers-reduced-motion: reduce) {
-  .liz-cat, .liz-cat::before, .liz-jewel, .liz-lids { transition: none !important }
+  .liz-stage, .liz-body, .liz-cat, .liz-cat::before, .liz-jewel, .liz-lids { transition: none !important }
 }

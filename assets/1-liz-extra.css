@@ -50,14 +50,15 @@
 }
 
 .agy-shell [data-testid="agent-response"] code:not(pre code) {
-  background: rgba(189, 171, 230, 0.13) !important;
+  background: rgba(189, 171, 230, 0.17) !important;
   border: 1px solid rgba(246, 207, 155, 0.28) !important;
-  color: #fce7cf !important;
+  color: #fff0db !important;
   border-radius: 5px !important;
   padding: 1px 5px !important;
 }
 
 .agy-shell [data-testid="agent-response"] pre {
+  color: #f6efe7 !important;
   padding: 12px !important;
   overflow-x: auto;
   white-space: pre;
@@ -71,6 +72,7 @@
 }
 
 .agy-shell [data-testid="agent-response"] blockquote {
+  color: #f5e9e1 !important;
   margin-inline: 0;
   border-inline-start: 2px solid #ab657c !important;
   border-radius: 0 10px 10px 0 !important;
@@ -103,6 +105,7 @@
 }
 
 .agy-shell [data-testid="agent-response"] td {
+  color: #efe6dd !important;
   border-bottom: 1px solid #494055 !important;
 }
 
@@ -157,6 +160,7 @@
 }
 
 .agy-shell [data-testid="agent-response"] :is(th, td) {
+  padding: 6px 10px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -189,6 +193,22 @@
   box-shadow: inset 3px 0 #e36784, inset 0 1px #e3678488, 0 4px 14px rgba(8, 6, 22, 0.30) !important;
 }
 .agy-shell [data-testid="agent-response"] tbody tr:hover { background: #f692ac20 !important }
+
+@media (max-width: 540px) {
+  .agy-shell [data-testid="agent-response"] {
+    padding: 22px 12px 16px !important;
+    background-size: 18px auto, min(110px, 30%) auto, auto, auto !important;
+  }
+  .agy-shell [data-testid="agent-response"] pre {
+    padding: 10px !important;
+    font-size: 0.85rem;
+  }
+  .agy-shell [data-testid="agent-response"] blockquote {
+    padding: 8px 10px 8px 28px !important;
+  }
+  .agy-shell [data-agy-greeting]::before { height: 38px }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .agy-shell [data-agy-greeting]::before { animation: liz-horizon 360ms cubic-bezier(.22,1,.36,1) }
   .agy-shell [data-testid="agent-response"] { animation: liz-reply 180ms ease-out }
