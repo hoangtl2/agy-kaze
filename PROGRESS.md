@@ -78,7 +78,25 @@ NEW_FEATURES_CREATED: 4/4
 - [x] DONE **R12.3**: Harden `scripts/inspect-presets.py` & `scripts/bench-runtime.mjs` edge cases (corrupt/truncated SVG/WebP handling, CLI arg validation, deterministic sorted output) + isolated tests
 
 ## Audit 4 (sau Vòng 12)
-- [ ] **A4.1**: Comprehensive Audit 4 (`inspect-presets.py --strict`, `bench-runtime.mjs --strict`, 10/10 guardrails, CSS guardrails, zero-leak, dead code check, `README.md` & `PROGRESS.md` update)
+- [x] DONE **A4.1**: Comprehensive Audit 4 (`inspect-presets.py --strict`, `bench-runtime.mjs --strict`, 10/10 guardrails, CSS guardrails, zero-leak, dead code check, `README.md` & `PROGRESS.md` update)
+
+## Round 13 — Gia cố Patcher, Nâng cấp Sandbox `prefers-contrast` & Tối ưu Keyframes CSS
+- [ ] **R13.1**: Audit & harden `scripts/patch-furina-no-video.py` (`patch_core_js` & `patch_studio_js` resilience, strict UTF-8/symlink/error checks, clean failure messages) + isolated unit tests in `tests/run-tests.sh`
+- [ ] **R13.2**: Polish `docs/preview.html` & `docs/preview.css` sandbox (add offline `prefers-contrast: more` toggle matching R11.3, skip redundant telemetry DOM writes when values are unchanged, keep 100% offline & CSS guardrails) + static checks in `tests/run-tests.sh`
+- [ ] **R13.3**: Deep-audit `assets/1-liz-composer.css` & `assets/itachi-composer.css` keyframes and duplicate declarations (shrink inlined CSS payload further with 100% visual & reduced-motion parity) + verify via `inspect-presets.py --strict`
+
+## Round 14 — Gia cố Sâu Lifecycle CLI (`setup.sh`, `update.sh`, `rollback.sh`, `uninstall.sh`) & Desktop Parser
+- [ ] **R14.1**: Harden `setup.sh` & `update.sh` CLI argument validation (`-h`/`--help`, unknown flag exit 2, `--save-pin` validation, actionable hints) + isolated tests in `tests/run-tests.sh`
+- [ ] **R14.2**: Harden `rollback.sh` & `uninstall.sh` edge cases (corrupted `manifest.json`, missing `tx` backup dir, unknown flags exit 2, actionable hints) + isolated tests in `tests/run-tests.sh`
+- [ ] **R14.3**: Harden `scripts/pin-linux-desktop.py` edge cases (multiple `[Desktop Action]` groups, escaped quotes/spaces in `Exec=`, missing trailing newline, strict `--dry-run` immutability) + unit tests in `tests/run-tests.sh`
+
+## Round 15 — Tối ưu Sâu Runtime Memory/CPU, Benchmark Stress & Accessibility Polish
+- [ ] **R15.1**: Optimize `scripts/itachi-crow-rig.js` & `scripts/liz-stage-rig.js` closure/node-creation overhead while preserving exact behavior, 0 leaks, and 0 internal DOM traversals
+- [ ] **R15.2**: Expand `scripts/bench-runtime.mjs` to cover `blur` mid-charge, Vietnamese IME `compositionstart`/`compositionend`, and multi-host stress checks in `--strict` mode
+- [ ] **R15.3**: Polish subtle keyboard `:focus-visible` contrast & narrow-pane (320px) readability in `assets/1-liz-*.css` & `assets/itachi-*.css` within strict CSS guardrails & payload budget
+
+## Audit 5 (sau Vòng 15)
+- [ ] **A5.1**: Comprehensive Audit 5 (`inspect-presets.py --strict`, `bench-runtime.mjs --strict`, 10/10 guardrails, CSS guardrails, zero-leak, dead code check, `README.md` & `PROGRESS.md` update)
 
 ---
 
@@ -120,3 +138,4 @@ NEW_FEATURES_CREATED: 4/4
 - Completed **R12.1**: Hardened `scripts/lib.sh` (`HOME` & control-char path validation, zero-progress write guard) and `scripts/tx-helpers.sh` (validated `HOME` in `init_preview_paths`, actionable Vietnamese diagnostics on malformed `$AGY_HOST_CONFIG`, `O_DIRECTORY|O_NOFOLLOW` staging cleanup including hidden `.agy-stage-*`) + isolated special-char/NO_COLOR/short-write tests (`168 passed, 0 failed`).
 - Completed **R12.2**: Hardened `scripts/apply-config.sh` (single-object `jq -es` host validation, explicit `false` drift reporting, non-UTF-8 structured JSON errors), `status.sh` (corrupt/dangling `theme_config.json` & broken `furina/current` symlink detection), and `scripts/doctor.sh` (dangling `state.json` symlink detection while strictly read-only) + 14 isolated tests (`182 passed, 0 failed`).
 - Completed **R12.3**: Hardened `scripts/inspect-presets.py` (cached WebP RIFF container/truncation check, `<svg>` root validation, `RecursionError` catch, sorted duplicate groups) and `scripts/bench-runtime.mjs` (`--iterations=N` support & `1..100000` integer bounds) + 12 isolated tests (`194 passed, 0 failed`). Round 12 complete!
+- Completed **A4.1 (Audit 4)**: Verified `inspect-presets.py --strict` (26 assets, 479.09 KiB, `1-Liz` 47.26 KiB, `Itachi` 154.18 KiB, SVG compaction 22,108 -> 21,062 B, 0 orphans/duplicates/errors/warnings), `bench-runtime.mjs --strict` (0 leaks, 0 internal DOM traversals for both rigs), 10/10 Studio guardrails untouched, 0 forbidden CSS constructs, zero `__pycache__`, updated `README.md` (`194 passed, 0 failed`).

@@ -34,7 +34,7 @@ Mở **Custom theme** ngay trong Antigravity để chuyển nhanh giữa `1-Liz`
 ### Vì sao dùng agy-kaze?
 
 - **Nhẹ và ổn định trên Linux / Wayland:** chỉ dùng ảnh nền tĩnh (loại bỏ video MP4 gây đen màn hình), không dùng `backdrop-filter: blur()` thời gian thực hay `:has()`, tự tạm dừng animation nhàn rỗi khi ẩn cửa sổ, tối ưu nén gọn CSS/SVG trước khi nạp và daemon Rust chạy gọn qua `systemd --user`.
-- **Phối hợp sạch hai lớp:** bộ máy theme [Furina](https://github.com/furinamikuvn/antigravity-custom-theme-mod) đi cùng 3 điểm nhấn chọn lọc của [Claude Studio](https://github.com/eosglyph/agy-claude-studio) (cua Clawd, thanh chọn mức suy luận, con trỏ mượt) được khóa 10 guardrail chống xung đột và hỗ trợ khung chat hẹp (320px–540px).
+- **Phối hợp sạch hai lớp:** bộ máy theme [Furina](https://github.com/furinamikuvn/antigravity-custom-theme-mod) đi cùng 3 điểm nhấn chọn lọc của [Claude Studio](https://github.com/eosglyph/agy-claude-studio) (cua Clawd, thanh chọn mức suy luận, con trỏ mượt) được khóa 10 guardrail chống xung đột, tương thích bộ gõ tiếng Việt IME và hỗ trợ khung chat hẹp (320px–540px) lẫn chế độ tương phản cao (`prefers-contrast: more`).
 - **Cập nhật an toàn, quay lui offline:** pin phiên bản theo commit & SHA-256 trong [config/upstream.env](config/upstream.env), giữ nguyên preset và ảnh cá nhân, hỗ trợ `./rollback.sh` (và `--dry-run`) khi không có mạng, cùng kiểm tra sức khỏe 4 tầng bằng `./status.sh` (hỗ trợ `--json` và gợi ý lệnh khắc phục).
 
 ---
