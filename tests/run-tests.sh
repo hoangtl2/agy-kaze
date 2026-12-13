@@ -1605,6 +1605,7 @@ cat > "$STATUS_BIN/systemctl" <<'MOCK'
 #!/usr/bin/env bash
 [ "$1" = --user ] || exit 1
 case "$2" in
+  is-system-running) echo degraded; exit 1 ;;
   is-enabled)
     if [ -n "${MOCK_MASKED:-}" ]; then echo masked; exit 1; fi
     echo enabled ;;
@@ -1670,6 +1671,14 @@ check_status_json 2 "healthy installation awaiting CDP" '
   .tiers.artifacts.ok and .tiers.systemd.ok and .tiers.config.ok and
   .tiers.runtime.verified == false and .tiers.runtime.cdp.status == "no_port_file" and
   .tiers.runtime.furinaVerify == "skipped"'
+if PATH="$STATUS_BIN:$PATH" STATUS_PID="$$" "$REPO_ROOT/scripts/doctor.sh" --json |
+  jq -e '.ok and .checks.session.systemd == "degraded" and .checks.install.ok and
+    .checks.install.overall == "unverified" and .checks.install.exitCode == 2 and
+    any(.hints[]; contains("--remote-debugging-port"))' >/dev/null; then
+  ok "doctor accepts degraded systemd and unverified runtime"
+else
+  fail "doctor accepts degraded systemd and unverified runtime"
+fi
 MOCK_MASKED=1 check_status_json 1 "masked unit" '
   .tiers.systemd.ok == false and any(.remediations[]; .command == "systemctl --user unmask antigravity-custom-theme.service")'
 
@@ -1790,6 +1799,77 @@ check_inspection 1 "symlink asset" 'any(.errors[]; contains("symlink"))' --asset
 rm "$fixture_assets/1-liz-corner.svg"
 printf '<svg>' > "$fixture_assets/1-liz-corner.svg"
 check_inspection 1 "invalid SVG" 'any(.errors[]; contains("1-liz-corner.svg"))' --assets "$fixture_assets"
+
+printf '\n=== 9. Doctor ===\n'
+doctor_bin="$TMP_ROOT/doctor-bin"
+doctor_home="$TMP_ROOT/doctor-home"
+doctor_out="$TMP_ROOT/doctor.out"
+doctor_err="$TMP_ROOT/doctor.err"
+mkdir -m 0700 "$doctor_bin" "$doctor_home" "$TMP_ROOT/doctor-runtime" "$TMP_ROOT/doctor-old"
+cat > "$doctor_bin/systemctl" <<'MOCK'
+#!/usr/bin/env bash
+[[ $1 == --user && $2 == is-system-running ]] || exit 1
+echo running
+MOCK
+printf '#!/usr/bin/env bash\necho v18.19.0\n' > "$TMP_ROOT/doctor-old/node"
+chmod +x "$doctor_bin/systemctl" "$TMP_ROOT/doctor-old/node"
+
+run_doctor() {
+  doctor_rc=0
+  env -i HOME="$doctor_home" XDG_DATA_HOME="$doctor_home/data" XDG_CONFIG_HOME="$doctor_home/config" \
+    XDG_CACHE_HOME="$doctor_home/cache" XDG_RUNTIME_DIR="$TMP_ROOT/doctor-runtime" XDG_SESSION_TYPE=wayland \
+    TMPDIR="$TMPDIR" PATH="$doctor_bin:$PATH" "$@" "$REPO_ROOT/scripts/doctor.sh" "${doctor_args[@]}" \
+    > "$doctor_out" 2> "$doctor_err" || doctor_rc=$?
+}
+
+check_doctor() {
+  local expected=$1 label=$2 predicate=$3
+  shift 3
+  doctor_args=(--json)
+  run_doctor "$@"
+  if [[ $doctor_rc == "$expected" && ! -s $doctor_err ]] &&
+    jq -es --argjson rc "$expected" "length == 1 and (.[0] | .schemaVersion == 1 and .exitCode == \$rc and ($predicate))" "$doctor_out" >/dev/null; then
+    ok "doctor $label"
+  else
+    fail "doctor $label (rc=$doctor_rc)"
+    cat "$doctor_out" "$doctor_err" >&2
+  fi
+}
+
+doctor_args=(--unknown)
+run_doctor
+assert_eq 2 "$doctor_rc" 'doctor rejects unknown flags'
+if grep -q 'Usage:' "$doctor_err" && [[ ! -s $doctor_out ]]; then
+  ok 'doctor usage on stderr'
+else
+  fail 'doctor usage on stderr'
+fi
+check_doctor 0 'healthy preflight' '
+  .ok and .checks.toolchain.ok and .checks.session.ok and .checks.presets.ok and
+  .checks.install.ok and .checks.install.installed == false and .checks.install.status == "not_installed"'
+doctor_args=()
+run_doctor
+if [[ $doctor_rc == 0 && ! -s $doctor_err ]] && grep -q 'chưa cài đặt' "$doctor_out"; then
+  ok 'doctor human preflight'
+else
+  fail 'doctor human preflight'
+fi
+check_doctor 0 'unset runtime' '.ok and any(.warnings[]; contains("XDG_RUNTIME_DIR"))' XDG_RUNTIME_DIR=
+check_doctor 1 'old Node' '
+  .ok == false and .checks.toolchain.ok == false and
+  any(.errors[]; contains("Node.js >= 22")) and any(.hints[]; contains(">= 22"))' "PATH=$TMP_ROOT/doctor-old:$doctor_bin:$PATH"
+assert_eq '' "$(find "$doctor_home" -mindepth 1 -print -quit)" 'doctor leaves HOME empty'
+
+doctor_studio="$doctor_home/.gemini/antigravity/plugin_data/agy-claude-studio"
+mkdir -p "$doctor_studio"
+printf '{"smoothCaret":true}\n' > "$doctor_studio/config.json"
+check_doctor 0 'IME advisory' '
+  .ok and any(.warnings[]; contains("smoothCaret")) and any(.hints[]; contains("false"))' GTK_IM_MODULE=fcitx
+mkdir -p "$doctor_home/data/agy-kaze"
+printf '{broken' > "$doctor_home/data/agy-kaze/state.json"
+check_doctor 1 'installed status failure' '
+  .checks.install.installed and .checks.install.ok == false and .checks.install.overall == "error" and
+  .checks.install.exitCode == 1 and any(.hints[]; . == "./setup.sh")'
 
 printf '\n=== SUMMARY: %d passed, %d failed ===\n' "$PASS_COUNT" "$FAIL_COUNT"
 [ "$FAIL_COUNT" -eq 0 ]
