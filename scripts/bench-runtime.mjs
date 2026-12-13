@@ -151,15 +151,20 @@ function harness() {
   document.createElement = tag => new Element(tag);
   document.hidden = false;
   document.isConnected = true;
-  const frame = new Element('div', 'surface-composer');
-  const host = new Element('div', 'ag-cs-crab');
-  const editor = new Element('textarea');
-  const button = new Element('button');
-  editor.value = 'Hello';
-  host.dataset.animation = 'idle';
-  document.append(frame);
-  frame.append(host, editor, button);
-  const fixture = [document, frame, host, editor, button];
+  const fixture = [document];
+  function addComposer() {
+    const frame = new Element('div', 'surface-composer');
+    const host = new Element('div', 'ag-cs-crab');
+    const editor = new Element('textarea');
+    const button = new Element('button');
+    editor.value = 'Tiếng Việt';
+    host.dataset.animation = 'idle';
+    document.append(frame);
+    frame.append(host, editor, button);
+    fixture.push(frame, host, editor, button);
+    return {frame, host, editor, button};
+  }
+  const {frame, host, editor, button} = addComposer();
   const motion = new Target();
   motion.matches = true;
   const context = vm.createContext({
@@ -182,26 +187,26 @@ function harness() {
   function notify(records) {
     for (const observer of observers) observer.notify(records);
   }
-  function pose(value) {
-    host.dataset.animation = value;
-    notify([{type:'attributes', target:host, attributeName:'data-animation'}]);
+  function pose(value, target = host) {
+    target.dataset.animation = value;
+    notify([{type:'attributes', target, attributeName:'data-animation'}]);
   }
   function residuals() {
     const leaks = {
       observers:observers.size, timers:timers.size, listeners:listeners.length,
       nodes:stats.domNodes - fixture.filter(el => el !== document && el.isConnected).length,
       datasetKeys:fixture.reduce((n, el) => n + Object.keys(el.dataset)
-        .filter(key => el !== host || key !== 'animation').length, 0)
+        .filter(key => el.className !== 'ag-cs-crab' || key !== 'animation').length, 0)
     };
     leaks.total = Object.values(leaks).reduce((a,b) => a+b, 0);
     return leaks;
   }
-  return {context, document, frame, host, editor, button, timers, stats, tick, notify, pose, residuals};
+  return {context, document, frame, host, editor, button, timers, stats, tick, notify, pose, addComposer, residuals};
 }
 
 const failures = [];
 function benchmark(name, file, mount, hitSelector, prefixes, nodeBudget) {
-  const {context, document, frame, host, editor, button, timers, stats, tick, notify, pose, residuals} = harness();
+  const {context, document, frame, host, editor, button, timers, stats, tick, notify, pose, addComposer, residuals} = harness();
   const unmount = vm.runInContext(`${cues}\n${source(file)}\n${mount}()`, context);
   const hit = host.querySelector(hitSelector);
   const before = failures.length;
@@ -271,6 +276,64 @@ function benchmark(name, file, mount, hitSelector, prefixes, nodeBudget) {
   document.emit('visibilitychange');
   const resumedTimers = timers.size;
   check(resumedTimers > hiddenTimers, 'idle timers did not resume');
+  // Keep idle timers out of the charge checks. Measure two frames separately
+  // from the single-host thrash budget above.
+  pose('waking');
+  const second = addComposer();
+  notify([{type:'childList', target:document, addedNodes:[second.frame], removedNodes:[]}]);
+  pose('waking', second.host);
+  const otherHit = second.host.querySelector(hitSelector);
+  const prefix = '.' + prefixes[0];
+  const rigSelector = prefix + (name === '1-Liz' ? '-cat' : '-crow');
+  const effect = name === '1-Liz' ? 'finale' : 'susanoo';
+  const charged = (node, active) =>
+    Boolean(node.querySelector(prefix + '-charge')) === active &&
+    node.querySelector(rigSelector).dataset.charge === (active ? '1' : undefined);
+
+  editor.emit('compositionstart');
+  editor.emit('keydown', {key:'Enter'});
+  const imeBlocked = !frame.dataset.send && !frame.querySelector(prefix + '-send');
+  editor.emit('compositionend');
+  editor.emit('keydown', {key:'Enter'});
+  const imeResumed = frame.dataset.send === '1' && !!frame.querySelector(prefix + '-send') &&
+    !second.frame.dataset.send;
+  check(imeBlocked && imeResumed, 'composition did not gate Enter on the active frame');
+  tick(500);
+
+  hit.emit('pointerdown');
+  otherHit.emit('pointerdown', {pointerId:2});
+  tick(110);
+  const charging = charged(host, true) && charged(second.host, true) && timers.size === 2;
+  document.defaultView.emit('blur');
+  const blurTimers = timers.size;
+  const cleared = charged(host, false) && charged(second.host, false);
+  tick(450);
+  const blurCancelled = charging && cleared && blurTimers === 0 &&
+    !frame.dataset[effect] && !second.frame.dataset[effect];
+  check(blurCancelled, 'blur failed to cancel charge rings and hold timers');
+
+  const first = {host, frame};
+  let isolatedCycles = 0;
+  for (let i = 0; i < iterations; i++) {
+    hit.emit('pointerdown');
+    otherHit.emit('pointerdown', {pointerId:2});
+    tick(110);
+    const reverse = i % 2;
+    const bothCharging = charged(host, true) && charged(second.host, true);
+    const cancelled = reverse ? second : first;
+    const held = reverse ? first : second;
+    (reverse ? otherHit : hit).emit('pointercancel', {pointerId:reverse ? 2 : 1});
+    const isolated = bothCharging && charged(cancelled.host, false) && charged(held.host, true);
+    tick(340);
+    if (isolated && !cancelled.frame.dataset[effect] && held.frame.dataset[effect] === '1' &&
+        held.host.querySelector(prefix + '-' + effect)) isolatedCycles++;
+    tick(2250);
+  }
+  check(isolatedCycles === iterations, 'gestures crossed composer boundaries');
+  const stress = {imeBlocked, imeResumed, blurCancelled, blurTimers, isolatedCycles};
+
+  second.editor.emit('keydown', {key:'Enter'});
+  otherHit.emit('pointerdown', {pointerId:2});
   // Unmount with a live cue and pending hold to exercise synchronous cleanup.
   editor.emit('keydown', {key:'Enter'});
   hit.emit('pointerdown');
@@ -278,7 +341,7 @@ function benchmark(name, file, mount, hitSelector, prefixes, nodeBudget) {
   unmount();
   const leaks = residuals();
   check(leaks.total === 0, `teardown left ${JSON.stringify(leaks)}`);
-  return {ok:before === failures.length, noise, thrash, hiddenTimers, resumedTimers, leaks};
+  return {ok:before === failures.length, noise, thrash, stress, hiddenTimers, resumedTimers, leaks};
 }
 
 // Budgets include four fixture elements plus the rig, its largest effect and charge ring.

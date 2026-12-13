@@ -2848,11 +2848,14 @@ if node "$bench" --strict --json --iterations 50 >"$TMP_ROOT/bench.json" &&
   jq -es 'length == 1 and (.[0] |
     .schemaVersion == 1 and .iterations == 50 and .ok == true and .failures == [] and
     all(.presets["1-Liz"], .presets.Itachi;
+      .stress.imeBlocked == true and .stress.imeResumed == true and
+      .stress.blurCancelled == true and .stress.blurTimers == 0 and
+      .stress.isolatedCycles == 50 and
       .leaks.total == 0 and .hiddenTimers == 0 and .resumedTimers > 0 and
       .noise.closestCalls == 0 and .noise.querySelectorAllCalls == 0 and
       .noise.internalClosestCalls == 0 and .noise.internalQuerySelectorAllCalls == 0 and .thrash.reflowReads > 0))' \
     "$TMP_ROOT/bench.json" >/dev/null; then
-  ok 'benchmark strict JSON passes noise, visibility and teardown checks'
+  ok 'benchmark strict JSON passes noise, visibility, IME, blur, two-frame and teardown checks'
 else
   fail 'benchmark strict JSON'
   cat "$TMP_ROOT/bench.json" >&2
