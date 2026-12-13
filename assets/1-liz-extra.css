@@ -16,7 +16,7 @@
   background:
     url("1-liz-mic.svg") center top 4px / 22px auto no-repeat padding-box,
     url("1-liz-satin.svg") right bottom / min(154px, 36%) auto no-repeat padding-box,
-    linear-gradient(128deg, #302940, #222034 54%, #252439) padding-box,
+    linear-gradient(var(--liz-surface, 128deg, #302940, #222034 54%, #252439)) padding-box,
     linear-gradient(118deg, #aa916f, #62526c 35%, #514966 72%, #9284a3) border-box !important;
   box-shadow: 0 4px 14px rgba(11, 7, 32, .26) !important;
 }
@@ -206,6 +206,26 @@
     padding: 8px 10px 8px 28px !important;
   }
   .agy-shell [data-agy-greeting]::before { height: 38px }
+}
+
+.agy-shell [data-testid="agent-response"] .md-table-scroll,
+.agy-shell [data-testid="agent-response"] pre {
+  overscroll-behavior-x: contain;
+}
+
+@media (prefers-contrast: more) {
+  .agy-shell [data-testid="agent-response"] {
+    --liz-surface: 128deg, #241c30, #161425 54%, #19182a;
+    color: #fff !important;
+    border-color: #f6cf9b !important;
+  }
+
+  .agy-shell [data-testid="agent-response"] :is(pre, blockquote) {
+    color: #fff !important;
+    border-color: #ff94aa !important;
+  }
+
+  .agy-button-custom.border.border-border { border-color: #f6cf9b !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {
