@@ -14,14 +14,15 @@ function mountLizStageRig(root = document) {
     {transform:'scale(1.06, .12)', opacity:.76}
   ];
   const pulseOptions = {pseudoElement:'::before', duration:480, easing:'ease-out'};
+  const eventTypes = ['pointerdown', 'pointermove', 'pointerleave', 'pointercancel', 'pointerup', 'click', 'dblclick'];
   const showDurations = {glint:1100, encore:1500, finale:2200};
 
   const cues = mountComposerCues(root, {get matches() { return canAnimate(); }}, 'liz',
     frame => frame.dataset.encore || frame.dataset.finale, stopPulse);
 
-  function layer(name, parent) {
+  function layer(className, parent) {
     const el = document.createElement('span');
-    el.className = 'liz-' + name;
+    el.className = className;
     el.setAttribute('aria-hidden', 'true');
     if (parent) parent.append(el);
     return el;
@@ -78,17 +79,30 @@ function mountLizStageRig(root = document) {
     if (stage.dataset.stage !== nextStage) stage.dataset.stage = nextStage;
   }
 
+  function detached(host, frame) {
+    return host.isConnected === false || frame.isConnected === false;
+  }
+
+  function clearShow(entry) {
+    clearTimeout(entry.end);
+    entry.show?.remove();
+    entry.show = null;
+    delete entry.effect;
+    delete entry.cat.dataset.effect;
+  }
+
   function attach(host) {
+    if (hosts.has(host)) return;
     const frame = host.closest('.surface-composer');
-    if (!frame || hosts.has(host)) return;
-    if (stages.get(frame)?.parentNode !== frame) stages.set(frame, layer('stage', frame));
-    const hit = layer('cat-hit');
-    const cat = layer('cat');
-    const body = layer('body', cat);
-    layer('lids', body);
-    layer('jewel', body);
+    if (!frame) return;
+    if (stages.get(frame)?.parentNode !== frame) stages.set(frame, layer('liz-stage', frame));
+    const hit = layer('liz-cat-hit');
+    const cat = layer('liz-cat');
+    const body = layer('liz-body', cat);
+    layer('liz-lids', body);
+    layer('liz-jewel', body);
     host.append(hit, cat);
-    let blink, charge, hold, end, ring, show, start;
+    let blink, charge, hold, ring, start;
     let suppress = false;
     const entry = {frame, cat, hit, refresh, destroy, blur};
     hosts.set(host, entry);
@@ -96,7 +110,7 @@ function mountLizStageRig(root = document) {
     function scheduleBlink() {
       clearTimeout(blink);
       delete cat.dataset.blink;
-      if (!canAnimate() || cat.dataset.pose !== 'idle' || show || start) return;
+      if (!canAnimate() || cat.dataset.pose !== 'idle' || entry.show || start) return;
       blink = setTimeout(() => {
         cat.dataset.blink = '1';
         blink = setTimeout(scheduleBlink, 115);
@@ -118,47 +132,37 @@ function mountLizStageRig(root = document) {
       scheduleBlink();
     }
 
-    function clearShow() {
-      clearTimeout(end);
-      show?.remove();
-      show = null;
-      delete entry.effect;
-      delete cat.dataset.effect;
-    }
-
-    const detached = () => host.isConnected === false || frame.isConnected === false;
-
     function play(name) {
       cancelPress();
-      if (detached()) return;
+      if (detached(host, frame)) return;
       if (name !== 'glint') cues.cancel(host, frame);
       const replay = entry.effect === name;
-      clearShow();
+      clearShow(entry);
       if (replay) {
         // Commit the neutral pose and rim before restarting their CSS animations.
         sync(frame);
         void cat.offsetWidth;
       }
-      show = layer(name);
+      const show = entry.show = layer('liz-' + name);
       entry.effect = cat.dataset.effect = name;
       if (name === 'glint') {
-        layer('prism', show);
-        layer('harmonic', show);
+        layer('liz-prism', show);
+        layer('liz-harmonic', show);
       } else {
         if (name === 'finale') {
-          layer('crest', show);
-          layer('arc', show);
+          layer('liz-crest', show);
+          layer('liz-arc', show);
         } else {
-          layer('gold', show);
-          layer('ruby', show);
+          layer('liz-gold', show);
+          layer('liz-ruby', show);
         }
-        for (let i = 0; i < 12; i++) layer('mote', show);
+        for (let i = 0; i < 12; i++) layer('liz-mote', show);
       }
       host.append(show);
       scheduleBlink();
       sync(frame);
-      end = setTimeout(() => {
-        clearShow();
+      entry.end = setTimeout(() => {
+        clearShow(entry);
         sync(frame);
         scheduleBlink();
       }, showDurations[name]);
@@ -185,12 +189,12 @@ function mountLizStageRig(root = document) {
         start = event;
         scheduleBlink();
         charge = setTimeout(() => {
-          if (detached()) return cancelPress();
-          ring = layer('charge', host);
+          if (detached(host, frame)) return cancelPress();
+          ring = layer('liz-charge', host);
           cat.dataset.charge = '1';
         }, 110);
         hold = setTimeout(() => {
-          if (detached()) return cancelPress();
+          if (detached(host, frame)) return cancelPress();
           suppress = true;
           play('finale');
         }, 450);
@@ -222,7 +226,7 @@ function mountLizStageRig(root = document) {
       if (!force && nextPose === prevPose && canAnimate()) return;
       if (!canAnimate()) {
         cancelPress();
-        clearShow();
+        clearShow(entry);
       }
       if (cat.dataset.pose !== nextPose) cat.dataset.pose = nextPose;
       cues.pose(host, frame, prevPose, nextPose);
@@ -233,15 +237,15 @@ function mountLizStageRig(root = document) {
     function destroy() {
       cues.cancel(host, frame);
       cancelPress();
-      clearShow();
+      clearShow(entry);
       clearTimeout(blink);
-      for (const [type, fn] of Object.entries(handlers)) hit.removeEventListener(type, fn);
+      for (const type of eventTypes) hit.removeEventListener(type, handlers[type]);
       hit.remove();
       cat.remove();
       hosts.delete(host);
       sync(frame);
     }
-    for (const [type, fn] of Object.entries(handlers)) hit.addEventListener(type, fn);
+    for (const type of eventTypes) hit.addEventListener(type, handlers[type]);
     refresh(true);
   }
 

@@ -91,7 +91,7 @@ NEW_FEATURES_CREATED: 4/4
 - [x] DONE **R14.3**: Harden `scripts/pin-linux-desktop.py` edge cases (multiple `[Desktop Action]` groups, escaped quotes/spaces in `Exec=`, missing trailing newline, strict `--dry-run` immutability) + unit tests in `tests/run-tests.sh`
 
 ## Round 15 — Tối ưu Sâu Runtime Memory/CPU, Benchmark Stress & Accessibility Polish
-- [ ] **R15.1**: Optimize `scripts/itachi-crow-rig.js` & `scripts/liz-stage-rig.js` closure/node-creation overhead while preserving exact behavior, 0 leaks, and 0 internal DOM traversals
+- [x] DONE **R15.1**: Optimize `scripts/itachi-crow-rig.js` & `scripts/liz-stage-rig.js` closure/node-creation overhead while preserving exact behavior, 0 leaks, and 0 internal DOM traversals
 - [ ] **R15.2**: Expand `scripts/bench-runtime.mjs` to cover `blur` mid-charge, Vietnamese IME `compositionstart`/`compositionend`, and multi-host stress checks in `--strict` mode
 - [ ] **R15.3**: Polish subtle keyboard `:focus-visible` contrast & narrow-pane (320px) readability in `assets/1-liz-*.css` & `assets/itachi-*.css` within strict CSS guardrails & payload budget
 
@@ -145,3 +145,4 @@ NEW_FEATURES_CREATED: 4/4
 - Completed **R14.1**: Standardized CLI argument validation (exit 2 + usage on stderr, `--save-pin` requires `--latest`) and added read-only malformed `state.json` & pending-tx diagnostics with actionable `./rollback.sh` hints to `setup.sh` & `update.sh` + isolated fingerprint-checked tests (`195 passed, 0 failed`).
 - Completed **R14.2**: Hardened `rollback.sh` & `uninstall.sh` (exit-2 usage on unknown flags, single-object `jq -es` validation of `state.json`/baseline `manifest.json`/tx `manifest.json`, symlink snapshot rejection, and `..`/absolute path traversal guards on `previous` release paths) + isolated read-only tests (`195 passed, 0 failed`).
 - Completed **R14.3**: Preserved Exec line endings and multiple action groups, normalized escaped quotes/spaces and verified immutable apply/restore previews (195 passed, 0 failed, composer cues and git diff --check passed).
+- Completed **R15.1**: Shared rig helpers and listener lists, precomputed layer classes and reduced per-host closures. Strict benchmark recorded zero leaks and zero internal traversals (195 passed, 0 failed, composer cues and git diff --check passed).

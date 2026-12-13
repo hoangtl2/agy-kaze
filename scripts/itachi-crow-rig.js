@@ -6,13 +6,13 @@ function mountItachiCrowRig(root = document) {
   const isHidden = () => Boolean(doc?.hidden);
   const canAnimate = () => motion.matches && !isHidden();
   const selector = '.ag-cs-crab';
-  const parts = ['tail', 'far', 'feet', 'body', 'head', 'eye', 'lid', 'tips', 'wing', 'cover', 'feather'];
+  const parts = ['tail', 'far', 'feet', 'body', 'head', 'eye', 'lid', 'tips', 'wing', 'cover', 'feather'].map(name => 'crow-' + name);
   const accentPoses = new Set(['happy', 'error', 'tickle', 'idle-wave']);
   const burningParts = ['glow', 'plasma', 'fronts', 'core', 'embers', 'sparks'];
   const susanooParts = ['shadow', 'glow', 'flames', 'avatar', 'ribs', 'slash', 'magatama', 'shock', 'sparks', 'sparks-b'];
   const bunshinDirs = ['distant-left', 'distant-right', 'left', 'up', 'right'];
-  const bunshinParts = ['tail', 'body', 'head', 'wing'];
-  const endEventTypes = ['pointerup', 'pointercancel', 'pointerleave'];
+  const bunshinParts = ['tail', 'body', 'head', 'wing'].map(name => 'crow-' + name);
+  const abandonTypes = ['pointercancel', 'pointerleave'];
   const internalClassRe = /^(?:itachi-|bunshin-|susanoo-|ash-|crow-)/;
 
   function hasHost(predicate) {
@@ -122,17 +122,20 @@ function mountItachiCrowRig(root = document) {
     delete entry.mangekyo.dataset.susanoo;
   }
 
+  function span(className, hidden = false) {
+    const el = document.createElement('span');
+    el.className = className;
+    if (hidden) el.setAttribute('aria-hidden', 'true');
+    return el;
+  }
+
   function burningLayers(className) {
-    const group = document.createElement('span');
-    group.className = className;
+    const group = span(className);
     for (const part of burningParts) {
-      const layer = document.createElement('span');
-      layer.className = 'ash-' + part;
+      const layer = span('ash-' + part);
       if (part === 'fronts') {
         for (let i = 0; i < 3; i++) {
-          const wave = document.createElement('span');
-          wave.className = 'ash-wave';
-          layer.append(wave);
+          layer.append(span('ash-wave'));
         }
       }
       group.append(layer);
@@ -184,17 +187,12 @@ function mountItachiCrowRig(root = document) {
       entry.composer.dataset.susanoo = '1';
       entry.susanooResonanceTimer = setTimeout(() => endSusanooResonance(entry), 1400);
     }
-    const susanoo = document.createElement('span');
-    susanoo.className = 'itachi-susanoo';
-    susanoo.setAttribute('aria-hidden', 'true');
+    const susanoo = span('itachi-susanoo', true);
     for (const part of susanooParts) {
-      const layer = document.createElement('span');
-      layer.className = 'susanoo-' + part;
+      const layer = span('susanoo-' + part);
       if (part === 'flames') {
         for (let i = 0; i < 3; i++) {
-          const wave = document.createElement('span');
-          wave.className = 'susanoo-wave';
-          layer.append(wave);
+          layer.append(span('susanoo-wave'));
         }
       }
       susanoo.append(layer);
@@ -225,23 +223,18 @@ function mountItachiCrowRig(root = document) {
       entry.flame.append(entry.surge);
       entry.surgeTimer = setTimeout(() => endSurge(entry), 2050);
     }
-    const burst = document.createElement('span');
-    burst.className = 'itachi-bunshin';
-    burst.setAttribute('aria-hidden', 'true');
+    const burst = span('itachi-bunshin', true);
     for (const direction of bunshinDirs) {
-      const clone = document.createElement('span');
-      clone.className = 'bunshin-clone';
+      const clone = span('bunshin-clone');
       clone.dataset.flight = direction;
       for (const part of bunshinParts) {
-        const layer = document.createElement('span');
-        layer.className = 'crow-' + part;
+        const layer = span(part);
         clone.append(layer);
       }
       burst.append(clone);
     }
     for (let i = 0; i < 6; i++) {
-      const feather = document.createElement('span');
-      feather.className = 'bunshin-feather';
+      const feather = span('bunshin-feather');
       feather.dataset.plume = String(i);
       burst.append(feather);
     }
@@ -250,30 +243,27 @@ function mountItachiCrowRig(root = document) {
     entry.bunshinTimer = setTimeout(() => endBurst(entry), 1500);
   }
 
+  function differentPointer(entry, event) {
+    return entry.activePointerId !== undefined && event.pointerId !== undefined &&
+      event.pointerId !== entry.activePointerId;
+  }
+
   function attach(host) {
     if (hosts.has(host)) return;
-    const rig = document.createElement('span');
-    rig.className = 'itachi-crow';
-    rig.setAttribute('aria-hidden', 'true');
+    const rig = span('itachi-crow', true);
     for (const name of parts) {
-      const layer = document.createElement('span');
-      layer.className = 'crow-' + name;
+      const layer = span(name);
       rig.append(layer);
     }
     const composer = host.closest('.surface-composer');
     let flame = composer?.querySelector(':scope > .itachi-amaterasu');
     if (composer && !flame) {
-      flame = document.createElement('span');
-      flame.className = 'itachi-amaterasu';
-      flame.setAttribute('aria-hidden', 'true');
+      flame = span('itachi-amaterasu', true);
       flame.append(burningLayers('ash-base'));
       composer.append(flame);
     }
-    const hit = document.createElement('span');
-    const mangekyo = document.createElement('span');
-    hit.className = 'itachi-crow-hit';
-    mangekyo.className = 'itachi-mangekyo';
-    for (const el of [hit, mangekyo]) el.setAttribute('aria-hidden', 'true');
+    const hit = span('itachi-crow-hit', true);
+    const mangekyo = span('itachi-mangekyo', true);
     const entry = {rig, flame, composer, hit, mangekyo, mangekyoTimer: 0, timer: 0, state: ''};
     let lastClick = -Infinity;
     let paired = false;
@@ -281,8 +271,6 @@ function mountItachiCrowRig(root = document) {
     let hasCoords = false;
     let startX = 0;
     let startY = 0;
-    const differentPointer = event => entry.activePointerId !== undefined &&
-      event.pointerId !== undefined && event.pointerId !== entry.activePointerId;
     entry.pointerDown = event => {
       event.stopPropagation();
       if (event.isPrimary === false || (event.button !== undefined && event.button !== 0)) return;
@@ -300,9 +288,7 @@ function mountItachiCrowRig(root = document) {
         if (!entry.holding) return;
         if (host.isConnected === false) return cancelCharge(entry);
         entry.rig.dataset.charge = '1';
-        const ring = document.createElement('span');
-        ring.className = 'itachi-charge';
-        ring.setAttribute('aria-hidden', 'true');
+        const ring = span('itachi-charge', true);
         entry.chargeRing = ring;
         host.append(ring);
       }, 110);
@@ -317,7 +303,7 @@ function mountItachiCrowRig(root = document) {
       }, 450);
     };
     entry.pointerMove = event => {
-      if (!entry.holding || !hasCoords || differentPointer(event)) return;
+      if (!entry.holding || !hasCoords || differentPointer(entry, event)) return;
       if (typeof event.clientX !== 'number' || typeof event.clientY !== 'number') return;
       if (Math.hypot(event.clientX - startX, event.clientY - startY) > 8) {
         cancelCharge(entry);
@@ -366,15 +352,16 @@ function mountItachiCrowRig(root = document) {
       paired = false;
       lastClick = -Infinity;
     };
-    entry.endHandlers = endEventTypes.map(type => {
-      const handler = event => {
-        if (differentPointer(event)) return;
-        cancelCharge(entry);
-        if (type !== 'pointerup') holdSuppressed = false;
-      };
-      hit.addEventListener(type, handler);
-      return [type, handler];
-    });
+    entry.release = event => {
+      if (!differentPointer(entry, event)) cancelCharge(entry);
+    };
+    entry.abandon = event => {
+      if (differentPointer(entry, event)) return;
+      cancelCharge(entry);
+      holdSuppressed = false;
+    };
+    hit.addEventListener('pointerup', entry.release);
+    for (const type of abandonTypes) hit.addEventListener(type, entry.abandon);
     hit.addEventListener('dblclick', entry.doubleClick);
     hit.addEventListener('pointerdown', entry.pointerDown);
     hit.addEventListener('pointermove', entry.pointerMove);
@@ -393,9 +380,8 @@ function mountItachiCrowRig(root = document) {
       if (hasHost(other => other.flame === entry.flame)) syncFlame(entry.flame);
       else entry.flame.remove();
     }
-    for (const [type, handler] of entry.endHandlers) {
-      entry.hit.removeEventListener(type, handler);
-    }
+    entry.hit.removeEventListener('pointerup', entry.release);
+    for (const type of abandonTypes) entry.hit.removeEventListener(type, entry.abandon);
     entry.hit.removeEventListener('dblclick', entry.doubleClick);
     entry.hit.removeEventListener('click', entry.cast);
     entry.hit.removeEventListener('pointermove', entry.pointerMove);
