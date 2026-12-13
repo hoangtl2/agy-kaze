@@ -267,7 +267,7 @@
 .liz-ruby { background: linear-gradient(#ffabb8, #f522607d 44%, transparent); animation-direction: reverse }
 .liz-finale { --duration: 2200ms }
 .liz-finale::before, .liz-crest, .liz-arc, .liz-mote { position: absolute }
-.liz-arc, .liz-mote { border-radius: 50% }
+.liz-arc, .liz-mote { border-radius: 50%; opacity: 0 }
 .liz-finale::before {
   content: "";
   inset: -155% -95% -4%;
@@ -284,7 +284,7 @@
   transform-origin: center top;
   border-top: 2px solid #ffe5ae;
   box-shadow: 0 -5px 14px #ffd68955;
-  animation: liz-sweep-arc 1650ms ease-in-out 180ms both;
+  animation: liz-sweep-arc 1650ms ease-in-out 180ms;
 }
 .liz-mote {
   left: 48%;
@@ -293,7 +293,7 @@
   height: 5px;
   background: #ffdf99;
   box-shadow: 0 0 6px #ffcc80;
-  animation: liz-drift var(--duration) ease-out both;
+  animation: liz-drift var(--duration) ease-out;
 }
 .liz-encore .liz-mote:nth-child(odd) {
   background: linear-gradient(135deg, #ffacac, #df164f 58%, #790f3b);

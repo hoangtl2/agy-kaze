@@ -58,7 +58,13 @@ function mountLizStageRig(root = document) {
     const frame = target.closest('.surface-composer');
     if (frame?.isConnected === false || typeof frame?.animate !== 'function' ||
         frame.dataset.send || frame.dataset.encore || frame.dataset.finale) return;
-    stopPulse(frame);
+    // Rapid typing restarts the same 480 ms pulse on this frame.
+    const running = pulses.get(frame);
+    if (running?.playState === 'running') {
+      running.currentTime = 0;
+      return;
+    }
+    if (running) stopPulse(frame);
     const pulse = frame.animate(pulseKeyframes, pulseOptions);
     pulses.set(frame, pulse);
     pulse.onfinish = () => {

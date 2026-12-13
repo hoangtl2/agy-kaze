@@ -1977,10 +1977,14 @@ const fire = delay => {
   const hit = find('cat-hit');
   const cat = find('cat');
   const event = {button:0, pointerId:1, stopPropagation() {}};
-  let pulses = 0, cancellations = 0;
+  let pulses = 0, cancellations = 0, rewinds = 0;
   composer.animate = () => {
     pulses++;
-    return {cancel() { cancellations++; }};
+    return {
+      playState:'running',
+      set currentTime(t) { assert.equal(t, 0); rewinds++; },
+      cancel() { cancellations++; }
+    };
   };
   field.value = 'Xin chào';
   const checkIdle = () => {
@@ -1997,7 +2001,8 @@ const fire = delay => {
     assert.equal(cat.dataset.charge, undefined);
   };
   checkIdle();
-  context.document.input({target:field});
+  for (let i = 0; i < 100; i++) context.document.input({target:field});
+  assert.equal(rewinds, 99);
   assert.equal(pulses, 1);
   assert.equal(cancellations, 0);
   setHidden(true);
