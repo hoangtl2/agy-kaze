@@ -90,6 +90,7 @@
    Keep crop coordinates fixed. All joints rotate in the same local space. */
 .itachi-crow,
 .itachi-bunshin {
+  contain: layout style;
   display: block;
   position: absolute;
   left: calc(42px - var(--crow-size));
@@ -245,9 +246,33 @@
   .agy-shell .ag-cs-crab {
     --crow-size: 60px;
   }
+  :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > [data-testid="input-box-bottom-toolbar"],
+  :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] {
+    max-width: calc(100% - 126px);
+  }
+}
+
+@container agy-composer (max-width: 400px) {
+  .agy-shell .ag-cs-crab { --crow-size: 52px; }
+  :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > [data-testid="input-box-bottom-toolbar"],
+  :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] {
+    max-width: calc(100% - 112px);
+  }
+}
+
+@media (max-width: 400px) {
+  .surface-composer { border-radius: 15px !important; }
+  .surface-composer-card { border-radius: 10px 10px 14px 14px !important; }
+  .surface-composer::after {
+    width: 22px;
+    height: 22px;
+    left: calc(50% - 11px);
+    top: -11px;
+  }
 }
 
 .itachi-amaterasu {
+  contain: layout style;
   position: absolute;
   /* Rim crows bound an asymmetric gap (-59px, +80px) around the eye. */
   left: calc(50% + 10px);
@@ -320,6 +345,7 @@
 .ash-sparks { clip-path: inset(0 0 0 50%); --drift: 5px; --rise: -22px; }
 
 @media (prefers-reduced-motion: no-preference) {
+  .itachi-amaterasu { transition: opacity 220ms ease-out; }
   .ash-base {
     transition: transform 520ms ease-in-out, opacity 520ms ease-in-out;
     --period: 1.02s; --heat: .84;
@@ -853,4 +879,13 @@
   24% { transform: translate(-18px, -7px) rotate(-62deg); opacity: 1 }
   64% { transform: translate(-34px, 14px) rotate(15deg); opacity: .9 }
   to { transform: translate(-51px, 37px) rotate(-38deg); opacity: 0 }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .surface-composer::after,
+  .itachi-crow > span,
+  .itachi-amaterasu,
+  .ash-base {
+    transition: none !important;
+  }
 }
