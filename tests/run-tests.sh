@@ -812,6 +812,7 @@ jq -e '.["1-Liz"].extraCss | length > 100' "$FTEST/themes/themes.json" >/dev/nul
   && ok "patch-no-video: inlines extraCss into themes.json" || fail "patch-no-video: extraCss inline"
 if python3 -B - "$FTEST/themes/themes.json" "$REPO_ROOT" "$TMP_ROOT" <<'PY'
 import importlib.util
+import json
 from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
@@ -821,8 +822,11 @@ spec = importlib.util.spec_from_file_location("patch", root / "scripts/patch-fur
 patch = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(patch)
 
+themes = Path(sys.argv[1]).read_text(encoding="utf-8")
+assert themes == json.dumps(json.loads(themes), separators=(",", ":"), ensure_ascii=False) + "\n"
+
 css = """/* remove */
-@media (max-width: 540px) {
+@media ( max-width: 540px ) {
   .a :hover, .b :where(i) {
     width: calc(100% - 12px);
     content: "; { }";
@@ -834,6 +838,18 @@ assert patch._minify_css(css) == (
     'content:"; { }";background:url("a  /*keep*/ ; b")}}'
 )
 assert patch._minify_css("a { content: 'a  /*b*/'; }") == "a{content:'a  /*b*/'}"
+
+assert patch._minify_css("""
+    #aabbcc { color: #ffffff !important; background: #aabbccdd; }
+    a > b ~ c { opacity: 0.5; margin: -0.25px 10.5px 0; }
+    a:is(#aabbcc), div #ffffff { background: linear-gradient( #FfAa00, #abcdef ); }
+""") == (
+    "#aabbcc{color:#fff!important;background:#abcd}"
+    "a>b~c{opacity:.5;margin:-.25px 10.5px 0}"
+    "a:is(#aabbcc),div #ffffff{background:linear-gradient(#fa0,#abcdef)}"
+)
+literal = 'a{content:"( 0.5 > #ffffff !important )";background:url(icon-0.5.svg#aabbcc)}'
+assert patch._minify_css(literal) == literal
 
 raw = b"""<svg>
     <!-- remove -->

@@ -103,10 +103,35 @@ def _minify_css(css: str) -> str:
     # Match literals first so comment delimiters inside them remain data.
     css = re.sub(rf"({_CSS_LITERAL})|/\*.*?\*/", lambda m: m[1] or "", css, flags=re.I | re.S)
     parts = re.split(f"({_CSS_LITERAL})", css, flags=re.I | re.S)
-    for i in range(0, len(parts), 2):
-        chunk = re.sub(r"\s+", " ", parts[i])
-        chunk = re.sub(r" *([{};,]) *", r"\1", chunk)
-        parts[i] = chunk.replace(": ", ":").replace(";}", "}")
+    # Keep declaration boundaries visible across literals, even when a string
+    # contains braces or semicolons. Use a marker absent from the input.
+    marker = "\0"
+    while marker in css:
+        marker += "\0"
+    chunk = marker.join(parts[::2])
+    chunk = re.sub(r"\s+", " ", chunk)
+    chunk = re.sub(r" *([{};,>~]) *", r"\1", chunk)
+    chunk = chunk.replace(": ", ":").replace(";}", "}")
+    chunk = chunk.replace("( ", "(").replace(" )", ")").replace(" !important", "!important")
+    chunk = re.sub(r"(?<![0-9.])0(\.\d+)", r"\1", chunk)
+
+    def shorten_color(match: re.Match) -> str:
+        digits = match[1].lower()
+        return "#" + digits[::2] if digits[::2] == digits[1::2] else match[0]
+
+    # A segment ending in "{" is a selector or at-rule, even if it has
+    # colons and hashes (e.g. a:is(#aabbcc)).
+    segments = re.split(r"([{};])", chunk)
+    for i in range(0, len(segments) - 1, 2):
+        if segments[i + 1] == "{":
+            continue
+        prop, colon, value = segments[i].partition(":")
+        if colon and "#" in value:
+            segments[i] = prop + re.sub(
+                r"(?<=[:,(/ ])#([a-fA-F0-9]{8}|[a-fA-F0-9]{6})(?![\w-])",
+                shorten_color, colon + value,
+            )
+    parts[::2] = "".join(segments).split(marker)
     return "".join(parts).strip()
 
 
@@ -180,7 +205,7 @@ def patch_themes_json(furina_dir: str, custom_themes_path: str = "", custom_asse
                     )
                     cfg[field] = _load_safe_extra_css(resolved_css)
 
-    out = json.dumps(merged, indent=2, ensure_ascii=False) + "\n"
+    out = json.dumps(merged, separators=(",", ":"), ensure_ascii=False) + "\n"
     # Validate serialized JSON parses cleanly before writing
     json.loads(out)
     atomic_write_text(themes_path, out)
