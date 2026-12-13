@@ -39,7 +39,7 @@ NEW_FEATURES_CREATED: 3/4
 ## Round 6 — Giảm dung lượng SVG/Payload, Doctor CLI (`NEW_FEATURES_CREATED: 3/4`) & Gia cố Security/Parser
 - [x] DONE **R6.1**: Optimize heavy SVG vector assets (`itachi-susanoo-aura.svg`, `itachi-amaterasu.svg`, and other SVGs) & safe CSS redundancy cleanup to shrink `themes.json` inlined payload while preserving exact visual appearance and valid XML
 - [x] DONE **R6.2**: Create read-only `scripts/doctor.sh` preflight & diagnostic CLI (`NEW_FEATURES_CREATED: 3/4`) combining environment/Wayland/IME/preset/guardrail/status checks with human + `--json` output + isolated tests in `tests/run-tests.sh`
-- [ ] **R6.3**: Harden `scripts/extract-studio-zip.py` (ZIP entry count & uncompressed size bomb guards, path/permission checks) and `scripts/pin-linux-desktop.py` (edge-case Exec/quoting checks) + unit tests in `tests/run-tests.sh`
+- [x] DONE **R6.3**: Harden `scripts/extract-studio-zip.py` (ZIP entry count & uncompressed size bomb guards, path/permission checks) and `scripts/pin-linux-desktop.py` (edge-case Exec/quoting checks) + unit tests in `tests/run-tests.sh`
 
 ## Audit 2 (sau Vòng 6)
 - [ ] **A2.1**: Comprehensive audit (payload budget via `inspect-presets.py --strict`, 10 guardrails, CSS guardrails, zero-leak, dead code check, `README.md` update)
@@ -63,3 +63,4 @@ NEW_FEATURES_CREATED: 3/4
 - Completed **R5.1 (`NEW_FEATURES_CREATED: 2/4`)**: Created `scripts/inspect-presets.py` CLI (human table + `--json` + `--strict`, inlined CSS/SVG budget, schema/CSS/XML guardrails, orphan/duplicate detection) + 15 tests in `tests/run-tests.sh` (`140 passed, 0 failed`). Round 5 complete!
 - Completed **R6.1**: Losslessly optimized `itachi-susanoo-aura.svg`, `itachi-amaterasu.svg`, and `1-liz-corner.svg` (verified pixel-for-pixel identical at 1x–4x via librsvg), saving 1,076 bytes in inlined `Itachi.composerCss` (`140 passed, 0 failed`).
 - Completed **R6.2 (`NEW_FEATURES_CREATED: 3/4`)**: Created strictly read-only `scripts/doctor.sh` preflight & diagnostic CLI (toolchain, Wayland/XDG/systemd/IME, guardrails/presets, install status, human + `--json`) + 10 isolated tests (`151 passed, 0 failed`).
+- Completed **R6.3**: Hardened `scripts/extract-studio-zip.py` (entry/byte/stream bomb limits, duplicate/control-char rejection, `_write_all`, randomized temp dir) and `scripts/pin-linux-desktop.py` (symlink backup `O_NOFOLLOW`, `Type=Application` check, UTF-8 error handling, CRLF preservation) + unit tests (`153 passed, 0 failed`). Round 6 complete!

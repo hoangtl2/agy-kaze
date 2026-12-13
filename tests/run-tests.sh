@@ -258,6 +258,58 @@ else
   ok "desktop: refuses conflicting port"
 fi
 
+# 2d. Desktop validation, backup safety, and dry-run behavior
+if python3 - "$DPY" "$DTEST" <<'PY'
+import hashlib, json, subprocess, sys
+from pathlib import Path
+
+script, root = sys.argv[1], Path(sys.argv[2])
+desktop = root / "edge.desktop"
+backup = root / "edge.orig"
+baseline = b"[Desktop Entry]\r\nType=Application\r\nExec=antigravity %U\r\n"
+
+def run(*args, error=None):
+    result = subprocess.run(
+        [sys.executable, script, "--file", desktop, "--backup", backup, "--json", *args],
+        capture_output=True, text=True,
+    )
+    assert result.returncode == (1 if error else 0), result
+    data = json.loads(result.stdout)
+    if error:
+        assert error in data["error"], data
+    return data
+
+desktop.write_bytes(baseline.replace(b"Application", b" Link "))
+run("--apply", error="Unsupported desktop entry Type='Link' (expected Application)")
+desktop.write_bytes(baseline + b"Name=\xff\r\n")
+for mode in ("--status", "--apply", "--restore"):
+    run(mode, error="Desktop file is not valid UTF-8")
+
+desktop.write_bytes(baseline)
+preview = run("--apply", "--dry-run")
+assert preview["changed"] is True and preview["dry_run"] is True
+assert desktop.read_bytes() == baseline and not backup.exists() and not backup.is_symlink()
+
+target = root / "backup-target"
+target.write_bytes(baseline + b"Name=Other\r\n")
+backup.symlink_to(target)
+run("--apply", error="symlink backup")
+run("--restore", "--expected-hash", hashlib.sha256(baseline).hexdigest(), error="symlink backup")
+assert desktop.read_bytes() == baseline and backup.is_symlink()
+backup.unlink()
+
+run("--apply")
+assert desktop.read_bytes() == baseline.replace(b" %U", b" --remote-debugging-port=0 %U")
+assert preview["sha256"] == hashlib.sha256(desktop.read_bytes()).hexdigest()
+assert run("--restore")["mode"] == "surgical"
+assert desktop.read_bytes() == baseline
+PY
+then
+  ok "desktop: Type, UTF-8, symlink backup, dry-run and CRLF checks"
+else
+  fail "desktop: Type, UTF-8, symlink backup, dry-run and CRLF checks"
+fi
+
 # ── 3. Config Merge & Guardrails Tests ───────────────────────────────────────
 printf '\n=== 3. Config Merge (apply-config.sh) ===\n'
 ACFG="$REPO_ROOT/scripts/apply-config.sh"
@@ -411,6 +463,67 @@ for badz in slip.zip symlink.zip badver.zip; do
     ok "extract: rejects $badz"
   fi
 done
+
+# Exercise each limit independently, including a stream larger than its metadata.
+if python3 - "$EPY" "$ETEST" <<'PY'
+import hashlib, io, runpy, stat, subprocess, sys, zipfile
+from pathlib import Path
+from unittest.mock import patch
+
+script, root = sys.argv[1], Path(sys.argv[2])
+archive = root / "limits.zip"
+dest = root / "limits-out"
+manifest = b'{"name":"agy-claude-studio","version":"2.3.1"}'
+
+def make_zip(*names):
+    with zipfile.ZipFile(archive, "w") as zf:
+        for name in ("plugin.json", *names):
+            entry = zipfile.ZipInfo(name)
+            entry.external_attr = (stat.S_IFREG | 0o644) << 16
+            zf.writestr(entry, manifest if name == "plugin.json" else b"x")
+
+def command(*args):
+    return [script, "extract", "--zip", str(archive), "--dest", str(dest),
+            "--sha256", hashlib.sha256(archive.read_bytes()).hexdigest(),
+            "--version", "2.3.1", *args]
+
+def rejected(message, *args):
+    result = subprocess.run([sys.executable, *command(*args)], capture_output=True, text=True)
+    assert result.returncode == 1 and message in result.stderr, result
+    assert not dest.exists() and not list(root.glob("limits-out.tmp.*"))
+
+make_zip("src/file", "src//file")
+rejected("Duplicate archive file: src/file")
+make_zip("bad\nname")
+rejected("Unsafe archive entry name")
+make_zip("payload")
+rejected("exceeds entry limit", "--max-entries", "1")
+rejected("Declared archive size exceeds byte limit", "--max-bytes", str(len(manifest)))
+
+# Let the declared total fit exactly, then return one extra byte in file two.
+module = runpy.run_path(script)
+argv = command("--max-entries", "2", "--max-bytes", str(len(manifest) + 1))
+with patch.object(sys, "argv", argv), patch.object(
+    zipfile.ZipFile, "open", side_effect=[io.BytesIO(manifest), io.BytesIO(b"xx")]
+), patch.object(sys, "stderr", new_callable=io.StringIO) as errors:
+    assert module["main"]() == 1
+    assert "Streamed archive size exceeds byte limit" in errors.getvalue()
+assert not dest.exists() and not list(root.glob("limits-out.tmp.*"))
+
+# Force repeated short writes while extracting and staging at the exact limits.
+import os
+write = os.write
+with patch.object(sys, "argv", argv), patch.object(os, "write", lambda fd, buf: write(fd, buf[:3])):
+    assert module["main"]() == 0
+    stage = root / "short-stage"
+    module["_copy_tree_safe"](str(dest), str(stage), str(stage.resolve()), False)
+assert (stage / "plugin.json").read_bytes() == manifest
+PY
+then
+  ok "extract: entry and byte limits, duplicate and unsafe names, short writes"
+else
+  fail "extract: entry and byte limits, duplicate and unsafe names, short writes"
+fi
 
 python3 "$EPY" extract --zip "$ETEST/valid.zip" --sha256 "$VALID_SHA" --version "v2.3.1" --dest "$ETEST/rel_ok" >/dev/null
 [ -f "$ETEST/rel_ok/plugin.json" ] && ok "extract: valid ZIP flattened cleanly" || fail "extract: valid ZIP"

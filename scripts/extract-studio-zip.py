@@ -8,11 +8,15 @@ import hashlib
 import json
 import os
 import platform
+import secrets
 import shutil
 import stat
 import sys
 import zipfile
 
+
+DEFAULT_MAX_ENTRIES = 5000
+DEFAULT_MAX_BYTES = 128 * 1024 * 1024
 
 AT_FDCWD = -100
 RENAME_NOREPLACE = 1
@@ -45,6 +49,15 @@ def fsync_dir(path: str) -> None:
         os.close(fd)
 
 
+def _write_all(fd: int, data: bytes) -> None:
+    remaining = memoryview(data)
+    while remaining:
+        written = os.write(fd, remaining)
+        if written <= 0:
+            raise OSError(errno.EIO, "Write made no progress")
+        remaining = remaining[written:]
+
+
 def _detect_strip_prefix(infos: list[zipfile.ZipInfo]) -> str:
     names = [info.filename for info in infos if info.filename and not info.is_dir()]
     if not names:
@@ -62,8 +75,9 @@ def _detect_strip_prefix(infos: list[zipfile.ZipInfo]) -> str:
 
 
 def _validate_zip_entry(info: zipfile.ZipInfo) -> None:
-    name = info.filename
-    if not name or "\x00" in name or "\\" in name:
+    # zipfile truncates filename at the first NUL.
+    name = info.orig_filename
+    if not name or any(c in name for c in "\r\n\x00\\"):
         raise RuntimeError(f"Unsafe archive entry name: {name!r}")
     if name.startswith("/"):
         raise RuntimeError(f"Absolute path forbidden in archive: {name}")
@@ -121,24 +135,33 @@ def cmd_extract(args: argparse.Namespace) -> int:
     if os.path.exists(dest):
         raise RuntimeError(f"Destination directory already exists: {dest}")
 
-    tmp_dest = f"{dest}.tmp.{os.getpid()}"
-    if os.path.exists(tmp_dest):
-        shutil.rmtree(tmp_dest)
+    tmp_dest = f"{dest}.tmp.{os.getpid()}.{secrets.token_hex(4)}"
     os.makedirs(tmp_dest, mode=0o755, exist_ok=False)
 
     try:
         with zipfile.ZipFile(args.zip, "r") as zf:
             infos = zf.infolist()
+            if len(infos) > args.max_entries:
+                raise RuntimeError(f"Archive exceeds entry limit ({args.max_entries})")
+            if sum(info.file_size for info in infos) > args.max_bytes:
+                raise RuntimeError(f"Declared archive size exceeds byte limit ({args.max_bytes})")
             for info in infos:
                 _validate_zip_entry(info)
 
             strip_prefix = _detect_strip_prefix(infos)
             real_dest = os.path.realpath(tmp_dest)
+            seen_files: set[str] = set()
+            total_written = 0
 
             for info in infos:
                 rel = _safe_relpath(info.filename, strip_prefix)
                 if not rel:
                     continue
+                rel = os.path.normpath(rel)
+                if not info.is_dir():
+                    if rel in seen_files:
+                        raise RuntimeError(f"Duplicate archive file: {rel}")
+                    seen_files.add(rel)
                 if rel == "scripts/ops" or rel.startswith("scripts/ops/"):
                     continue
 
@@ -169,7 +192,10 @@ def cmd_extract(args: argparse.Namespace) -> int:
                             buf = src.read(65536)
                             if not buf:
                                 break
-                            os.write(fd, buf)
+                            total_written += len(buf)
+                            if total_written > args.max_bytes:
+                                raise RuntimeError(f"Streamed archive size exceeds byte limit ({args.max_bytes})")
+                            _write_all(fd, buf)
                     os.fchmod(fd, safe_mode)
                 finally:
                     os.close(fd)
@@ -288,7 +314,7 @@ def _copy_tree_safe(src_dir: str, dst_dir: str, root_real: str, overwrite_warn: 
                         buf = os.read(in_fd, 65536)
                         if not buf:
                             break
-                        os.write(out_fd, buf)
+                        _write_all(out_fd, buf)
                     os.fchmod(out_fd, mode)
                 finally:
                     os.close(out_fd)
@@ -403,6 +429,8 @@ def main() -> int:
     p_ext.add_argument("--sha256", required=True)
     p_ext.add_argument("--version", required=True)
     p_ext.add_argument("--dest", required=True)
+    p_ext.add_argument("--max-entries", type=int, default=DEFAULT_MAX_ENTRIES)
+    p_ext.add_argument("--max-bytes", type=int, default=DEFAULT_MAX_BYTES)
 
     p_hash = sub.add_parser("hash")
     p_hash.add_argument("--dir", required=True)
