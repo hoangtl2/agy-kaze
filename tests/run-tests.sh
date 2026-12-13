@@ -848,6 +848,81 @@ function pose(animation) {
   for (const observer of live.observers) observer.notify([{type:'attributes', target:host}]);
 }
 
+const setHidden = hidden => {
+  context.document.hidden = hidden;
+  context.document.dispatchEvent({type:'visibilitychange'});
+};
+const fire = delay => {
+  const timer = [...live.timers].find(fn => fn.delay === delay);
+  assert.ok(live.timers.delete(timer), 'expected timer at ' + delay + 'ms');
+  timer();
+};
+
+{
+  pose('idle');
+  context.window.applyFixtureTheme({bubbleName:'1-Liz'}, '', {}, {});
+  const find = name => [...live.rigs].find(el => el.className === 'liz-' + name);
+  const hit = find('cat-hit');
+  const cat = find('cat');
+  const event = {button:0, pointerId:1, stopPropagation() {}};
+  let pulses = 0, cancellations = 0;
+  composer.animate = () => {
+    pulses++;
+    return {cancel() { cancellations++; }};
+  };
+  field.value = 'Xin chào';
+  const checkIdle = () => {
+    assert.equal(live.timers.size, 1);
+    const [timer] = live.timers;
+    assert.ok(timer.delay >= 3200 && timer.delay < 6300);
+  };
+  const checkPaused = () => {
+    assert.equal(live.timers.size, 0);
+    assert.deepEqual(composer.dataset, {});
+    assert.deepEqual([...live.rigs], [hit, cat]);
+    assert.equal(live.flames.size, 1);
+    assert.equal(cat.dataset.effect, undefined);
+    assert.equal(cat.dataset.charge, undefined);
+  };
+  checkIdle();
+  context.document.input({target:field});
+  assert.equal(pulses, 1);
+  assert.equal(cancellations, 0);
+  setHidden(true);
+  assert.equal(cancellations, 1);
+  checkPaused();
+  for (const action of [
+    () => context.document.input({target:field}),
+    () => hit.click(event), () => hit.dblclick(event),
+    () => hit.pointerdown(event), () => enter(), clickSend
+  ]) {
+    action();
+    checkPaused();
+    assert.equal(pulses, 1);
+  }
+  setHidden(false);
+  checkIdle();
+  for (const effect of ['glint', 'encore', 'charge', 'finale', 'send']) {
+    if (effect === 'glint') hit.click(event);
+    else if (effect === 'encore') hit.dblclick(event);
+    else if (effect === 'send') enter();
+    else {
+      hit.pointerdown(event);
+      fire(110);
+      if (effect === 'finale') fire(450);
+    }
+    if (effect === 'send') assert.equal(composer.dataset.send, '1');
+    else assert.ok(find(effect), effect);
+    setHidden(true);
+    checkPaused();
+    setHidden(false);
+    checkIdle();
+  }
+  context.window.removeCustomTheme();
+  for (const [key, resources] of Object.entries(live)) assert.equal(resources.size, 0, key);
+  delete composer.animate;
+}
+
 {
   pose('idle');
   context.window.applyFixtureTheme({bubbleName:'Itachi'}, '', {}, {});
@@ -857,15 +932,6 @@ function pose(animation) {
   const mangekyo = find('mangekyo');
   const flame = [...live.flames][0];
   const event = {button:0, stopPropagation() {}};
-  const setHidden = hidden => {
-    context.document.hidden = hidden;
-    context.document.dispatchEvent({type:'visibilitychange'});
-  };
-  const fire = delay => {
-    const timer = [...live.timers].find(fn => fn.delay === delay);
-    assert.ok(live.timers.delete(timer), 'expected timer at ' + delay + 'ms');
-    timer();
-  };
   const checkIdleTimers = () => {
     assert.equal(live.timers.size, 2);
     const delays = [...live.timers].map(fn => fn.delay);

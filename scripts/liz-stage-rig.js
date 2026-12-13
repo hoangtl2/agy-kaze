@@ -1,11 +1,14 @@
 // Studio owns the crab. Keep one independent gesture controller per perch.
 function mountLizStageRig(root = document) {
   const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+  const doc = root.ownerDocument || root;
+  const isHidden = () => Boolean(doc?.hidden);
+  const canAnimate = () => motion.matches && !isHidden();
   const hosts = new Map();
   const stages = new Map();
   const pulses = new Map();
 
-  const cues = mountComposerCues(root, motion, 'liz',
+  const cues = mountComposerCues(root, {get matches() { return canAnimate(); }}, 'liz',
     frame => frame.dataset.encore || frame.dataset.finale, stopPulse);
 
   function layer(name, parent) {
@@ -22,7 +25,7 @@ function mountLizStageRig(root = document) {
   }
 
   function input({target}) {
-    if (!motion.matches || typeof target?.matches !== 'function' ||
+    if (!canAnimate() || typeof target?.matches !== 'function' ||
         !(target.isContentEditable || target.matches('textarea'))) return;
     const frame = target.closest('.surface-composer');
     if (!frame || frame.dataset.send || frame.dataset.encore || frame.dataset.finale) return;
@@ -75,7 +78,7 @@ function mountLizStageRig(root = document) {
     function scheduleBlink() {
       clearTimeout(blink);
       delete cat.dataset.blink;
-      if (!motion.matches || cat.dataset.pose !== 'idle' || show || start) return;
+      if (!canAnimate() || cat.dataset.pose !== 'idle' || show || start) return;
       blink = setTimeout(() => {
         cat.dataset.blink = '1';
         blink = setTimeout(scheduleBlink, 115);
@@ -108,7 +111,7 @@ function mountLizStageRig(root = document) {
         // Commit the neutral pose and rim before restarting their CSS animations.
         sync(frame);
         void cat.offsetWidth;
-        void frame.offsetWidth;
+        if (name !== 'glint') void frame.offsetWidth;
       }
       show = layer(name, host);
       entry.effect = cat.dataset.effect = name;
@@ -149,7 +152,7 @@ function mountLizStageRig(root = document) {
     const handlers = {
       pointerdown(event) {
         event.stopPropagation();
-        if (event.button !== 0 || event.isPrimary === false || !motion.matches) return;
+        if (event.button !== 0 || event.isPrimary === false || !canAnimate()) return;
         suppress = false;
         cancelPress();
         start = event;
@@ -175,17 +178,17 @@ function mountLizStageRig(root = document) {
       pointerup: release,
       click(event) {
         event.stopPropagation();
-        if (motion.matches && !suppress && !(event.detail > 1)) play('glint');
+        if (canAnimate() && !suppress && !(event.detail > 1)) play('glint');
         suppress = false;
       },
       dblclick(event) {
         event.stopPropagation();
-        if (motion.matches) play('encore');
+        if (canAnimate()) play('encore');
       }
     };
 
     function refresh() {
-      if (!motion.matches) {
+      if (!canAnimate()) {
         cancelPress();
         clearShow();
       }
@@ -217,18 +220,30 @@ function mountLizStageRig(root = document) {
     for (const entry of hosts.values()) entry.refresh();
   }
 
+  function refreshVisibility() {
+    if (isHidden()) {
+      cues.reset();
+      for (const frame of pulses.keys()) stopPulse(frame);
+    }
+    for (const entry of hosts.values()) entry.refresh();
+  }
+
   const observer = new MutationObserver(records => {
-    for (const [host, entry] of hosts) {
-      if (!root.contains(host) || host.closest('.surface-composer') !== entry.frame ||
-          entry.cat.parentNode !== host || entry.hit.parentNode !== host) {
-        entry.destroy();
-        if (root.contains(host)) attach(host);
+    if (records.some(record => record.type === 'childList')) {
+      for (const [host, entry] of hosts) {
+        if (!root.contains(host) || host.closest('.surface-composer') !== entry.frame ||
+            entry.cat.parentNode !== host || entry.hit.parentNode !== host) {
+          entry.destroy();
+          if (root.contains(host)) attach(host);
+        }
       }
     }
     for (const record of records) {
       if (record.type === 'attributes') hosts.get(record.target)?.refresh();
       else for (const node of record.addedNodes) {
-        if (node.nodeType !== 1 || !root.contains(node)) continue;
+        if (node.nodeType !== 1 ||
+            (typeof node.className === 'string' && node.className.startsWith('liz-')) ||
+            !root.contains(node)) continue;
         if (node.matches('.ag-cs-crab')) attach(node);
         else if (node.childElementCount) node.querySelectorAll('.ag-cs-crab').forEach(attach);
       }
@@ -237,11 +252,13 @@ function mountLizStageRig(root = document) {
   root.querySelectorAll('.ag-cs-crab').forEach(attach);
   observer.observe(root, {subtree:true, childList:true, attributes:true, attributeFilter:['data-animation']});
   motion.addEventListener('change', refreshMotion);
+  doc?.addEventListener?.('visibilitychange', refreshVisibility);
   root.addEventListener('input', input, true);
   return () => {
     observer.disconnect();
     cues.destroy();
     motion.removeEventListener('change', refreshMotion);
+    doc?.removeEventListener?.('visibilitychange', refreshVisibility);
     root.removeEventListener('input', input, true);
     for (const entry of hosts.values()) entry.destroy();
     for (const frame of pulses.keys()) stopPulse(frame);
