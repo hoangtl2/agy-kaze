@@ -16,7 +16,7 @@
     url("itachi-susanoo.webp") center top 4px / var(--crest-width) auto no-repeat,
     linear-gradient(90deg, transparent, #653e39 30%, transparent 38% 62%, #653e39 70%, transparent)
       center calc(var(--crest-width) * .56) / min(144px, 88%) 1px no-repeat,
-    linear-gradient(110deg, #282027, #211c20 60%, #1c191d) !important;
+    linear-gradient(var(--itachi-surface, 110deg, #282027, #211c20 60%, #1c191d)) !important;
   border-color: #694043 !important;
   box-shadow: inset 0 1px #cf704a55, 0 4px 16px #0003 !important;
   border-radius: 14px !important;
@@ -32,7 +32,7 @@
 
 .agy-shell [data-testid="agent-response"] blockquote {
   margin-inline: 0;
-  color: #cdbec2;
+  color: #e8d8dc !important;
   border-inline-start: 3px double #ed828c !important;
   /* The Uchiha fan is painted in the quote gutter, clear of the text. */
   background:
@@ -44,21 +44,24 @@
 }
 
 .agy-shell [data-testid="agent-response"] code:not(pre code) {
-  color: #ffd1c5 !important;
-  background: #38262e !important;
+  border: 1px solid #6b424d !important;
+  color: #ffd6cb !important;
+  background: #3c2831 !important;
   border-radius: 3px;
   padding: 1px 4px;
 }
 
 .agy-shell [data-testid="agent-response"] pre {
+  color: #f4ebe7 !important;
   padding: 12px !important;
   overflow-x: auto;
   white-space: pre;
   font: .9rem/1.5 ui-monospace, monospace;
   background: #141317 !important;
   border: 1px solid #4f4149 !important;
-  border-top: 2px solid #875361 !important;
+  border-top: 2px solid #a02c43 !important;
   border-radius: 4px 9px 4px 4px !important;
+  box-shadow: inset 3px 0 #a02c4366;
 }
 
 .agy-shell [data-testid="agent-response"] hr {
@@ -88,8 +91,13 @@
 }
 
 .agy-shell [data-testid="agent-response"] :is(th, td) {
+  padding: 6px 10px;
   font-variant-numeric: tabular-nums;
   border-bottom: 1px solid #514149 !important;
+}
+
+.agy-shell [data-testid="agent-response"] td {
+  color: #efe3de !important;
 }
 
 /* Limit continuous reading only. The host table wrappers own horizontal scrolling. */
@@ -109,9 +117,11 @@
   font: inherit;
 }
 
+.agy-shell [data-testid="agent-response"] pre:focus-visible,
+.agy-shell .md-table-scroll:focus-visible,
 .agy-shell :is(.bg-sidebar a, [data-testid="agent-response"] a, .agy-button-custom):focus-visible,
 .surface-composer :is([data-testid="project-selector-trigger"], [data-testid="branch-pill-trigger"], [aria-label="Select Environment"]):focus-visible {
-  outline: 2px solid #ec6773 !important;
+  outline: 2px solid #ff9da6 !important;
   outline-offset: 2px;
 }
 
@@ -145,16 +155,53 @@
   pointer-events: none;
   background: url("itachi-greeting.svg") center / contain no-repeat;
 }
-.agy-shell [data-testid="agent-response"] pre {
-  border-top-color: #a02c43 !important;
-  box-shadow: inset 3px 0 #a02c4366;
-}
 .agy-shell [data-testid="agent-response"] pre:is(:hover, :focus-visible, :focus-within) {
   border-top-color: #ff6775 !important;
   box-shadow: inset 3px 0 #a02c43, inset 0 1px #a02c4388;
 }
 .agy-shell [data-testid="agent-response"] tbody tr:hover { background: #df476420 !important }
+@media (max-width: 540px) {
+  .agy-shell [data-testid="agent-response"] {
+    --crest-width: 20px;
+    padding: 24px 12px 15px !important;
+  }
+  .agy-shell [data-testid="agent-response"] pre {
+    padding: 10px !important;
+    font-size: 0.85rem;
+  }
+  .agy-shell [data-testid="agent-response"] blockquote {
+    padding: 8px 10px 8px 30px !important;
+  }
+  .agy-shell [data-agy-greeting]::before { height: 38px; }
+}
+
+.agy-shell [data-testid="agent-response"] .md-table-scroll,
+.agy-shell [data-testid="agent-response"] pre {
+  overscroll-behavior-x: contain;
+}
+
+@media (prefers-contrast: more) {
+  .agy-shell [data-testid="agent-response"] {
+    --itachi-surface: 110deg, #1c141b, #151014 60%, #100e12;
+    color: #fff !important;
+    border-color: #ff7987 !important;
+  }
+
+  .agy-shell [data-testid="agent-response"] :is(pre, blockquote) {
+    color: #fff !important;
+    border-color: #ffe6e9 !important;
+  }
+
+  .agy-button-custom.border.border-border { border-color: #ff7987 !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agy-button-custom.border.border-border { transition: none !important; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .agy-button-custom.border.border-border { transition: transform 110ms ease-out; }
+  .agy-button-custom.border.border-border:active { transform: scale(.96); }
   .agy-shell [data-agy-greeting]::before { animation: itachi-horizon 360ms cubic-bezier(.22,1,.36,1) }
   .agy-shell [data-testid="agent-response"] { animation: itachi-reply 180ms ease-out }
 }

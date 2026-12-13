@@ -37,13 +37,15 @@ seed_furina() {
 resolve_build_ids
 first_furina="$FURINA_BUILD_ID"
 first_release="$RELEASE_ID"
-cp "$REPO_ROOT/scripts/itachi-crow-rig.js" "$fixture/rig.original"
-echo '// cache fixture' >> "$REPO_ROOT/scripts/itachi-crow-rig.js"
-resolve_build_ids
-[[ "$first_furina" != "$FURINA_BUILD_ID" && "$first_release" != "$RELEASE_ID" ]]
-mv "$fixture/rig.original" "$REPO_ROOT/scripts/itachi-crow-rig.js"
-resolve_build_ids
-[[ "$first_furina" = "$FURINA_BUILD_ID" && "$first_release" = "$RELEASE_ID" ]]
+for source_file in itachi-crow-rig.js furina-http.rs; do
+  cp "$REPO_ROOT/scripts/$source_file" "$fixture/source.original"
+  echo '// cache fixture' >> "$REPO_ROOT/scripts/$source_file"
+  resolve_build_ids
+  [[ "$first_furina" != "$FURINA_BUILD_ID" && "$first_release" != "$RELEASE_ID" ]]
+  mv "$fixture/source.original" "$REPO_ROOT/scripts/$source_file"
+  resolve_build_ids
+  [[ "$first_furina" = "$FURINA_BUILD_ID" && "$first_release" = "$RELEASE_ID" ]]
+done
 seed_furina
 mkdir -p "$AGY_STUDIO_RELEASES/$STUDIO_RELEASE_ID"
 printf '{"name":"agy-claude-studio"}\n' > "$AGY_STUDIO_RELEASES/$STUDIO_RELEASE_ID/plugin.json"
@@ -79,8 +81,37 @@ seed_furina
 [[ "$(basename "$(readlink "$AGY_FURINA_CURRENT")")" = "$FURINA_BUILD_ID" ]]
 "$REPO_ROOT/update.sh"
 jq -e --arg rid "$STUDIO_RELEASE_ID" '.previous.releaseId == $rid' "$AGY_STATE_FILE" >/dev/null
+
+# Repair guardrail drift without rotating releases or resetting user preferences.
+jq '.glassEffect = true | .palette = "solarized" | .smoothCaret = false' \
+  "$AGY_STUDIO_CONFIG" > "$fixture/drift.json"
+cp "$fixture/drift.json" "$AGY_STUDIO_CONFIG"
+"$REPO_ROOT/update.sh" --dry-run > "$fixture/update-preview"
+cmp "$fixture/drift.json" "$AGY_STUDIO_CONFIG"
+grep -Fq 'Studio guardrails: failed' "$fixture/update-preview"
+grep -q '^Drift: .*glassEffect' "$fixture/update-preview"
+grep -q '^Drift: .*palette' "$fixture/update-preview"
+"$REPO_ROOT/update.sh"
+jq -e '.glassEffect == false and .palette == "host" and .smoothCaret == false' "$AGY_STUDIO_CONFIG" >/dev/null
+jq -e --arg rid "$STUDIO_RELEASE_ID" '.previous.releaseId == $rid' "$AGY_STATE_FILE" >/dev/null
+
 "$REPO_ROOT/rollback.sh" --yes
 [[ "$(basename "$(readlink "$AGY_FURINA_CURRENT")")" = "$RESOLVED_FURINA_COMMIT" ]]
+
+# The preview names the target release, whose state entry identifies the build.
+current_target="$(readlink "$AGY_FURINA_CURRENT")"
+cp "$AGY_STATE_FILE" "$fixture/before-rollback.json"
+jq -e --arg rid "$RELEASE_ID" --arg build "$FURINA_BUILD_ID" \
+  '.previous.releaseId == $rid and .previous.furinaBuildId == $build' "$AGY_STATE_FILE" >/dev/null
+"$REPO_ROOT/rollback.sh" --dry-run > "$fixture/rollback-preview"
+grep -Fq "$STUDIO_RELEASE_ID -> $RELEASE_ID" "$fixture/rollback-preview"
+[[ "$(readlink "$AGY_FURINA_CURRENT")" = "$current_target" ]]
+cmp "$fixture/before-rollback.json" "$AGY_STATE_FILE"
+
+"$REPO_ROOT/rollback.sh" --yes
+[[ "$(basename "$(readlink "$AGY_FURINA_CURRENT")")" = "$FURINA_BUILD_ID" ]]
+jq -e --arg rid "$STUDIO_RELEASE_ID" '.previous.releaseId == $rid' "$AGY_STATE_FILE" >/dev/null
+
 "$REPO_ROOT/uninstall.sh"
 "$REPO_ROOT/uninstall.sh"
 [[ "$(cat "$AGY_PLUGIN_DIR/original")" = original ]]

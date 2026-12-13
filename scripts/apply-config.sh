@@ -14,22 +14,77 @@ Usage:
   apply-config.sh --init <studio_config>
   apply-config.sh --enforce-guardrails <studio_config>
   apply-config.sh --reset-config <studio_config>
-  apply-config.sh --check <studio_config>
+  apply-config.sh --check [--json] <studio_config>
+  apply-config.sh --check <studio_config> --json
   apply-config.sh --set-host-plugin <host_config> <true|false>
   apply-config.sh --restore-host-plugin <host_config> <absent|unset|true|false>
 EOF
 }
 
 validate_studio_json() {
-  local target="$1"
-  if ! jq -e 'type == "object"' "$target" >/dev/null 2>&1; then
-    die "File cấu hình không hợp lệ hoặc không phải JSON object: $target"
+  local target="$1" mode="${2:-validate}" report rc=0
+  report="$(python3 - "$target" "$mode" "$GUARDRAILS_FILE" <<'PY'
+import json, shlex, sys
+
+path, mode, guardrails_file = sys.argv[1:]
+result = dict(ok=False, configPath=path, checkedCount=0, drift=[], error=None, remediation=None)
+
+def finish(error=None, action=None):
+    result["error"] = error
+    result["ok"] = not error and not result["drift"]
+    if action:
+        result["remediation"] = f"./scripts/apply-config.sh {action} {shlex.quote(path)}"
+    try:
+        print(json.dumps(result, allow_nan=False))
+    except (ValueError, RecursionError):
+        result.update(ok=False, drift=[], error="Giá trị JSON vượt giới hạn hỗ trợ.", remediation="Sửa giá trị trong " + path)
+        print(json.dumps(result))
+    sys.exit(0 if result["ok"] else 1)
+
+def invalid_number(value):
+    raise ValueError(value)
+
+try:
+    with open(path, encoding="utf-8") as f:
+        config = json.load(f, parse_constant=invalid_number)
+except FileNotFoundError:
+    finish(f"Thiếu file cấu hình Studio: {path}", "--init")
+except OSError as exc:
+    finish(f"Không đọc được cấu hình Studio: {exc}")
+except (ValueError, RecursionError):
+    finish(f"Sai cú pháp JSON trong {path}. Hãy sửa JSON hoặc đặt lại cấu hình.", "--reset-config")
+if not isinstance(config, dict):
+    finish(f"Gốc của {path} phải là một đối tượng JSON.", "--reset-config")
+version = config.get("configSchemaVersion", 2)
+if type(version) is not int or not 0 <= version <= 2:
+    finish(f"configSchemaVersion={version} trong {path} không được hỗ trợ (tối đa 2).", "--reset-config")
+
+if mode != "validate":
+    with open(guardrails_file, encoding="utf-8") as f:
+        rules = json.load(f)["guardrails"]
+    result["checkedCount"] = len(rules)
+    for key, rule in rules.items():
+        current, expected = config.get(key), rule["value"]
+        # JSON false and numeric zero are distinct.
+        if type(current) is not type(expected) or current != expected:
+            result["drift"].append(dict(key=key, current=current, expected=expected, reason=rule["reason"]))
+    if result["drift"]:
+        finish(action="--enforce-guardrails")
+finish()
+PY
+)" || rc=$?
+  if [ "$mode" = "--json" ]; then
+    printf '%s\n' "$report"
+  elif [ "$rc" -ne 0 ]; then
+    log_err "$(jq -r '.error // "Các khóa guardrail bị lệch trong \(.configPath):"' <<<"$report")"
+    jq -r '.drift[] | "  - \(.key): hiện tại=\(.current | tojson), yêu cầu=\(.expected | tojson) (\(.reason))"' <<<"$report" >&2
+    local hint
+    hint="$(jq -r '.remediation // empty' <<<"$report")"
+    if [ -n "$hint" ]; then
+      log_hint "$hint"
+    fi
   fi
-  local sv
-  sv="$(jq -r '.configSchemaVersion // 2' "$target")"
-  if ! [[ "$sv" =~ ^[0-9]+$ ]] || [ "$sv" -gt 2 ]; then
-    die "configSchemaVersion=$sv trong $target vượt quá mức hỗ trợ (2). Hãy kiểm tra lại trước khi ghi."
-  fi
+  return "$rc"
 }
 
 cmd_init() {
@@ -61,8 +116,8 @@ cmd_enforce_guardrails() {
   changed_report="$(jq -r -n --slurpfile cur "$target" --slurpfile gr "$GUARDRAILS_FILE" '
     ($cur[0]) as $c |
     ($gr[0].guardrails) as $g |
-    [ $g | to_entries[] | select($c[.key] != .value.value) |
-      "  - \(.key): \($c[.key] // "<unset>" | tojson) -> \(.value.value | tojson) (\(.value.reason))"
+    [ $g | to_entries[] | select($c[.key] != .value.value) | .key as $key |
+      "  - \(.key): \(if ($c | has($key)) then $c[$key] else "<unset>" end | tojson) -> \(.value.value | tojson) (\(.value.reason))"
     ] | .[]
   ')"
 
@@ -94,29 +149,6 @@ cmd_reset_config() {
   log_ok "Đã đặt lại toàn bộ cấu hình Studio theo preset mặc định: $target"
 }
 
-cmd_check() {
-  local target="$1"
-  if [ ! -f "$target" ]; then
-    log_err "Thiếu file cấu hình Studio: $target"
-    return 1
-  fi
-  validate_studio_json "$target"
-  local drift
-  drift="$(jq -r -n --slurpfile cur "$target" --slurpfile gr "$GUARDRAILS_FILE" '
-    ($cur[0]) as $c |
-    ($gr[0].guardrails) as $g |
-    [ $g | to_entries[] | select($c[.key] != .value.value) |
-      "  - \(.key): hiện tại=\($c[.key] // "<unset>" | tojson), yêu cầu=\(.value.value | tojson) (\(.value.reason))"
-    ] | .[]
-  ')"
-  if [ -n "$drift" ]; then
-    log_err "Các khóa guardrail bị lệch trong $target:"
-    printf '%s\n' "$drift" >&2
-    return 1
-  fi
-  return 0
-}
-
 cmd_set_host_plugin() {
   local host_cfg="$1"
   local enabled="$2"
@@ -124,14 +156,17 @@ cmd_set_host_plugin() {
     die "Giá trị enabled phải là true hoặc false (nhận: $enabled)"
   fi
 
+  if [ -f "$host_cfg" ]; then
+    if ! jq -es 'length == 1 and (.[0] | type) == "object"' "$host_cfg" >/dev/null 2>&1; then
+      log_hint "jq -s . \"$host_cfg\""
+      die "Host config không phải JSON object hợp lệ: $host_cfg"
+    fi
+  fi
+
   local tmp
   tmp="$(mktemp)"
   trap 'rm -f "$tmp"' RETURN
-
   if [ -f "$host_cfg" ]; then
-    if ! jq -e 'type == "object"' "$host_cfg" >/dev/null 2>&1; then
-      die "Host config không phải JSON object hợp lệ: $host_cfg"
-    fi
     jq --argjson en "$enabled" '
       .plugins = (if (.plugins | type) == "object" then .plugins else {} end) |
       .plugins["agy-claude-studio"] = (
@@ -153,7 +188,8 @@ cmd_restore_host_plugin() {
   if [ ! -f "$host_cfg" ]; then
     return 0
   fi
-  if ! jq -e 'type == "object"' "$host_cfg" >/dev/null 2>&1; then
+  if ! jq -es 'length == 1 and (.[0] | type) == "object"' "$host_cfg" >/dev/null 2>&1; then
+    log_hint "jq -s . \"$host_cfg\""
     die "Host config bị lỗi JSON, không dám sửa: $host_cfg"
   fi
 
@@ -207,8 +243,16 @@ case "$1" in
     cmd_reset_config "$2"
     ;;
   --check)
-    [ "$#" -eq 2 ] || { usage >&2; exit 2; }
-    cmd_check "$2"
+    if [ "$#" -eq 2 ] && [ "$2" != "--json" ]; then
+      validate_studio_json "$2" check
+    elif [ "$#" -eq 3 ] && [ "$2" = "--json" ]; then
+      validate_studio_json "$3" --json
+    elif [ "$#" -eq 3 ] && [ "$3" = "--json" ]; then
+      validate_studio_json "$2" --json
+    else
+      usage >&2
+      exit 2
+    fi
     ;;
   --set-host-plugin)
     [ "$#" -eq 3 ] || { usage >&2; exit 2; }

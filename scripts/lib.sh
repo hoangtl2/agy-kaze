@@ -19,6 +19,7 @@ log_info() { printf '%s[agy-kaze]%s %s\n' "$_C_INFO" "$_C_RESET" "$*"; }
 log_ok()   { printf '%s[agy-kaze OK]%s %s\n' "$_C_OK" "$_C_RESET" "$*"; }
 log_warn() { printf '%s[agy-kaze WARN]%s %s\n' "$_C_WARN" "$_C_RESET" "$*" >&2; }
 log_err()  { printf '%s[agy-kaze ERROR]%s %s\n' "$_C_ERR" "$_C_RESET" "$*" >&2; }
+log_hint() { printf '  Gợi ý: %s\n' "$*" >&2; }
 
 die() {
   log_err "$*"
@@ -31,7 +32,7 @@ _validate_abs_clean_path() {
   python3 - "$label" "$val" <<'PY'
 import os, sys
 label, val = sys.argv[1], sys.argv[2]
-if any(c in val for c in ("\n", "\r", "\x00")):
+if any(ord(c) < 32 or ord(c) == 127 for c in val):
     sys.stderr.write(f"Invalid control character in {label}\n")
     sys.exit(1)
 if not val.startswith("/"):
@@ -42,6 +43,8 @@ PY
 }
 
 init_paths() {
+  local home_real
+  home_real="$(_validate_abs_clean_path "HOME" "${HOME:-}")" || exit 1
   local raw_data="${XDG_DATA_HOME:-$HOME/.local/share}"
   local raw_cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
 
@@ -107,8 +110,6 @@ PY
   AGY_DROPIN_DIR="$AGY_UNIT_DIR/$AGY_UNIT_NAME.d"
   AGY_DESKTOP_FILE="$AGY_XDG_DATA/applications/antigravity.desktop"
 
-  local home_real
-  home_real="$(realpath -m "$HOME")"
   AGY_PLUGIN_ROOT="$home_real/.gemini/config/plugins"
   AGY_PLUGIN_DIR="$AGY_PLUGIN_ROOT/agy-claude-studio"
   AGY_STUDIO_CONFIG="$home_real/.gemini/antigravity/plugin_data/agy-claude-studio/config.json"
@@ -155,7 +156,10 @@ try:
     view = memoryview(data)
     written = 0
     while written < len(view):
-        written += os.write(fd, view[written:])
+        count = os.write(fd, view[written:])
+        if count <= 0:
+            raise OSError("Write made no progress")
+        written += count
     os.fchmod(fd, mode)
     os.fsync(fd)
 except Exception:
@@ -215,6 +219,7 @@ check_prereqs() {
     fi
   done
   if [ "${#missing[@]}" -gt 0 ]; then
+    log_hint "Cài các công cụ còn thiếu rồi kiểm tra bằng: command -v ${missing[*]}"
     die "Thiếu công cụ bắt buộc: ${missing[*]}"
   fi
 
@@ -222,6 +227,7 @@ check_prereqs() {
   node_ver="$(node -v | sed 's/^v//')"
   node_major="${node_ver%%.*}"
   if [ -z "$node_major" ] || [ "$node_major" -lt 22 ]; then
+    log_hint "Cài Node.js 22 trở lên rồi kiểm tra bằng: node -v"
     die "Yêu cầu Node.js >= 22 (hiện có v$node_ver)."
   fi
 
@@ -231,6 +237,7 @@ check_prereqs() {
     running|degraded) ;;
     *)
       if ! systemctl --user list-units >/dev/null 2>&1; then
+        log_hint "Đăng nhập lại bằng tài khoản người dùng rồi chạy: systemctl --user list-units"
         die "Không kết nối được systemd --user manager (trạng thái: ${sys_state:-unknown})."
       fi
       ;;
@@ -238,8 +245,9 @@ check_prereqs() {
 
   local unit_file_state
   unit_file_state="$(systemctl --user is-enabled "$AGY_UNIT_NAME" 2>/dev/null || true)"
-  if [ "$unit_file_state" = "masked" ]; then
-    die "Unit $AGY_UNIT_NAME đang bị masked. Hãy chạy 'systemctl --user unmask $AGY_UNIT_NAME' trước."
+  if [[ "$unit_file_state" == masked || "$unit_file_state" == masked-runtime ]]; then
+    log_hint "systemctl --user unmask $AGY_UNIT_NAME"
+    die "Unit $AGY_UNIT_NAME đang bị masked."
   fi
 }
 
@@ -248,36 +256,95 @@ check_fail_closed_gate() {
     local leftovers
     leftovers="$(find "$AGY_PLUGIN_ROOT" -maxdepth 1 \( -name 'agy-claude-studio.agy-old' -o -name '.agy-stage-*' \) 2>/dev/null || true)"
     if [ -n "$leftovers" ]; then
-      die "Phát hiện thư mục dở dang ($leftovers). Hãy chạy './rollback.sh' để phục hồi sạch trước khi tiếp tục."
+      log_hint "Chạy ./rollback.sh rồi kiểm tra lại các thư mục .agy-old và .agy-stage-*."
+      die "Phát hiện thư mục dở dang ($leftovers)."
     fi
   fi
 
   if [ -f "$AGY_STATE_FILE" ]; then
     python3 - "$AGY_STATE_FILE" "$AGY_XDG_DATA" "$AGY_XDG_CONFIG" <<'PY'
-import json, os, sys
-sf, cur_data, cur_cfg = sys.argv[1], sys.argv[2], sys.argv[3]
-with open(sf, "r", encoding="utf-8") as f:
-    st = json.load(f)
+import json, os, shlex, sys
+sf, cur_data, cur_cfg = sys.argv[1:]
+
+def reject(message, hint):
+    print(message, file=sys.stderr)
+    sys.exit(f"  Gợi ý: {hint}")
+
+def invalid_number(value):
+    raise ValueError(value)
+
+inspect = f"Kiểm tra bằng jq . {shlex.quote(sf)} hoặc chạy ./rollback.sh."
+try:
+    with open(sf, encoding="utf-8") as f:
+        st = json.load(f, parse_constant=invalid_number)
+except (OSError, ValueError, RecursionError):
+    reject("Không đọc được state.json hoặc sai cú pháp JSON.", inspect)
+if not isinstance(st, dict):
+    reject("Gốc của state.json phải là một đối tượng JSON.", inspect)
 sv = st.get("schemaVersion", 0)
-if not isinstance(sv, int) or sv > 2:
-    sys.stderr.write(f"state.json có schemaVersion={sv} cao hơn mức hỗ trợ (2). Hãy nâng cấp agy-kaze.\n")
-    sys.exit(1)
-roots = st.get("xdgRoots") or {}
-old_data = os.path.realpath(roots.get("data", "")) if roots.get("data") else ""
-old_cfg = os.path.realpath(roots.get("config", "")) if roots.get("config") else ""
-if old_data and old_data != os.path.realpath(cur_data):
-    sys.stderr.write(f"Lệch XDG_DATA_HOME so với bản đang cài ({old_data} != {cur_data}). Dừng để tránh cài song song.\n")
-    sys.exit(1)
-if old_cfg and old_cfg != os.path.realpath(cur_cfg):
-    sys.stderr.write(f"Lệch XDG_CONFIG_HOME so với bản đang cài ({old_cfg} != {cur_cfg}). Dừng để tránh cài song song.\n")
-    sys.exit(1)
-if st.get("pending") is not None:
-    tx = st["pending"].get("txId", "?")
-    op = st["pending"].get("op", "?")
-    sys.stderr.write(f"Giao dịch trước chưa hoàn tất (tx={tx}, op={op}). Hãy chạy './rollback.sh' trước.\n")
-    sys.exit(1)
+if type(sv) is not int or sv > 2:
+    reject(f"state.json có schemaVersion={sv} không được hỗ trợ.", "Nâng cấp agy-kaze.")
+roots = st.get("xdgRoots", {})
+if not isinstance(roots, dict):
+    reject("xdgRoots trong state.json không hợp lệ.", inspect)
+for key, var, current in (("data", "XDG_DATA_HOME", cur_data), ("config", "XDG_CONFIG_HOME", cur_cfg)):
+    old = roots.get(key, "")
+    if not isinstance(old, str) or "\x00" in old:
+        reject(f"Đường dẫn {var} trong state.json không hợp lệ.", inspect)
+    if old and os.path.realpath(old) != os.path.realpath(current):
+        reject(f"Lệch {var} so với bản đang cài ({old} != {current}).",
+               f"Khôi phục đường dẫn cũ bằng: export {var}={shlex.quote(old)}")
+pending = st.get("pending")
+if pending is not None:
+    if not isinstance(pending, dict):
+        reject("Trường pending trong state.json không hợp lệ.", inspect)
+    reject(f"Giao dịch trước chưa hoàn tất (tx={pending.get('txId', '?')}, op={pending.get('op', '?')}).",
+           "Chạy ./rollback.sh trước khi tiếp tục.")
 PY
   fi
+}
+
+# prune_old_releases <releases_dir> <current_link_or_empty> <keep_id_1> [keep_id_2 ...]
+prune_old_releases() {
+  [ "$#" -ge 3 ] && [ -n "$1" ] || return 2
+  python3 - "$@" <<'PY'
+import os, shutil, sys
+from pathlib import Path
+
+root, current, *ids = sys.argv[1:]
+keep = set(filter(None, ids))
+try:
+    root = Path(root)
+    if root.is_symlink():
+        sys.exit("Từ chối dọn thư mục releases là liên kết tượng trưng.")
+    if not root.exists():
+        print(0)
+        sys.exit(0)
+    resolved_root = root.resolve()
+    if resolved_root == Path("/"):
+        sys.exit("Từ chối dọn thư mục gốc.")
+    if current and Path(current).is_symlink():
+        target = Path(current).resolve()
+        if resolved_root in target.parents:
+            # A nested target also needs its top-level release to survive.
+            keep.update((target.name, target.relative_to(resolved_root).parts[0]))
+
+    # Pin the directory and refuse to follow a replaced symlink.
+    fd = os.open(root, os.O_DIRECTORY | os.O_NOFOLLOW)
+    os.fchdir(fd)
+    os.close(fd)
+    count = 0
+    with os.scandir(".") as entries:
+        for entry in entries:
+            if entry.name.startswith(".") or entry.name in keep:
+                continue
+            if entry.is_dir(follow_symlinks=False):
+                shutil.rmtree(entry.name)
+                count += 1
+    print(count)
+except (OSError, RuntimeError) as exc:
+    sys.exit(f"Không thể dọn các bản phát hành cũ: {exc}")
+PY
 }
 
 check_host_closed() {
@@ -476,7 +543,7 @@ activate_systemd_unit() {
 
 probe_cdp_runtime() {
   python3 - "$AGY_ANTIGRAVITY_CFG_UPPER" "$AGY_ANTIGRAVITY_CFG_LOWER" <<'PY'
-import json, os, re, shutil, subprocess, sys, urllib.request
+import http.client, json, os, re, shutil, subprocess, sys, urllib.request
 
 cfg_dirs = [os.path.realpath(p) for p in sys.argv[1:]]
 port_file = None
@@ -503,16 +570,21 @@ if not port_file:
     print(json.dumps(result))
     sys.exit(0)
 
-with open(port_file, "r", encoding="utf-8", errors="replace") as f:
-    lines = [ln.strip() for ln in f if ln.strip()]
-
-if not lines or not lines[0].isdigit():
+try:
+    with open(port_file, "rb") as f:
+        lines = f.read(4096).decode("utf-8", errors="replace").splitlines()
+    token = lines[0].strip() if lines else ""
+    if not re.fullmatch(r"[0-9]+", token):
+        raise ValueError
+    port = int(token)
+    if not 1 <= port <= 65535:
+        raise ValueError
+except (OSError, ValueError):
     result["status"] = "invalid_port_file"
     print(json.dumps(result))
     sys.exit(0)
 
-port = int(lines[0])
-ws_path = lines[1] if len(lines) > 1 else ""
+ws_path = lines[1].strip() if len(lines) > 1 else ""
 result["port"] = port
 result["ws_path"] = ws_path
 
@@ -539,28 +611,40 @@ def decode_ipv6(hex_ip: str) -> str:
 listen_inodes = set()
 addrs = []
 for proc_net, is_v6 in (("/proc/net/tcp", False), ("/proc/net/tcp6", True)):
-    if not os.path.isfile(proc_net):
+    try:
+        with open(proc_net, "r", encoding="utf-8") as f:
+            next(f, None)
+            for ln in f:
+                cols = ln.split()
+                if len(cols) < 10 or cols[3] != "0A":
+                    continue
+                local_addr = cols[1]
+                if ":" not in local_addr:
+                    continue
+                ip_hex, port_hex = local_addr.split(":", 1)
+                if len(ip_hex) != (32 if is_v6 else 8):
+                    continue
+                try:
+                    if int(port_hex, 16) != port:
+                        continue
+                    ip_str = decode_ipv6(ip_hex) if is_v6 else decode_ipv4(ip_hex)
+                except ValueError:
+                    continue
+                addrs.append(ip_str)
+                listen_inodes.add(cols[9])
+    except (OSError, ValueError):
         continue
-    with open(proc_net, "r", encoding="utf-8") as f:
-        next(f, None)
-        for ln in f:
-            cols = ln.split()
-            if len(cols) < 10:
-                continue
-            local_addr, state, inode = cols[1], cols[3], cols[9]
-            if state != "0A":  # TCP_LISTEN
-                continue
-            ip_hex, port_hex = local_addr.split(":")
-            if int(port_hex, 16) != port:
-                continue
-            ip_str = decode_ipv6(ip_hex) if is_v6 else decode_ipv4(ip_hex)
-            addrs.append(ip_str)
-            listen_inodes.add(inode)
 
 # Fallback / enrichment via ss if available
 ss_cmd = shutil.which("ss")
 if not addrs and ss_cmd:
-    out = subprocess.run([ss_cmd, "-H", "-ltnp"], capture_output=True, text=True, check=False).stdout
+    try:
+        out = subprocess.run(
+            [ss_cmd, "-H", "-ltnp"], capture_output=True, text=True,
+            errors="replace", check=False, timeout=3,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        out = ""
     for ln in out.splitlines():
         m = re.search(rf"(\S+):{port}\b", ln)
         if m:
@@ -574,7 +658,11 @@ for a in result["listen_addrs"]:
 # Check socket inode ownership against current user's Antigravity PIDs
 uid = os.getuid()
 if listen_inodes:
-    for entry in os.listdir("/proc"):
+    try:
+        entries = os.listdir("/proc")
+    except OSError:
+        entries = []
+    for entry in entries:
         if not entry.isdigit():
             continue
         pid = int(entry)
@@ -616,32 +704,46 @@ if not probe_hosts:
     probe_hosts.append("127.0.0.1")
 
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-for host in probe_hosts:
-    try:
-        with opener.open(f"http://{host}:{port}/json/version", timeout=2.0) as resp:
-            ver_data = json.loads(resp.read().decode("utf-8"))
-        result["endpoint_alive"] = True
-        ws_url = ver_data.get("webSocketDebuggerUrl", "")
-        if ws_path and ws_path in ws_url:
-            result["ws_match"] = True
-        elif not ws_path and ws_url:
-            result["ws_match"] = True
+MAX_HTTP_BYTES = 1024 * 1024
 
-        with opener.open(f"http://{host}:{port}/json/list", timeout=2.0) as resp:
-            targets = json.loads(resp.read().decode("utf-8"))
-        pages = [
-            t for t in targets
-            if t.get("type") == "page"
-            and not str(t.get("url", "")).startswith("devtools://")
-        ]
-        result["page_targets"] = len(pages)
-        result["status"] = "alive"
-        break
-    except Exception:
+def reject_constant(value):
+    raise ValueError(value)
+
+def read_json(url):
+    with opener.open(url, timeout=2.0) as resp:
+        body = resp.read(MAX_HTTP_BYTES + 1)
+    if len(body) > MAX_HTTP_BYTES:
+        raise ValueError("CDP response too large")
+    return json.loads(body.decode("utf-8"), parse_constant=reject_constant)
+
+result["status"] = "unreachable"
+for host in probe_hosts:
+    base = f"http://{host}:{port}/json"
+    try:
+        ver_data = read_json(f"{base}/version")
+        if not isinstance(ver_data, dict):
+            raise ValueError("Expected version object")
+        ws_url = ver_data.get("webSocketDebuggerUrl", "")
+        if not isinstance(ws_url, str):
+            raise ValueError("Expected WebSocket URL string")
+        targets = read_json(f"{base}/list")
+        if not isinstance(targets, list):
+            raise ValueError("Expected target list")
+    except (ValueError, RecursionError):
+        result["status"] = "invalid_response"
+        continue
+    except (OSError, http.client.HTTPException):
         continue
 
-if not result["endpoint_alive"]:
-    result["status"] = "unreachable"
+    result["page_targets"] = sum(
+        1 for t in targets
+        if isinstance(t, dict) and t.get("type") == "page"
+        and not str(t.get("url", "")).startswith("devtools://")
+    )
+    result["ws_match"] = bool(ws_url) and ws_path in ws_url
+    result["endpoint_alive"] = True
+    result["status"] = "alive"
+    break
 
 print(json.dumps(result))
 PY

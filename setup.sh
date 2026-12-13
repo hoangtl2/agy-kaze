@@ -25,11 +25,25 @@ while [ "$#" -gt 0 ]; do
     --skip-desktop) SKIP_DESKTOP=1; shift ;;
     --save-pin) SAVE_PIN=1; shift ;;
     -h|--help) usage; exit 0 ;;
-    *) die "Tham số không hợp lệ: $1" ;;
+    *)
+      log_err "Tham số không hợp lệ: $1"
+      usage >&2
+      exit 2
+      ;;
   esac
 done
 
-init_paths
+if [ "$SAVE_PIN" -eq 1 ] && [ "$USE_LATEST" -ne 1 ]; then
+  log_err "--save-pin chỉ dùng cùng --latest."
+  usage >&2
+  exit 2
+fi
+
+if [ "$DRY_RUN" -eq 1 ]; then
+  init_preview_paths
+else
+  init_paths
+fi
 resolve_upstream_pins "$USE_LATEST" "$AUTO_YES"
 
 resolve_build_ids
@@ -41,6 +55,26 @@ if [ "$DRY_RUN" -eq 1 ]; then
   printf '  Furina pin  : %s\n' "$RESOLVED_FURINA_COMMIT"
   printf '  Studio pin  : %s (%s, sha256=%s)\n' "$RESOLVED_EOS_VERSION" "$RESOLVED_EOS_COMMIT" "$RESOLVED_EOS_SHA256"
   printf '  Skip desktop: %s\n' "$SKIP_DESKTOP"
+  printf '  Release ID  : %s\n' "$RELEASE_ID"
+  desktop_status=missing
+  if [ -f "$AGY_DESKTOP_FILE" ]; then desktop_status=present; fi
+  printf '  Desktop launcher: %s (%s)\n' "$desktop_status" "$AGY_DESKTOP_FILE"
+  if [ -f "$AGY_STATE_FILE" ]; then
+    if ! jq -es 'length == 1 and (.[0] | type) == "object"' "$AGY_STATE_FILE" >/dev/null 2>&1; then
+      log_err "state.json không hợp lệ ($AGY_STATE_FILE)."
+      log_hint "./rollback.sh"
+      exit 1
+    fi
+    pending_tx="$(jq -r '.pending.txId // empty' "$AGY_STATE_FILE")"
+    active_release="$(jq -r '.active.releaseId // "unknown"' "$AGY_STATE_FILE")"
+    printf '  Active release: %s\n' "$active_release"
+    if [ -n "$pending_tx" ]; then
+      printf '  Pending tx: %s\n' "$pending_tx"
+      log_hint "./rollback.sh"
+    else
+      log_hint "./update.sh"
+    fi
+  fi
   exit 0
 fi
 
@@ -68,7 +102,8 @@ capture_baseline_once
 capture_tx_snapshot "$TX_ID" "setup"
 
 on_setup_err() {
-  log_err "setup.sh gặp lỗi ở giao dịch $TX_ID. Chạy './rollback.sh' để phục hồi sạch."
+  log_err "setup.sh gặp lỗi ở giao dịch $TX_ID."
+  log_hint "./rollback.sh"
 }
 trap on_setup_err ERR
 
@@ -103,7 +138,10 @@ python3 "$REPO_ROOT/scripts/extract-studio-zip.py" swap \
 if [ -f "$AGY_TX_BACKUPS_DIR/$TX_ID/host_config.json" ] && [ -f "$AGY_HOST_CONFIG" ]; then
   snap_hh="$(jq -r '.hostConfigSha256' "$AGY_TX_BACKUPS_DIR/$TX_ID/manifest.json")"
   cur_hh="$(sha256_file "$AGY_HOST_CONFIG")"
-  [ "$snap_hh" = "$cur_hh" ] || die "Phát hiện $AGY_HOST_CONFIG vừa bị tiến trình khác sửa đổi."
+  if [ "$snap_hh" != "$cur_hh" ]; then
+    log_hint "./rollback.sh"
+    die "Phát hiện $AGY_HOST_CONFIG vừa bị tiến trình khác sửa đổi."
+  fi
 fi
 "$REPO_ROOT/scripts/apply-config.sh" --set-host-plugin "$AGY_HOST_CONFIG" true
 
@@ -132,7 +170,10 @@ fi
 # Verify 3 installed layers before committing state
 "$REPO_ROOT/scripts/apply-config.sh" --check "$AGY_STUDIO_CONFIG"
 ACTUAL_HASH="$(python3 "$REPO_ROOT/scripts/extract-studio-zip.py" hash --dir "$AGY_PLUGIN_DIR")"
-[ "$ACTUAL_HASH" = "$DEPLOYED_HASH" ] || die "deployedHash không khớp sau swap."
+if [ "$ACTUAL_HASH" != "$DEPLOYED_HASH" ]; then
+  log_hint "./rollback.sh"
+  die "deployedHash không khớp sau swap."
+fi
 
 PREV_ACTIVE="$(jq -c '.active // null' "$AGY_STATE_FILE")"
 APPLIED_CFG="$(jq -c '.' "$AGY_STUDIO_CONFIG")"

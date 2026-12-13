@@ -16,7 +16,7 @@
   background:
     url("1-liz-mic.svg") center top 4px / 22px auto no-repeat padding-box,
     url("1-liz-satin.svg") right bottom / min(154px, 36%) auto no-repeat padding-box,
-    linear-gradient(128deg, #302940, #222034 54%, #252439) padding-box,
+    linear-gradient(var(--liz-surface, 128deg, #302940, #222034 54%, #252439)) padding-box,
     linear-gradient(118deg, #aa916f, #62526c 35%, #514966 72%, #9284a3) border-box !important;
   box-shadow: 0 4px 14px rgba(11, 7, 32, .26) !important;
 }
@@ -50,27 +50,30 @@
 }
 
 .agy-shell [data-testid="agent-response"] code:not(pre code) {
-  background: rgba(189, 171, 230, 0.13) !important;
+  background: rgba(189, 171, 230, 0.17) !important;
   border: 1px solid rgba(246, 207, 155, 0.28) !important;
-  color: #fce7cf !important;
+  color: #fff0db !important;
   border-radius: 5px !important;
   padding: 1px 5px !important;
 }
 
 .agy-shell [data-testid="agent-response"] pre {
+  color: #f6efe7 !important;
   padding: 12px !important;
   overflow-x: auto;
   white-space: pre;
   font: .9rem/1.5 ui-monospace, monospace;
   background:
     linear-gradient(90deg, #814459, #a68b73 50%, #75688e) center top / 100% 1px no-repeat padding-box,
-    linear-gradient(160deg, rgba(16, 15, 36, 0.90) 0%, rgba(9, 11, 26, 0.94) 100%) padding-box !important;
+    linear-gradient(160deg, rgba(16, 15, 36, 0.90), rgba(9, 11, 26, 0.94)) padding-box !important;
   border: 1px solid rgba(189, 171, 230, 0.24) !important;
   border-radius: 6px 12px 10px 10px !important;
-  box-shadow: inset 0 1px 0 rgba(255, 240, 204, 0.10), 0 4px 14px rgba(8, 6, 22, 0.30) !important;
+  border-top-color: #e36784 !important;
+  box-shadow: inset 3px 0 #e3678466, inset 0 1px 0 rgba(255, 240, 204, 0.10), 0 4px 14px rgba(8, 6, 22, 0.30) !important;
 }
 
 .agy-shell [data-testid="agent-response"] blockquote {
+  color: #f5e9e1 !important;
   margin-inline: 0;
   border-inline-start: 2px solid #ab657c !important;
   border-radius: 0 10px 10px 0 !important;
@@ -103,6 +106,7 @@
 }
 
 .agy-shell [data-testid="agent-response"] td {
+  color: #efe6dd !important;
   border-bottom: 1px solid #494055 !important;
 }
 
@@ -111,7 +115,7 @@
 }
 
 .agy-button-custom.border.border-border {
-  background: linear-gradient(135deg, rgba(64, 22, 46, 0.72) 0%, rgba(30, 22, 60, 0.72) 100%) !important;
+  background: linear-gradient(135deg, rgba(64, 22, 46, 0.72), rgba(30, 22, 60, 0.72)) !important;
   border-color: rgba(246, 207, 155, 0.38) !important;
   box-shadow: 0 3px 10px rgba(0, 0, 0, .28) !important;
 }
@@ -157,12 +161,15 @@
 }
 
 .agy-shell [data-testid="agent-response"] :is(th, td) {
+  padding: 6px 10px;
   font-variant-numeric: tabular-nums;
 }
 
+.agy-shell [data-testid="agent-response"] pre:focus-visible,
+.agy-shell .md-table-scroll:focus-visible,
 .agy-shell :is(.bg-sidebar a, [data-testid="agent-response"] a, .agy-button-custom):focus-visible,
 .surface-composer :is([data-testid="project-selector-trigger"], [data-testid="branch-pill-trigger"], [aria-label="Select Environment"]):focus-visible {
-  outline: 2px solid #f6cf9b !important;
+  outline: 2px solid #ffe6b8 !important;
   outline-offset: 2px;
 }
 
@@ -180,16 +187,54 @@
   pointer-events: none;
   background: url("1-liz-greeting.svg") center / contain no-repeat;
 }
-.agy-shell [data-testid="agent-response"] pre {
-  border-top-color: #e36784 !important;
-  box-shadow: inset 3px 0 #e3678466, inset 0 1px 0 rgba(255, 240, 204, 0.10), 0 4px 14px rgba(8, 6, 22, 0.30) !important;
-}
 .agy-shell [data-testid="agent-response"] pre:is(:hover, :focus-visible, :focus-within) {
   border-top-color: #ffe2ad !important;
   box-shadow: inset 3px 0 #e36784, inset 0 1px #e3678488, 0 4px 14px rgba(8, 6, 22, 0.30) !important;
 }
 .agy-shell [data-testid="agent-response"] tbody tr:hover { background: #f692ac20 !important }
+
+@media (max-width: 540px) {
+  .agy-shell [data-testid="agent-response"] {
+    padding: 22px 12px 16px !important;
+    background-size: 18px auto, min(110px, 30%) auto, auto, auto !important;
+  }
+  .agy-shell [data-testid="agent-response"] pre {
+    padding: 10px !important;
+    font-size: 0.85rem;
+  }
+  .agy-shell [data-testid="agent-response"] blockquote {
+    padding: 8px 10px 8px 28px !important;
+  }
+  .agy-shell [data-agy-greeting]::before { height: 38px }
+}
+
+.agy-shell [data-testid="agent-response"] .md-table-scroll,
+.agy-shell [data-testid="agent-response"] pre {
+  overscroll-behavior-x: contain;
+}
+
+@media (prefers-contrast: more) {
+  .agy-shell [data-testid="agent-response"] {
+    --liz-surface: 128deg, #241c30, #161425 54%, #19182a;
+    color: #fff !important;
+    border-color: #f6cf9b !important;
+  }
+
+  .agy-shell [data-testid="agent-response"] :is(pre, blockquote) {
+    color: #fff !important;
+    border-color: #ff94aa !important;
+  }
+
+  .agy-button-custom.border.border-border { border-color: #f6cf9b !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agy-button-custom.border.border-border { transition: none !important; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .agy-button-custom.border.border-border { transition: transform 110ms ease-out; }
+  .agy-button-custom.border.border-border:active { transform: scale(.96); }
   .agy-shell [data-agy-greeting]::before { animation: liz-horizon 360ms cubic-bezier(.22,1,.36,1) }
   .agy-shell [data-testid="agent-response"] { animation: liz-reply 180ms ease-out }
 }

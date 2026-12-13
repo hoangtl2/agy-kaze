@@ -1,7 +1,7 @@
 /* This sheet follows the selected bubble even when the reading preset changes. */
 .agy-user-bubble-frame {
   padding: 1px !important;
-  border-radius: 18px 18px 6px 18px !important;
+  border-radius: 18px 18px 6px !important;
   box-shadow: 0 3px 12px #100b0e66 !important;
 }
 
@@ -14,8 +14,10 @@
 }
 
 .agy-user-bubble {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
   padding: 10px 18px 10px 28px !important;
-  border-radius: 17px 17px 5px 17px !important;
+  border-radius: 17px 17px 5px !important;
 }
 
 /* One continuous velvet stage across the toolbar and editor. */
@@ -70,6 +72,8 @@
   transform-origin: center;
 }
 
+.surface-composer:focus-within::before { opacity: .88 }
+
 .surface-composer::after {
   top: -15px;
   bottom: auto;
@@ -100,13 +104,14 @@
   flex-wrap: wrap;
 }
 
-.surface-composer :is([data-testid="project-selector-trigger"], [data-testid="branch-pill-trigger"], [aria-label="Select Environment"]):focus-visible {
-  outline: 2px solid #ffdfa9 !important;
+.surface-composer :is(button, [role="button"]):focus-visible {
+  outline: 2px solid #ffe6b8 !important;
   outline-offset: 2px;
 }
 
 /* Footlights stay within the empty top padding, clear of the toolbar. */
 .liz-stage {
+  contain: layout style;
   position: absolute;
   inset: 0 4% auto;
   height: 13px;
@@ -135,6 +140,26 @@
 .agy-shell .ag-cs-crab { --liz-size: 68px }
 @container agy-composer (max-width: 540px) {
   .agy-shell .ag-cs-crab { --liz-size: 56px }
+  :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > [data-testid="input-box-bottom-toolbar"],
+  :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] { max-width: calc(100% - 120px) }
+}
+@container agy-composer (max-width: 400px) {
+  .agy-shell .ag-cs-crab { --liz-size: 48px }
+  :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > [data-testid="input-box-bottom-toolbar"],
+  :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] { max-width: calc(100% - 104px) }
+}
+
+/* The query container cannot select itself or its own pseudo-elements. */
+@media (max-width: 400px) {
+  .agy-user-bubble { padding-right: 10px !important; }
+  .surface-composer { border-radius: 18px !important }
+  .surface-composer-card { border-radius: 0 0 17px 17px !important }
+  .surface-composer::after {
+    width: 42px;
+    height: 25px;
+    left: calc(50% - 21px);
+    top: -13px;
+  }
 }
 .ag-cs-crab > :is(.liz-cat, .liz-cat-hit, .liz-glint, .liz-charge, .liz-encore, .liz-finale) {
   display: block;
@@ -202,6 +227,12 @@
   .liz-cat-hit:hover + .liz-cat::before,
   .liz-cat-hit:hover + .liz-cat .liz-jewel { opacity: 1 }
 }
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .liz-cat-hit:hover + .liz-cat:not([data-charge]):not([data-pose="sleeping"]) .liz-body {
+    animation: none;
+    transform: translateY(-1px) scale(1.02);
+  }
+}
 
 /* Each performance has one disposable root. All coordinates use the same perch. */
 .liz-glint, .liz-charge { z-index: 10 }
@@ -213,9 +244,10 @@
   box-shadow: 0 0 6px #ff446c, inset 0 0 8px #fa326f;
   transform-origin: center;
 }
-.liz-harmonic { left: 13%; right: -13%; top: -42%; bottom: 42%; animation: liz-ring 1100ms ease-out both }
+.liz-harmonic { inset: -42% -13% 42% 13%; animation: liz-ring 1100ms ease-out both }
 .liz-charge::before { animation: liz-gather 340ms ease-out both }
 .liz-encore, .liz-finale {
+  contain: layout style;
   z-index: 7;
   --duration: 1500ms;
   animation: liz-curtain var(--duration) ease-out both;
@@ -234,37 +266,33 @@
 }
 .liz-ruby { background: linear-gradient(#ffabb8, #f522607d 44%, transparent); animation-direction: reverse }
 .liz-finale { --duration: 2200ms }
+.liz-finale::before, .liz-crest, .liz-arc, .liz-mote { position: absolute }
+.liz-arc, .liz-mote { border-radius: 50% }
 .liz-finale::before {
   content: "";
-  position: absolute;
   inset: -155% -95% -4%;
   background: radial-gradient(ellipse at 50% 65%, #fff0b8aa, #e9215466 32%, #8043c133 51%, transparent 66%);
 }
 .liz-crest {
-  position: absolute;
   z-index: 1;
   inset: -138% -12% 128%;
   background: url("1-liz-crest.svg") center / contain no-repeat;
   animation: liz-float var(--duration) cubic-bezier(.22,1,.36,1) both;
 }
 .liz-arc {
-  position: absolute;
   inset: -22% -48% 3%;
   transform-origin: center top;
-  border-radius: 50%;
   border-top: 2px solid #ffe5ae;
   box-shadow: 0 -5px 14px #ffd68955;
   animation: liz-sweep-arc 1650ms ease-in-out 180ms both;
 }
 .liz-mote {
-  position: absolute;
   left: 48%;
   bottom: 25%;
   width: 5px;
   height: 5px;
   background: #ffdf99;
   box-shadow: 0 0 6px #ffcc80;
-  border-radius: 50%;
   animation: liz-drift var(--duration) ease-out both;
 }
 .liz-encore .liz-mote:nth-child(odd) {
@@ -284,80 +312,54 @@
 .liz-mote:nth-child(6n) { --dx: 31px; --dy: -152px }
 .liz-mote:nth-child(n+9) { left: 20%; bottom: 5%; animation-duration: 1350ms }
 
+.liz-cat[data-charge] .liz-body {
+  transform: translateY(1px) scaleY(.94);
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .liz-stage { transition: opacity 220ms ease-out }
+  .liz-body { transition: transform 160ms ease-out }
   .liz-cat { transition: transform 280ms cubic-bezier(.22,1,.36,1) }
   .liz-cat::before, .liz-jewel { transition: opacity 180ms ease-out }
   .liz-lids { transition: opacity 55ms ease-out }
-  .liz-cat[data-pose="idle"] .liz-body { animation: liz-breathe 3600ms ease-in-out infinite }
-  .liz-cat[data-pose="typing"] .liz-body { animation: liz-bob 600ms ease-in-out infinite }
+  .liz-cat[data-pose="idle"]:not([data-charge]) .liz-body { animation: liz-breathe 3600ms ease-in-out infinite }
+  .liz-cat[data-pose="typing"]:not([data-charge]) .liz-body { animation: liz-bob 600ms ease-in-out infinite }
   .liz-cat[data-pose="typing"] .liz-jewel,
   .liz-stage[data-stage="tempo"]::before { animation: liz-pulse 600ms ease-in-out infinite }
   .liz-cat[data-pose="thinking"]::before,
   .liz-stage[data-stage="rehearse"]::before { animation: liz-pulse 2400ms ease-in-out infinite }
   .liz-cat:is([data-pose="waking"], [data-pose="happy"], [data-pose="error"]) .liz-jewel,
   .liz-stage[data-stage="flare"]::before { animation: liz-pulse 850ms ease-in-out 2 }
-  .liz-cat[data-effect="glint"] .liz-body { animation: liz-bob 440ms ease-out }
+  .liz-cat[data-effect="glint"]:not([data-charge]) .liz-body { animation: liz-bob 440ms ease-out }
   .surface-composer[data-encore]::before { animation: liz-wave 500ms ease-in-out 3 }
   .surface-composer[data-finale]::before { animation: liz-wave 1100ms ease-in-out 2 }
-}
-@keyframes liz-breathe { 50% { transform: scaleY(1.022) } }
-@keyframes liz-bob { 35% { transform: translateY(1px) rotate(3deg) scaleY(.96) } 75% { transform: translateY(-1px) } }
-@keyframes liz-pulse { 0%,100% { opacity: .22 } 42% { opacity: 1 } }
-@keyframes liz-wave { 50% { transform: scaleY(1); opacity: 1 } }
-@keyframes liz-prism {
-  from { transform: translate(-50%,-50%) scale(.12) rotate(-35deg) }
-  28% { opacity: 1 }
-  to { transform: translate(-50%,-50%) scale(1.3) rotate(40deg); opacity: 0 }
-}
-@keyframes liz-ring { from { transform: scale(.15) } to { transform: scale(1.8); opacity: 0 } }
-@keyframes liz-gather { from { transform: scale(1.35); opacity: 0 } to { transform: scale(.88) } }
-@keyframes liz-curtain { 0%,100% { opacity: 0 } 14%,68% { opacity: 1 } }
-@keyframes liz-sweep { from { transform: rotate(-40deg) } to { transform: rotate(32deg) } }
-@keyframes liz-float {
-  from { transform: translateY(36%) scale(.72); opacity: 0 }
-  42% { transform: translateY(-4%); opacity: 1; animation-timing-function: ease-in-out }
-  72% { transform: translateY(1%); animation-timing-function: ease-in-out }
-  to { transform: translateY(-10%) }
-}
-@keyframes liz-sweep-arc {
-  from { transform: translate(-16%, 30%) scaleX(.2) rotate(-15deg); opacity: 0 }
-  38% { transform: translate(-4%, 9%) scaleX(.84) rotate(-5deg); opacity: 1 }
-  65% { transform: scaleX(1); opacity: .78 }
-  to { transform: translate(12%, 12%) scaleX(1.12) rotate(8deg); opacity: 0 }
-}
-@keyframes liz-drift {
-  from { opacity: 0; transform: scale(.3) }
-  22% { opacity: 1 }
-  to { opacity: 0; transform: translate(var(--dx),var(--dy)) rotate(240deg) }
-}
 
-/* The curtain cue occupies only the rim. Its sparks lift away from the controls. */
-@media (prefers-reduced-motion: no-preference) {
+  /* The curtain cue occupies only the rim. Its sparks lift away from the controls. */
   .liz-send, .liz-done {
     position: absolute;
     pointer-events: none;
     z-index: 32;
   }
   .liz-send { inset: -2px 3% auto; height: 4px }
-  .liz-send::before {
+  .liz-send::before, .liz-send::after,
+  .liz-done::before, .liz-done::after {
     content: "";
     position: absolute;
+    border-radius: 50%;
+  }
+  .liz-send::before {
     inset: 0;
     overflow: hidden;
-    border-radius: 50%;
     background: linear-gradient(90deg, transparent, #eb486d, #fff4bf, #ffba89, transparent);
     box-shadow: 0 0 10px #ffbc8577;
     animation: liz-curtain-cue 440ms ease-out both;
   }
   .liz-send::after {
-    content: "";
-    position: absolute;
     left: 50%;
     top: -7px;
     width: 4px;
     height: 4px;
     background: #fff2be;
-    border-radius: 50%;
     box-shadow: -16px -5px 1px #ff446a, 11px -10px 1px #ffd891, 21px 3px 0 #fe788c;
     animation: liz-sparks 440ms ease-out both;
   }
@@ -369,10 +371,7 @@
     height: 0;
   }
   .liz-done::before, .liz-done::after {
-    content: "";
-    position: absolute;
     inset: -22px;
-    border-radius: 50%;
     border: 1px solid #ffe5a6;
     box-shadow: 0 0 7px #f5bb7355, inset 0 0 8px #ff997455;
     animation: liz-ring 950ms ease-out both;
@@ -385,23 +384,54 @@
     animation: liz-twinkle 950ms ease-out both;
   }
 }
+@keyframes liz-breathe { 50% { transform: scaleY(1.022) } }
+@keyframes liz-bob { 35% { transform: translateY(1px) rotate(3deg) scaleY(.96) } 75% { transform: translateY(-1px) } }
+@keyframes liz-pulse { 0%,to { opacity: .22 } 42% { opacity: 1 } }
+@keyframes liz-wave { 50% { transform: scaleY(1); opacity: 1 } }
+@keyframes liz-prism {
+  0% { transform: translate(-50%,-50%) scale(.12) rotate(-35deg) }
+  28% { opacity: 1 }
+  to { transform: translate(-50%,-50%) scale(1.3) rotate(40deg); opacity: 0 }
+}
+@keyframes liz-ring { 0% { transform: scale(.15) } to { transform: scale(1.8); opacity: 0 } }
+@keyframes liz-gather { 0% { transform: scale(1.35); opacity: 0 } to { transform: scale(.88) } }
+@keyframes liz-curtain { 0%,to { opacity: 0 } 14%,68% { opacity: 1 } }
+@keyframes liz-sweep { 0% { transform: rotate(-40deg) } to { transform: rotate(32deg) } }
+@keyframes liz-float {
+  0% { transform: translateY(36%) scale(.72); opacity: 0 }
+  42% { transform: translateY(-4%); opacity: 1; animation-timing-function: ease-in-out }
+  72% { transform: translateY(1%); animation-timing-function: ease-in-out }
+  to { transform: translateY(-10%) }
+}
+@keyframes liz-sweep-arc {
+  0% { transform: translate(-16%, 30%) scaleX(.2) rotate(-15deg); opacity: 0 }
+  38% { transform: translate(-4%, 9%) scaleX(.84) rotate(-5deg); opacity: 1 }
+  65% { transform: scaleX(1); opacity: .78 }
+  to { transform: translate(12%, 12%) scaleX(1.12) rotate(8deg); opacity: 0 }
+}
+@keyframes liz-drift {
+  0% { opacity: 0; transform: scale(.3) }
+  22% { opacity: 1 }
+  to { opacity: 0; transform: translate(var(--dx),var(--dy)) rotate(240deg) }
+}
+
 @keyframes liz-curtain-cue {
-  from { transform: translateX(-38%) scaleX(.18); opacity: 0 }
+  0% { transform: translateX(-38%) scaleX(.18); opacity: 0 }
   40% { transform: scaleX(.94); opacity: 1 }
   to { transform: translateX(38%) scaleX(.18); opacity: 0 }
 }
 @keyframes liz-sparks {
-  from { transform: scale(.3); opacity: 0 }
+  0% { transform: scale(.3); opacity: 0 }
   32% { opacity: 1 }
   to { transform: translateY(-29px) scale(1.45); opacity: 0 }
 }
 @keyframes liz-twinkle {
-  from { transform: scale(.2) rotate(-20deg); opacity: 0 }
+  0% { transform: scale(.2) rotate(-20deg); opacity: 0 }
   26% { transform: scale(1); opacity: 1 }
   to { transform: scale(.4) rotate(40deg); opacity: 0 }
 }
 
 /* Dropping duration alone can let an in-flight transition finish in Chromium. */
 @media (prefers-reduced-motion: reduce) {
-  .liz-cat, .liz-cat::before, .liz-jewel, .liz-lids { transition: none !important }
+  .liz-stage, .liz-body, .liz-cat, .liz-cat::before, .liz-jewel, .liz-lids { transition: none !important }
 }

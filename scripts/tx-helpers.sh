@@ -29,12 +29,16 @@ get_host_plugin_state() {
     printf 'absent'
     return 0
   fi
-  jq -r '
+  jq -sr '
+    if length != 1 or (.[0] | type) != "object" then error("invalid config") else .[0] end |
     if (.plugins | type) == "object" and (.plugins["agy-claude-studio"] | type) == "object" and (.plugins["agy-claude-studio"] | has("enabled"))
     then (.plugins["agy-claude-studio"].enabled | tostring)
     elif (.plugins | type) == "object" and (.plugins["agy-claude-studio"] | type) == "object" then "unset"
     else "absent" end
-  ' "$AGY_HOST_CONFIG"
+  ' "$AGY_HOST_CONFIG" 2>/dev/null || {
+    log_hint "Kiểm tra cấu hình bằng: jq . \"$AGY_HOST_CONFIG\""
+    die "Không thể đọc cấu hình máy chủ. Tệp phải chứa một đối tượng JSON hợp lệ: $AGY_HOST_CONFIG"
+  }
 }
 
 capture_baseline_once() {
@@ -197,7 +201,7 @@ EOF
 resolve_build_ids() {
   local digest
   digest="$(cd "$REPO_ROOT" && {
-    sha256sum config/custom-themes.json scripts/patch-furina-no-video.py scripts/itachi-crow-rig.js scripts/liz-stage-rig.js scripts/composer-cues.js &&
+    sha256sum config/custom-themes.json scripts/patch-furina-no-video.py scripts/furina-http.rs scripts/itachi-crow-rig.js scripts/liz-stage-rig.js scripts/composer-cues.js &&
     find assets -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum
   } | sha256sum)"
   digest="${digest%% *}"
@@ -255,11 +259,11 @@ prepare_furina_release() {
     die "Commit Furina không khớp: yêu cầu $commit, thực tế $actual_head"
   fi
 
-  (cd "$stage_src" && cargo build --release --locked)
   python3 "$REPO_ROOT/scripts/patch-furina-no-video.py" \
     --dir "$stage_src" \
     --custom-themes "$REPO_ROOT/config/custom-themes.json" \
     --custom-assets "$REPO_ROOT/assets"
+  (cd "$stage_src" && cargo build --release --locked)
   (cd "$stage_src" && ./target/release/agy-theme --root "$stage_src" build)
 
   [ -x "$stage_src/target/release/agy-theme-daemon" ] || die "Thiếu binary agy-theme-daemon sau build."
@@ -436,48 +440,123 @@ capture_tx_snapshot() {
   write_state_json "$state_str"
 }
 
+# init_paths may create a fallback runtime directory. Previews need no lock.
+init_preview_paths() {
+  local home_real
+  home_real="$(_validate_abs_clean_path "HOME" "${HOME:-}")" || exit 1
+  export PYTHONDONTWRITEBYTECODE=1
+  AGY_XDG_DATA="$(_validate_abs_clean_path XDG_DATA_HOME "${XDG_DATA_HOME:-$HOME/.local/share}")"
+  AGY_XDG_CONFIG="$(_validate_abs_clean_path XDG_CONFIG_HOME "${XDG_CONFIG_HOME:-$HOME/.config}")"
+  AGY_DATA_DIR="$AGY_XDG_DATA/agy-kaze"
+  AGY_STATE_FILE="$AGY_DATA_DIR/state.json"
+  AGY_STAGING_ROOT="$AGY_DATA_DIR/staging"
+  AGY_FURINA_DIR="$AGY_DATA_DIR/furina"
+  AGY_FURINA_RELEASES="$AGY_FURINA_DIR/releases"
+  AGY_PERSIST_DATA="$AGY_DATA_DIR/data"
+  AGY_BACKUPS_DIR="$AGY_DATA_DIR/backups"
+  AGY_BASELINE_DIR="$AGY_BACKUPS_DIR/baseline"
+  AGY_TX_BACKUPS_DIR="$AGY_BACKUPS_DIR/tx"
+
+  AGY_UNIT_NAME="antigravity-custom-theme.service"
+  AGY_UNIT_DIR="$AGY_XDG_CONFIG/systemd/user"
+  AGY_UNIT_PATH="$AGY_UNIT_DIR/$AGY_UNIT_NAME"
+  AGY_DESKTOP_FILE="$AGY_XDG_DATA/applications/antigravity.desktop"
+
+  AGY_PLUGIN_ROOT="$home_real/.gemini/config/plugins"
+  AGY_PLUGIN_DIR="$AGY_PLUGIN_ROOT/agy-claude-studio"
+  AGY_STUDIO_CONFIG="$home_real/.gemini/antigravity/plugin_data/agy-claude-studio/config.json"
+  AGY_HOST_CONFIG="$home_real/.gemini/config/config.json"
+}
+
 run_gc_cleanup() {
-  rm -rf "$AGY_STAGING_ROOT"/* 2>/dev/null || true
+  # Read one strict JSON document under the transaction lock. Emit exactly six
+  # lines only after validation, including empty slots for legacy releases.
+  local -a ids
+  mapfile -t ids < <(python3 - "$AGY_STATE_FILE" <<'PY'
+import json, os, sys
 
-  local keep_f1 keep_f2 keep_s1 keep_s2
-  keep_f1="$(jq -r '.active.furinaBuildId // .active.furinaCommit // empty' "$AGY_STATE_FILE" 2>/dev/null || true)"
-  keep_f2="$(jq -r '.previous.furinaBuildId // .previous.furinaCommit // empty' "$AGY_STATE_FILE" 2>/dev/null || true)"
-  keep_s1="$(jq -r '.active.studioReleaseDir // empty | split("/") | last' "$AGY_STATE_FILE" 2>/dev/null || true)"
-  keep_s2="$(jq -r '.previous.studioReleaseDir // empty | split("/") | last' "$AGY_STATE_FILE" 2>/dev/null || true)"
+def invalid_number(value):
+    raise ValueError(value)
 
-  if [ -d "$AGY_FURINA_RELEASES" ]; then
-    local d base
-    for d in "$AGY_FURINA_RELEASES"/*; do
-      [ -d "$d" ] || continue
-      base="$(basename "$d")"
-      if [ "$base" != "$keep_f1" ] && [ "$base" != "$keep_f2" ]; then
-        rm -rf "$d"
-      fi
-    done
+def field(obj, key):
+    value = obj.get(key)
+    if value is None:
+        return ""
+    if not isinstance(value, str) or "\n" in value or "\0" in value:
+        raise ValueError(key)
+    return value
+
+try:
+    if not os.path.isfile(sys.argv[1]):
+        sys.exit(1)
+    with open(sys.argv[1], encoding="utf-8") as f:
+        state = json.load(f, parse_constant=invalid_number)
+    if not isinstance(state, dict) or state.get("pending") is not None:
+        sys.exit(1)
+    active, previous = state.get("active"), state.get("previous")
+    if previous is None:
+        previous = {}
+    if not isinstance(active, dict) or not isinstance(previous, dict) or not field(active, "releaseId").strip():
+        sys.exit(1)
+    ids = [field(obj, key) for obj in (active, previous) for key in ("furinaBuildId", "furinaCommit")]
+    ids += [os.path.basename(field(obj, "studioReleaseDir").rstrip("/")) for obj in (active, previous)]
+    print("\n".join(ids))
+except (OSError, ValueError, RecursionError):
+    sys.exit(1)
+PY
+)
+  if [ "${#ids[@]}" -ne 6 ]; then
+    log_warn "Bỏ qua dọn dẹp: thiếu state.json, trạng thái không hợp lệ hoặc có giao dịch pending."
+    return 0
   fi
 
-  if [ -d "$AGY_STUDIO_RELEASES" ]; then
-    local d base
-    for d in "$AGY_STUDIO_RELEASES"/*; do
-      [ -d "$d" ] || continue
-      base="$(basename "$d")"
-      if [ "$base" != "$keep_s1" ] && [ "$base" != "$keep_s2" ]; then
-        rm -rf "$d"
-      fi
-    done
-  fi
+  python3 - "$AGY_STAGING_ROOT" <<'PY' || return 1
+import os, shutil, sys
 
-  if [ -d "$AGY_TX_BACKUPS_DIR" ]; then
-    local tx_dirs=()
-    while IFS= read -r line; do
-      tx_dirs+=("$line")
-    done < <(ls -1dt "$AGY_TX_BACKUPS_DIR"/*/ 2>/dev/null || true)
-    local idx=0
-    for d in "${tx_dirs[@]}"; do
-      idx=$((idx + 1))
-      if [ "$idx" -gt 2 ]; then
-        rm -rf "$d"
-      fi
-    done
-  fi
+staging = sys.argv[1].rstrip("/")
+if not os.path.isabs(staging) or os.path.normpath(staging) != staging:
+    sys.exit("Refusing unsafe staging path")
+try:
+    fd = os.open(staging, os.O_DIRECTORY | os.O_NOFOLLOW)
+except FileNotFoundError:
+    sys.exit(0)
+except OSError as exc:
+    sys.exit(f"Refusing staging cleanup: {exc}")
+try:
+    if os.path.samestat(os.fstat(fd), os.stat("/")):
+        sys.exit("Từ chối dọn thư mục gốc.")
+    os.fchdir(fd)
+    with os.scandir(".") as entries:
+        for entry in entries:
+            if entry.is_dir(follow_symlinks=False):
+                shutil.rmtree(entry.name)
+            else:
+                os.unlink(entry.name)
+except OSError as exc:
+    sys.exit(f"Không thể dọn thư mục staging: {exc}")
+finally:
+    os.close(fd)
+PY
+  prune_old_releases "$AGY_FURINA_RELEASES" "$AGY_FURINA_CURRENT" "${ids[@]:0:4}" >/dev/null
+  prune_old_releases "$AGY_STUDIO_RELEASES" "" "${ids[@]:4:2}" >/dev/null
+
+  # A pending transaction skips all cleanup above, including its snapshot.
+  [ -d "$AGY_TX_BACKUPS_DIR" ] || return 0
+  python3 - "$AGY_TX_BACKUPS_DIR" <<'PY'
+import os, shutil, sys
+
+try:
+    fd = os.open(sys.argv[1], os.O_DIRECTORY | os.O_NOFOLLOW)
+    os.fchdir(fd)
+    os.close(fd)
+    if os.getcwd() == "/":
+        sys.exit("Từ chối dọn thư mục gốc.")
+    with os.scandir(".") as entries:
+        dirs = sorted((e.stat(follow_symlinks=False).st_mtime_ns, e.name)
+                      for e in entries if not e.name.startswith(".") and e.is_dir(follow_symlinks=False))
+    for _, name in dirs[:-2]:
+        shutil.rmtree(name)
+except OSError as exc:
+    sys.exit(f"Không thể dọn các snapshot cũ: {exc}")
+PY
 }

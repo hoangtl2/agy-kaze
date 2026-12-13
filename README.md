@@ -33,9 +33,9 @@ Mở **Custom theme** ngay trong Antigravity để chuyển nhanh giữa `1-Liz`
 
 ### Vì sao dùng agy-kaze?
 
-- **Nhẹ và ổn định trên Linux / Wayland:** chỉ dùng ảnh nền tĩnh (loại bỏ video MP4 gây đen màn hình), không dùng `backdrop-filter: blur()` thời gian thực hay `:has()`, daemon Rust chạy gọn qua `systemd --user`.
-- **Phối hợp sạch hai lớp:** bộ máy theme [Furina](https://github.com/furinamikuvn/antigravity-custom-theme-mod) đi cùng 3 điểm nhấn chọn lọc của [Claude Studio](https://github.com/eosglyph/agy-claude-studio) (cua Clawd, thanh chọn mức suy luận, con trỏ mượt) được khóa guardrail chống xung đột.
-- **Cập nhật an toàn, quay lui offline:** pin phiên bản theo commit & SHA-256 trong [config/upstream.env](config/upstream.env), giữ nguyên preset và ảnh cá nhân, hỗ trợ `./rollback.sh` khi không có mạng và kiểm tra sức khỏe 4 tầng bằng `./status.sh`.
+- **Nhẹ và ổn định trên Linux / Wayland:** chỉ dùng ảnh nền tĩnh (loại bỏ video MP4 gây đen màn hình), không dùng `backdrop-filter: blur()` thời gian thực hay `:has()`, tự tạm dừng animation nhàn rỗi khi ẩn cửa sổ, tối ưu nén gọn CSS/SVG trước khi nạp và daemon Rust chạy gọn qua `systemd --user`.
+- **Phối hợp sạch hai lớp:** bộ máy theme [Furina](https://github.com/furinamikuvn/antigravity-custom-theme-mod) đi cùng 3 điểm nhấn chọn lọc của [Claude Studio](https://github.com/eosglyph/agy-claude-studio) (cua Clawd, thanh chọn mức suy luận, con trỏ mượt) được khóa 10 guardrail chống xung đột, tương thích bộ gõ tiếng Việt IME và hỗ trợ khung chat hẹp (320px–540px) lẫn chế độ tương phản cao (`prefers-contrast: more`).
+- **Cập nhật an toàn, quay lui offline:** pin phiên bản theo commit & SHA-256 trong [config/upstream.env](config/upstream.env), giữ nguyên preset và ảnh cá nhân, hỗ trợ `./rollback.sh` (và `--dry-run`) khi không có mạng, cùng kiểm tra sức khỏe 4 tầng bằng `./status.sh` (hỗ trợ `--json` và gợi ý lệnh khắc phục).
 
 ---
 
@@ -60,10 +60,13 @@ Mở lại Antigravity **từ menu ứng dụng**, rồi chạy `./status.sh` đ
 
 | Mục đích | Lệnh trong thư mục repo |
 | --- | --- |
-| So sánh bản đang cài và bản sắp cài | `./update.sh --dry-run` |
+| So sánh bản đang cài, kiểm tra drift & guardrail (chỉ đọc) | `./update.sh --dry-run` |
 | Xem và duyệt phiên bản mới từ Furina và Claude Studio | `./update.sh --latest` |
 | Lưu các phiên bản vừa duyệt cho lần cập nhật sau | `./update.sh --latest --save-pin` |
+| Kiểm tra kế hoạch & checksum trước khi quay lui (chỉ đọc) | `./rollback.sh --dry-run` |
 | Quay về bản trước khi còn bản dự phòng, kể cả khi offline | `./rollback.sh` |
+| Kiểm tra công cụ, Wayland/IME, preset và trạng thái (chỉ đọc) | `./scripts/doctor.sh` (hoặc `--json`) |
+| Kiểm tra sức khỏe 4 tầng dạng JSON (tự động hóa / CI) | `./status.sh --json` |
 
 Mặc định, script dùng phiên bản đã pin trong [config/upstream.env](config/upstream.env). Với `--latest`, hãy kiểm tra kỹ commit và mã SHA-256 trước khi xác nhận; thêm `--save-pin` để ghi mốc mới vào repo.
 
@@ -122,6 +125,14 @@ Cài các gói tương đương bằng trình quản lý gói của hệ điều
 
 ### 2. Kiểm tra công cụ
 
+Chạy lệnh chẩn đoán chỉ đọc để kiểm tra nhanh toàn bộ công cụ, `systemd --user`, phiên Wayland/IME và tính toàn vẹn preset:
+
+```bash
+./scripts/doctor.sh
+```
+
+Hoặc kiểm tra thủ công từng thành phần:
+
 ```bash
 node --version
 rustc --version
@@ -157,6 +168,7 @@ Mở lại Antigravity **từ menu ứng dụng**, chọn **Custom theme → 1-L
 | --- | --- |
 | Thiếu công cụ khi cập nhật | Xem lại [Cài lần đầu](#cài-lần-đầu), bổ sung gói theo bản Linux đang dùng rồi chạy lại `./update.sh`. |
 | Theme chưa hiện hoặc báo `stale_port_file` | Thoát hẳn Antigravity, mở lại từ menu ứng dụng rồi chạy `./status.sh`. Nếu thiếu launcher người dùng, mở bằng `antigravity --remote-debugging-port=0`. |
+| CDP báo `alive` nhưng Furina báo `No Antigravity CDP page targets found` | Nếu đang dùng bản cũ, đóng hẳn Antigravity, chạy `./update.sh`, mở lại từ menu rồi kiểm tra `./status.sh`. Với giao diện HTTP, Furina cần đọc được `/proc` để xác minh hai cổng thuộc Antigravity và tiến trình con `language_server`. |
 | Không kết nối được `systemd --user` | Mở terminal ngay trong phiên desktop của tài khoản chạy Antigravity. Kiểm tra bằng `systemctl --user status antigravity-custom-theme.service`. |
 | Sửa CSS mà Furina lại clone và build | Mã bản build gồm commit Furina và mã kiểm tra của preset, ảnh, CSS và script patch. Script tự dùng lại bản đã build khi mã khớp và đủ file. |
 | Gõ tiếng Việt bị lệch dấu với IBus/Fcitx5 | Đặt `"smoothCaret": false` trong file cấu hình Claude Studio bên dưới rồi mở lại ứng dụng (`./update.sh` sẽ giữ nguyên tùy chỉnh này). |
@@ -176,8 +188,9 @@ Mở lại Antigravity **từ menu ứng dụng**, chọn **Custom theme → 1-L
 Đóng hẳn Antigravity trước khi gỡ cài đặt:
 
 ```bash
-./uninstall.sh          # Gỡ cài đặt và giữ lại dữ liệu cá nhân
-./uninstall.sh --purge  # Xóa sạch cả dữ liệu cá nhân (có hỏi xác nhận)
+./uninstall.sh --dry-run  # Xem trước kế hoạch gỡ cài đặt (chỉ đọc)
+./uninstall.sh            # Gỡ cài đặt và giữ lại dữ liệu cá nhân
+./uninstall.sh --purge    # Xóa sạch cả dữ liệu cá nhân (có hỏi xác nhận)
 ```
 
 ---
@@ -185,7 +198,24 @@ Mở lại Antigravity **từ menu ứng dụng**, chọn **Custom theme → 1-L
 ## Phát triển và ghi nhận
 
 - Preset được khai báo trong [config/custom-themes.json](config/custom-themes.json), mã pin upstream trong [config/upstream.env](config/upstream.env), ảnh và CSS trong [assets/](assets/).
+- Mở [docs/preview.html](docs/preview.html) (hoạt động 100% offline hoặc qua `python3 -m http.server --bind 127.0.0.1`) để xem trước và thử nhanh các cử chỉ/pose, giả lập `prefers-reduced-motion` và theo dõi DOM/rig trực tiếp cho `1-Liz` và `Itachi`.
+- Chạy `./scripts/inspect-presets.py --strict` để kiểm tra ngân sách dung lượng CSS/SVG, guardrail và phát hiện asset dư thừa/trùng lặp.
+- Chạy `./scripts/bench-runtime.mjs --strict` để đo hiệu năng VM, số DOM node/timer và xác minh zero-leak cho hai rig và bộ phản hồi khung soạn thảo.
 - Chạy `./tests/run-tests.sh` để chạy bộ kiểm thử tự động trong môi trường cô lập.
+
+### Kết quả kiểm tra lần 5
+
+Tại lần kiểm tra thứ 5, 195/195 kiểm thử đạt. Cả 10 thiết lập bảo vệ giữ nguyên so với `origin/main`. Tổng cộng 26 tệp tài nguyên (478,97 KiB), không có tệp thừa hoặc trùng lặp. CSS nhúng chiếm 206.191 byte.
+
+| Preset | CSS nhúng | Số nút DOM tối đa (1 khung) | Số bộ hẹn giờ tối đa (1 khung) |
+| --- | ---: | ---: | ---: |
+| 1-Liz | 47,21 KiB | 26 | 3 |
+| Itachi | 154,15 KiB | 72 | 7 |
+
+Mỗi preset vượt qua 200 vòng thử với hai khung soạn thảo độc lập. Khi cửa sổ mất tiêu điểm, vòng báo nhấn giữ biến mất và bộ hẹn giờ bị hủy. Enter không kích hoạt hiệu ứng gửi khi đang gõ tiếng Việt bằng IME. Sau khi tháo hiệu ứng, không còn nút DOM, bộ hẹn giờ hay trình lắng nghe sự kiện nào do preset tạo ra.
+
+### Ghi nhận
+
 - [Furina](https://github.com/furinamikuvn/antigravity-custom-theme-mod) cung cấp bộ máy theme nền; `agy-kaze` dùng ảnh tĩnh và chạy dịch vụ qua `systemd --user`.
 - [Claude Studio](https://github.com/eosglyph/agy-claude-studio) bổ sung cua Clawd, thanh chọn mức suy luận và con trỏ gõ mượt.
 

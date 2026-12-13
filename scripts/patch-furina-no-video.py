@@ -11,26 +11,36 @@ import shutil
 import stat
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 
 
-def atomic_write_text(target: str, text: str) -> None:
+def atomic_write_text(target: str, text: str, validate=None) -> None:
     if os.path.islink(target):
         raise RuntimeError(f"Refusing symlink target: {target}")
     parent = os.path.dirname(os.path.abspath(target))
     mode = stat.S_IMODE(os.lstat(target).st_mode) if os.path.exists(target) else 0o644
-    tmp = os.path.join(parent, f".{os.path.basename(target)}.tmp.{os.getpid()}.{secrets.token_hex(4)}")
+    tmp = os.path.join(parent, f".{os.path.basename(target)}.tmp.{os.getpid()}.{secrets.token_hex(4)}{os.path.splitext(target)[1]}")
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, mode)
     try:
-        os.write(fd, text.encode("utf-8"))
-        os.fchmod(fd, mode)
-        os.fsync(fd)
-    except Exception:
-        os.close(fd)
+        try:
+            view = memoryview(text.encode("utf-8"))
+            written = 0
+            while written < len(view):
+                count = os.write(fd, view[written:])
+                if count <= 0:
+                    raise OSError("Write made no progress")
+                written += count
+            os.fchmod(fd, mode)
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        if validate is not None:
+            validate(tmp)
+        os.replace(tmp, target)
+    except BaseException:
         if os.path.lexists(tmp):
             os.unlink(tmp)
         raise
-    os.close(fd)
-    os.replace(tmp, target)
     dfd = os.open(parent, os.O_RDONLY)
     try:
         os.fsync(dfd)
@@ -66,36 +76,161 @@ def _resolve_extra_css_path(rel_path: str, furina_dir: str, custom_themes_path: 
     raise RuntimeError(f"Missing extraCssFile {rel_path!r} (checked {candidates})")
 
 
-def _load_safe_extra_css(css_path: str) -> str:
-    with open(css_path, "r", encoding="utf-8") as f:
-        css = f.read()
-    if ":has(" in css:
-        raise RuntimeError(f"Forbidden :has() selector in {css_path}")
-    if re.search(r"backdrop-filter\s*:\s*(?!none\b)[^;]*blur\(", css, re.IGNORECASE):
-        raise RuntimeError(f"Forbidden live backdrop-filter blur() in {css_path}")
-    # Strip CSS comments and compact newlines cleanly for payload size
-    css = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
-    # Injected styles have no stylesheet URL to resolve sibling assets against.
-    def inline_image(match):
-        asset = os.path.join(os.path.dirname(css_path), match.group(1))
-        if os.path.islink(asset) or not os.path.isfile(asset):
-            raise RuntimeError(f"Missing or unsafe CSS asset: {asset}")
-        with open(asset, "rb") as image:
-            encoded = base64.b64encode(image.read()).decode("ascii")
-        subtype = "svg+xml" if asset.endswith(".svg") else "webp"
-        return f'url("data:image/{subtype};base64,{encoded}")'
+def _compact_svg_bytes(raw: bytes) -> bytes:
+    ET.fromstring(raw)
+    svg = raw.decode("utf-8")
+    # Keep opaque XML sections intact, including any literal comment markers.
+    if "<!DOCTYPE" in svg:
+        return raw
 
-    css = re.sub(r'url\("([\w.-]+\.(?:webp|svg))"\)', inline_image, css)
-    lines = [ln.strip() for ln in css.splitlines() if ln.strip()]
-    return " ".join(lines)
+    def compact_tag(match):
+        parts = re.split(r"""("[^"]*"|'[^']*')""", match.group())
+        for i in range(0, len(parts), 2):
+            parts[i] = re.sub(r"\s+", " ", parts[i])
+            parts[i] = re.sub(r"\s*=\s*", "=", parts[i])
+            parts[i] = re.sub(r"\s+>", ">", parts[i])
+        parts[-1] = parts[-1].replace(" />", "/>")
+        return "".join(parts)
+
+    opaque = r"(<!\[CDATA\[.*?\]\]>|<\?.*?\?>)"
+    svg = re.sub(opaque + r"|<!--.*?-->", lambda m: m[1] or "", svg, flags=re.S)
+    sections = re.split(opaque, svg, flags=re.S)
+    preserve_space = "<text" in svg or "xml:space" in svg
+    for i in range(0, len(sections), 2):
+        section = sections[i]
+        if not preserve_space:
+            section = re.sub(r">\s+<", "><", section)
+        sections[i] = re.sub(r"""<[\w:](?:[^"'<>]|"[^"]*"|'[^']*')*>""", compact_tag, section)
+    compacted = "".join(sections).strip().encode("utf-8")
+    ET.fromstring(compacted)
+    return compacted if len(compacted) <= len(raw) else raw
+
+
+_CSS_STRING = r""""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'"""
+_CSS_LITERAL = rf"""\burl\((?:{_CSS_STRING}|\\.|[^"'\\)])*\)|{_CSS_STRING}"""
+
+
+# Start only at value boundaries so digits in identifiers and hashes stay intact.
+_CSS_NUMBER = re.compile(
+    r"(?<![^ (,/])([+-]?)([0-9]*\.[0-9]+|[0-9]+)([a-zA-Z]+|%)?(?=$|[ ,/)!])"
+)
+_ZERO_LENGTH_UNITS = {"px", "em", "rem", "vh", "vw", "vmin", "vmax", "ch", "ex"}
+
+
+def _compact_css_value(prop: str, value: str) -> str:
+    custom = prop.startswith("--")
+    strip_length = (
+        not custom and prop.lower() not in {"flex", "flex-basis"}
+        and not re.search(r"(?:calc|min|max|clamp)\(", value, re.I)
+    )
+
+    def compact_number(match: re.Match) -> str:
+        sign, number, unit = match.groups("")
+        whole, _, fraction = number.partition(".")
+        whole = whole.lstrip("0")
+        fraction = fraction.rstrip("0")
+        number = (whole + "." + fraction) if fraction else (whole or "0")
+        if number == "0" and strip_length and unit.lower() in _ZERO_LENGTH_UNITS:
+            return sign + "0"
+        if not custom and unit.lower() == "ms" and number != "0":
+            # Shift the decimal point exactly, even for fractional milliseconds.
+            digits = whole.zfill(3)
+            tail = (digits[-3:] + fraction).rstrip("0")
+            seconds = digits[:-3] + ("." + tail if tail else "") + "s"
+            if len(seconds) < len(number + unit):
+                return sign + seconds
+        return sign + number + unit
+
+    return _CSS_NUMBER.sub(compact_number, value)
+
+
+def _minify_css(css: str) -> str:
+    # Match literals first so comment delimiters inside them remain data.
+    css = re.sub(rf"({_CSS_LITERAL})|/\*.*?\*/", lambda m: m[1] or "", css, flags=re.I | re.S)
+    parts = re.split(f"({_CSS_LITERAL})", css, flags=re.I | re.S)
+    # Keep declaration boundaries visible across literals, even when a string
+    # contains braces or semicolons. Use a marker absent from the input.
+    marker = "\0"
+    while marker in css:
+        marker += "\0"
+    chunk = marker.join(parts[::2])
+    chunk = re.sub(r"\s+", " ", chunk)
+    chunk = re.sub(r" *([{};,>~]) *", r"\1", chunk)
+    chunk = chunk.replace(": ", ":").replace(";}", "}")
+    chunk = chunk.replace("( ", "(").replace(" )", ")").replace(" !important", "!important")
+
+    def shorten_color(match: re.Match) -> str:
+        digits = match[1].lower()
+        return "#" + digits[::2] if digits[::2] == digits[1::2] else match[0]
+
+    # A segment ending in "{" is a selector or at-rule, even if it has
+    # colons and hashes (e.g. a:is(#aabbcc)).
+    segments = re.split(r"([{};])", chunk)
+    for i in range(0, len(segments) - 1, 2):
+        if segments[i + 1] == "{":
+            continue
+        prop, colon, value = segments[i].partition(":")
+        if not colon or prop.lstrip().startswith("@"):
+            continue
+        prop = prop.rstrip()
+        value = _compact_css_value(prop.strip(), value.lstrip())
+        declaration = prop + ":" + value
+        if "#" in value:
+            declaration = re.sub(
+                r"(?<=[:,(/ ])#([a-fA-F0-9]{8}|[a-fA-F0-9]{6})(?![\w-])",
+                shorten_color, declaration,
+            )
+        segments[i] = declaration
+    parts[::2] = "".join(segments).split(marker)
+    return "".join(parts).strip()
+
+
+def _load_safe_extra_css(css_path: str, asset_cache: dict | None = None) -> str:
+    with open(css_path, "r", encoding="utf-8") as f:
+        css = _minify_css(f.read())
+    rules = re.sub(_CSS_LITERAL, '""', css, flags=re.I | re.S)
+    if ":has(" in rules.lower():
+        raise RuntimeError(f"Forbidden :has() selector in {css_path}")
+    if re.search(r"backdrop-filter\s*:\s*(?!none\b)[^;{}]*blur\(", rules, re.I):
+        raise RuntimeError(f"Forbidden live backdrop-filter blur() in {css_path}")
+    if re.search(r"transition(?:-property)?\s*:[^;{}]*\b(?:filter|all)\b", rules, re.I):
+        raise RuntimeError(f"Forbidden filter or unbounded transition in {css_path}")
+
+    # Injected styles have no stylesheet URL to resolve sibling assets against.
+    cache = {} if asset_cache is None else asset_cache
+
+    def inline_image(match):
+        local = re.fullmatch(r'url\("([\w.-]+\.(?:webp|svg))"\)', match.group())
+        if not local:
+            return match.group()
+        asset = os.path.join(os.path.dirname(css_path), local[1])
+        if asset not in cache:
+            if os.path.islink(asset) or not os.path.isfile(asset):
+                raise RuntimeError(f"Missing or unsafe CSS asset: {asset}")
+            with open(asset, "rb") as image:
+                raw = image.read()
+            if asset.endswith(".svg"):
+                raw = _compact_svg_bytes(raw)
+            cache[asset] = base64.b64encode(raw).decode("ascii")
+        subtype = "svg+xml" if asset.endswith(".svg") else "webp"
+        return f'url("data:image/{subtype};base64,{cache[asset]}")'
+
+    return re.sub(_CSS_LITERAL, inline_image, css, flags=re.I | re.S)
+
+
+def _reject_constant(value: str):
+    raise ValueError(f"Invalid JSON constant: {value}")
 
 
 def patch_themes_json(furina_dir: str, custom_themes_path: str = "", custom_assets_dir: str = "") -> int:
     themes_path = os.path.join(furina_dir, "themes", "themes.json")
+    for path in (themes_path, custom_themes_path):
+        if path and os.path.islink(path):
+            raise RuntimeError(f"Refusing symlink theme file: {path}")
     if not os.path.isfile(themes_path):
         raise RuntimeError(f"Missing themes.json: {themes_path}")
     with open(themes_path, "r", encoding="utf-8") as f:
-        data = json.load(f)
+        data = json.load(f, parse_constant=_reject_constant)
     if not isinstance(data, dict):
         raise RuntimeError("themes.json root is not an object")
 
@@ -103,7 +238,7 @@ def patch_themes_json(furina_dir: str, custom_themes_path: str = "", custom_asse
     added = 0
     if custom_themes_path and os.path.isfile(custom_themes_path):
         with open(custom_themes_path, "r", encoding="utf-8") as cf:
-            custom_data = json.load(cf)
+            custom_data = json.load(cf, parse_constant=_reject_constant)
         if not isinstance(custom_data, dict):
             raise RuntimeError(f"Custom themes JSON root is not an object: {custom_themes_path}")
         for k, v in custom_data.items():
@@ -114,6 +249,7 @@ def patch_themes_json(furina_dir: str, custom_themes_path: str = "", custom_asse
         if k not in merged:
             merged[k] = v
 
+    asset_cache = {}
     for _name, cfg in merged.items():
         if isinstance(cfg, dict):
             cfg["wallpaperVideo"] = ""
@@ -125,19 +261,26 @@ def patch_themes_json(furina_dir: str, custom_themes_path: str = "", custom_asse
                     resolved_css = _resolve_extra_css_path(
                         css_file, furina_dir, custom_themes_path, custom_assets_dir
                     )
-                    cfg[field] = _load_safe_extra_css(resolved_css)
+                    cfg[field] = _load_safe_extra_css(resolved_css, asset_cache)
 
-    out = json.dumps(merged, indent=2, ensure_ascii=False) + "\n"
+    out = json.dumps(merged, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n"
     # Validate serialized JSON parses cleanly before writing
     json.loads(out)
     atomic_write_text(themes_path, out)
     return added
 
 
+def _assets_dir(furina_dir: str) -> str:
+    path = os.path.join(furina_dir, "themes", "assets")
+    if os.path.islink(path):
+        raise RuntimeError(f"Refusing symlink assets directory: {path}")
+    return path
+
+
 def copy_custom_assets(furina_dir: str, custom_assets_dir: str = "") -> int:
+    dest_assets = _assets_dir(furina_dir)
     if not custom_assets_dir or not os.path.isdir(custom_assets_dir):
         return 0
-    dest_assets = os.path.join(furina_dir, "themes", "assets")
     os.makedirs(dest_assets, mode=0o755, exist_ok=True)
     allowed_exts = (".webp", ".png", ".jpg", ".jpeg", ".svg", ".gif")
     copied = 0
@@ -156,7 +299,7 @@ def copy_custom_assets(furina_dir: str, custom_assets_dir: str = "") -> int:
 
 
 def remove_video_assets(furina_dir: str) -> int:
-    assets_dir = os.path.join(furina_dir, "themes", "assets")
+    assets_dir = _assets_dir(furina_dir)
     removed = 0
     if not os.path.isdir(assets_dir):
         return 0
@@ -254,8 +397,15 @@ def patch_core_js(furina_dir: str) -> None:
     for marker in ("crow", "companion"):
         start = f"    /* agy {marker} rig start */"
         end = f"    /* agy {marker} rig end */"
-        if start in src:
-            src = src[:src.index(start)] + src[src.index(end, src.index(start)) + len(end) + 1:]
+        begin = src.find(start)
+        if begin != -1:
+            finish = src.find(end, begin + len(start))
+            if finish == -1:
+                raise RuntimeError(f"Unterminated agy {marker} rig block in engine/core.js")
+            finish += len(end)
+            if src.startswith("\n", finish):
+                finish += 1
+            src = src[:begin] + src[finish:]
 
     registry = {
         "Itachi": ("itachi-crow-rig.js", "mountItachiCrowRig"),
@@ -285,12 +435,13 @@ def patch_core_js(furina_dir: str) -> None:
     src = src[:pos] + "\n".join(lines) + "\n" + src[pos:]
 
     remove_anchor = "  function removeCustomTheme() {"
+    if remove_anchor not in src:
+        raise RuntimeError("Could not locate removeCustomTheme() in engine/core.js")
     src = src.replace(remove_anchor + "\n" + cleanup.replace("Companion", "Crow"), remove_anchor, 1)
     if remove_anchor + "\n" + cleanup not in src:
         src = src.replace(remove_anchor, remove_anchor + "\n" + cleanup, 1)
 
-    atomic_write_text(core_path, src)
-    node_check(core_path)
+    atomic_write_text(core_path, src, validate=node_check)
 
 
 def patch_studio_js(furina_dir: str) -> None:
@@ -319,8 +470,35 @@ def patch_studio_js(furina_dir: str) -> None:
     elif 'id="agy-wp-upload" type="file" accept="image/*"' not in src:
         raise RuntimeError("Could not locate #agy-wp-upload accept attribute in engine/studio.js")
 
-    atomic_write_text(studio_path, src)
-    node_check(studio_path)
+    atomic_write_text(studio_path, src, validate=node_check)
+
+
+def patch_cdp(furina_dir: str) -> None:
+    """Route plain HTTP through the Linux UI check before the legacy substring tests."""
+    directory = os.path.join(furina_dir, "src")
+    path = os.path.join(directory, "cdp.rs")
+    if os.path.islink(directory) or os.path.islink(path):
+        raise RuntimeError("Refusing symlink in src/cdp.rs")
+    with open(path, encoding="utf-8") as f:
+        src = f.read()
+    with open(os.path.join(os.path.dirname(__file__), "furina-http.rs"), encoding="utf-8") as f:
+        helper = f.read()
+    signature = "pub fn filter_antigravity_pages(targets: Vec<CdpTarget>) -> Vec<CdpTarget> {"
+    legacy = '''            t.url.starts_with("https://127.0.0.1:")
+                || t.url.contains("workbench")
+                || t.url.contains("launchpad")'''
+    branch = '''            if t.url.starts_with("http:") {
+                return agy_http::matches(t);
+            }
+'''
+    if src.count(signature) != 1 or src.count(legacy) != 1 or src.index(legacy) < src.index(signature):
+        raise RuntimeError("Unsupported Furina page filter in src/cdp.rs")
+    if "mod agy_http" in src or "agy_http::matches" in src:
+        if helper + "\n" + signature in src and branch + legacy in src:
+            return
+        raise RuntimeError("Inconsistent HTTP patch in src/cdp.rs")
+    src = src.replace(signature, helper + "\n" + signature).replace(legacy, branch + legacy)
+    atomic_write_text(path, src)
 
 
 def main() -> int:
@@ -336,6 +514,7 @@ def main() -> int:
         return 1
 
     try:
+        patch_cdp(furina_dir)
         added = patch_themes_json(furina_dir, args.custom_themes, args.custom_assets)
         copied = copy_custom_assets(furina_dir, args.custom_assets)
         removed = remove_video_assets(furina_dir)

@@ -92,7 +92,7 @@ def parse_exec_tokens(exec_str: str) -> list[str]:
                 if i + 1 >= n:
                     raise ValueError("Dangling escape inside Exec quote")
                 nxt = exec_str[i + 1]
-                if nxt in ('"', "`", "$", "\\"):
+                if nxt in ('"', "`", "$", "\\", " "):
                     buf.append(nxt)
                     i += 2
                     continue
@@ -113,8 +113,12 @@ def parse_exec_tokens(exec_str: str) -> list[str]:
             elif ch == "'":
                 raise ValueError("Single quotes are unsupported/non-standard in Desktop Exec=")
             elif ch == "\\":
-                # Unquoted backslashes in Exec are non-portable across implementations
-                raise ValueError("Unquoted backslash in Exec= is unsafe to rewrite automatically")
+                # Normalize escaped spaces/quotes to a quoted argument on output.
+                if i + 1 >= n or exec_str[i + 1] not in (' ', '"'):
+                    raise ValueError("Unquoted backslash in Exec= is unsafe to rewrite automatically")
+                buf.append(exec_str[i + 1])
+                in_token = True
+                i += 2
             else:
                 buf.append(ch)
                 in_token = True
@@ -172,6 +176,13 @@ def locate_antigravity_exec_index(tokens: list[str]) -> int:
     raise ValueError(f"Unrecognized Antigravity executable in Exec=: {exe}")
 
 
+def desktop_lines(raw: bytes) -> list[str]:
+    try:
+        return raw.decode("utf-8").splitlines(keepends=True)
+    except UnicodeDecodeError as exc:
+        raise ValueError("Desktop file is not valid UTF-8") from exc
+
+
 def inspect_desktop_lines(lines: list[str]) -> dict:
     in_desktop_entry = False
     exec_line_idx = None
@@ -189,7 +200,11 @@ def inspect_desktop_lines(lines: list[str]) -> dict:
             continue
         key, val = line.split("=", 1)
         key = key.strip()
-        if key == "DBusActivatable" and val.strip().lower() == "true":
+        if key == "Type":
+            val = val.strip()
+            if val != "Application":
+                raise ValueError(f"Unsupported desktop entry Type={val!r} (expected Application)")
+        elif key == "DBusActivatable" and val.strip().lower() == "true":
             dbus_activatable = True
         elif key == "Exec":
             if exec_line_idx is not None:
@@ -272,9 +287,10 @@ def update_desktop_db(desktop_file: str) -> None:
     subprocess.run([db_cmd, apps_dir], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
 
 
-def render_exec_line(tokens: list[str]) -> str:
+def render_exec_line(tokens: list[str], original: str) -> str:
     exec_str = " ".join(format_exec_token(t) for t in tokens)
-    return "Exec=" + escape_desktop_string(exec_str) + "\n"
+    ending = original[len(original.rstrip("\r\n")):]
+    return "Exec=" + escape_desktop_string(exec_str) + ending
 
 
 def cmd_status(args: argparse.Namespace) -> int:
@@ -297,9 +313,8 @@ def cmd_status(args: argparse.Namespace) -> int:
 
     with open(args.file, "rb") as f:
         raw = f.read()
-    lines = raw.decode("utf-8").splitlines(keepends=True)
     try:
-        info = inspect_desktop_lines(lines)
+        info = inspect_desktop_lines(desktop_lines(raw))
         has_expected = any(
             info["tokens"][idx] == args.flag for idx, _ in info["port_indices"]
         )
@@ -330,6 +345,8 @@ def cmd_status(args: argparse.Namespace) -> int:
 
 
 def cmd_apply(args: argparse.Namespace) -> int:
+    if args.backup and os.path.islink(args.backup):
+        raise RuntimeError(f"Refusing symlink backup: {args.backup}")
     if not os.path.exists(args.file):
         raise RuntimeError(f"Desktop entry does not exist: {args.file}")
     if os.path.islink(args.file):
@@ -338,7 +355,7 @@ def cmd_apply(args: argparse.Namespace) -> int:
     with open(args.file, "rb") as f:
         raw = f.read()
     orig_hash = sha256_bytes(raw)
-    lines = raw.decode("utf-8").splitlines(keepends=True)
+    lines = desktop_lines(raw)
     info = inspect_desktop_lines(lines)
 
     if info["port_indices"]:
@@ -356,17 +373,14 @@ def cmd_apply(args: argparse.Namespace) -> int:
             f"Conflicting or multiple --remote-debugging-port flags present in {args.file}"
         )
 
-    # Backup baseline before first modification
-    if args.backup and not args.dry_run and not os.path.exists(args.backup):
-        atomic_write_bytes(args.backup, raw, mode=stat.S_IMODE(os.lstat(args.file).st_mode))
-
     # Insert right after executable (before any app args, `--`, or field codes)
     tokens = list(info["tokens"])
     insert_at = info["exe_idx"] + 1
     tokens.insert(insert_at, args.flag)
 
     new_lines = list(lines)
-    new_lines[info["exec_line_idx"]] = render_exec_line(tokens)
+    idx = info["exec_line_idx"]
+    new_lines[idx] = render_exec_line(tokens, lines[idx])
     new_bytes = "".join(new_lines).encode("utf-8")
     new_hash = sha256_bytes(new_bytes)
 
@@ -380,6 +394,8 @@ def cmd_apply(args: argparse.Namespace) -> int:
         print(json.dumps(result, ensure_ascii=False) if args.json else f"[dry-run] Would update {args.file}: {new_lines[info['exec_line_idx']].strip()}")
         return 0
 
+    if args.backup and not os.path.exists(args.backup):
+        atomic_write_bytes(args.backup, raw, mode=stat.S_IMODE(os.lstat(args.file).st_mode))
     atomic_write_bytes(args.file, new_bytes)
     update_desktop_db(args.file)
     result = {
@@ -392,7 +408,14 @@ def cmd_apply(args: argparse.Namespace) -> int:
     return 0
 
 
+def read_backup(path: str) -> bytes:
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), "rb") as bf:
+        return bf.read()
+
+
 def cmd_restore(args: argparse.Namespace) -> int:
+    if args.backup and os.path.islink(args.backup):
+        raise RuntimeError(f"Refusing symlink backup: {args.backup}")
     if not os.path.exists(args.file):
         if args.json:
             print(json.dumps({"restored": False, "reason": "target missing"}))
@@ -405,11 +428,12 @@ def cmd_restore(args: argparse.Namespace) -> int:
     with open(args.file, "rb") as f:
         cur_raw = f.read()
     cur_hash = sha256_bytes(cur_raw)
+    lines = desktop_lines(cur_raw)
 
     # Case 1: Untouched since wrapper applied -> restore exact baseline backup
     if args.expected_hash and cur_hash == args.expected_hash and args.backup and os.path.exists(args.backup):
-        with open(args.backup, "rb") as bf:
-            bak_raw = bf.read()
+        bak_raw = read_backup(args.backup)
+        desktop_lines(bak_raw)
         if not args.dry_run:
             atomic_write_bytes(args.file, bak_raw)
             update_desktop_db(args.file)
@@ -418,14 +442,11 @@ def cmd_restore(args: argparse.Namespace) -> int:
         return 0
 
     # Case 2: User or host modified file later -> surgically remove only args.flag when unambiguous
-    cur_text = cur_raw.decode("utf-8")
-    lines = cur_text.splitlines(keepends=True)
     try:
         info = inspect_desktop_lines(lines)
     except Exception as exc:
         if args.backup and os.path.exists(args.backup):
-            with open(args.backup, "r", encoding="utf-8") as bf:
-                bak_lines = bf.readlines()
+            bak_lines = desktop_lines(read_backup(args.backup))
             diff = "".join(difflib.unified_diff(bak_lines, lines, fromfile="baseline", tofile="current"))
             print(diff, file=sys.stderr)
         raise RuntimeError(f"Ambiguous modified desktop file, keeping intact: {exc}")
@@ -441,7 +462,8 @@ def cmd_restore(args: argparse.Namespace) -> int:
     tokens = list(info["tokens"])
     del tokens[matches[0]]
     new_lines = list(lines)
-    new_lines[info["exec_line_idx"]] = render_exec_line(tokens)
+    idx = info["exec_line_idx"]
+    new_lines[idx] = render_exec_line(tokens, lines[idx])
     new_bytes = "".join(new_lines).encode("utf-8")
 
     if not args.dry_run:
