@@ -1,19 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 30">
   <defs>
-    <g id="pin">
-      <path fill="#efe3ca" d="M1 7L35 15 39 21 21 15Z"/>
-      <path fill="#fff5df" d="M1 7L29 14 21 15Z"/>
-      <path fill="#8e9ec0" d="M13 16L36 21 40 25 28 23Z"/>
-      <path fill="#bdabe6" d="M19 19L35 22.5 34 24 26 22Z" opacity=".85"/>
+    <g id="a">
+      <path fill="#efe3ca" d="M1 7 35 15 39 21 21 15Z"/>
+      <path fill="#fff5df" d="M1 7 29 14 21 15Z"/>
+      <path fill="#8e9ec0" d="M13 16 36 21 40 25 28 23Z"/>
+      <path fill="#bdabe6" d="M19 19 35 22.5 34 24 26 22Z" opacity=".85"/>
     </g>
-    <path id="glint" d="M0-3L.8-.8 3 0 .8.8 0 3-.8.8-3 0-.8-.8Z" fill="#f8dfb2"/>
+    <path id="b" d="M0-3 .8-.8 3 0 .8.8 0 3-.8.8-3 0-.8-.8Z" fill="#f8dfb2"/>
   </defs>
-  <use href="#pin"/><use href="#pin" transform="translate(88) scale(-1 1)"/>
-  <use href="#glint" transform="translate(9 19) scale(.85)"/>
-  <use href="#glint" transform="translate(79 19) scale(.85)"/>
-  <path fill="#181d2f" stroke="#f0d1a6" stroke-width="1.4" d="M44 2L52 14 44 28 36 14Z"/>
-  <path fill="#d52b4b" d="M44 6.5L49.5 14 44 24.5 38.5 14Z"/>
-  <path fill="#ffc0ac" d="M44 6.5L42 14H38.5Z"/>
-  <path fill="#7c132b" d="M49.5 14L44 24.5 46 14Z"/>
+  <use href="#a"/><use href="#a" transform="translate(88) scale(-1 1)"/>
+  <use href="#b" transform="translate(9 19) scale(.85)"/>
+  <use href="#b" transform="translate(79 19) scale(.85)"/>
+  <path fill="#181d2f" stroke="#f0d1a6" stroke-width="1.4" d="M44 2 52 14 44 28 36 14Z"/>
+  <path fill="#d52b4b" d="M44 6.5 49.5 14 44 24.5 38.5 14Z"/>
+  <path fill="#ffc0ac" d="M44 6.5 42 14H38.5Z"/>
+  <path fill="#7c132b" d="M49.5 14 44 24.5 46 14Z"/>
   <circle cx="42.4" cy="11.4" r="1" fill="#fff7eb"/>
 </svg>

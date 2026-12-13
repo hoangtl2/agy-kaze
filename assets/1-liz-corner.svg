@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
   <defs>
-    <linearGradient id="lizCornerGrad" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#d52b4b"/>
-      <stop offset="50%" stop-color="#f6cf9b"/>
-      <stop offset="100%" stop-color="#bdabe6"/>
+    <linearGradient id="a" y1="1">
+      <stop stop-color="#d52b4b"/>
+      <stop offset=".5" stop-color="#f6cf9b"/>
+      <stop offset="1" stop-color="#bdabe6"/>
     </linearGradient>
-    <filter id="lizCornerGlow" x="-25%" y="-25%" width="150%" height="150%">
+    <filter id="b" x="-25%" y="-25%" width="150%" height="150%">
       <feGaussianBlur stdDeviation="1.1" result="b"/>
       <feMerge>
         <feMergeNode in="b"/>
@@ -13,11 +13,11 @@
       </feMerge>
     </filter>
   </defs>
-  <path d="M4 30L4 11Q4 4 11 4L30 4" stroke="url(#lizCornerGrad)" stroke-width="1.8" stroke-linecap="round" filter="url(#lizCornerGlow)"/>
-  <path d="M4 30Q2 33 6 34" stroke="#f27c98" stroke-width="1.1" stroke-linecap="round" opacity="0.82"/>
-  <path d="M30 4Q33 2 34 6" stroke="#bdabe6" stroke-width="1.1" stroke-linecap="round" opacity="0.82"/>
-  <path d="M9 21L9 12Q9 9 12 9L21 9" stroke="#f6cf9b" stroke-width="1.05" stroke-linecap="round" opacity="0.8"/>
-  <path d="M10 5.5L11.2 8.8 14.5 10 11.2 11.2 10 14.5 8.8 11.2 5.5 10 8.8 8.8Z" fill="#f8e3b6" filter="url(#lizCornerGlow)"/>
+  <path d="M4 30V11Q4 4 11 4H30" stroke="url(#a)" stroke-width="1.8" stroke-linecap="round" filter="url(#b)"/>
+  <path d="M4 30Q2 33 6 34" stroke="#f27c98" stroke-width="1.1" stroke-linecap="round" opacity=".82"/>
+  <path d="M30 4Q33 2 34 6" stroke="#bdabe6" stroke-width="1.1" stroke-linecap="round" opacity=".82"/>
+  <path d="M9 21V12Q9 9 12 9H21" stroke="#f6cf9b" stroke-width="1.05" stroke-linecap="round" opacity=".8"/>
+  <path d="M10 5.5 11.2 8.8 14.5 10 11.2 11.2 10 14.5 8.8 11.2 5.5 10 8.8 8.8Z" fill="#f8e3b6" filter="url(#b)"/>
   <polygon points="4,22 6,24 4,26 2,24" fill="#d52b4b"/>
-  <circle cx="25" cy="4" r="1.6" fill="#bdabe6" opacity="0.92"/>
+  <circle cx="25" cy="4" r="1.6" fill="#bdabe6" opacity=".92"/>
 </svg>

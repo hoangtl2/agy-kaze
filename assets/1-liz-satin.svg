@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 54" fill="none">
   <defs>
-    <linearGradient id="selvedge">
+    <linearGradient id="a">
       <stop stop-color="#bdabe6" stop-opacity="0"/>
       <stop offset=".72" stop-color="#bdabe6" stop-opacity=".32"/>
       <stop offset="1" stop-color="#f6cf9b" stop-opacity=".5"/>
     </linearGradient>
   </defs>
-  <path fill="#b18ab9" fill-opacity=".10" d="M0 54Q146 53 180 16V54Z"/>
+  <path fill="#b18ab9" fill-opacity=".1" d="M0 54Q146 53 180 16V54Z"/>
   <path fill="#db8f9e" fill-opacity=".07" d="M55 54Q158 51 180 30V54Z"/>
-  <path stroke="url(#selvedge)" d="M0 53Q146 53 181 15M55 54Q158 51 181 29"/>
+  <path stroke="url(#a)" d="M0 53Q146 53 181 15M55 54Q158 51 181 29"/>
 </svg>
