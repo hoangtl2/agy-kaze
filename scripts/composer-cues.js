@@ -30,7 +30,9 @@ function mountComposerCues(root, motion, preset, busy, beforeSend) {
   }
 
   function hasText(el) {
-    return !!(el.matches('textarea') ? el.value : el.textContent)?.trim();
+    if (typeof el?.matches !== 'function' || el.isConnected === false) return false;
+    const text = el.matches('textarea') ? el.value : el.textContent;
+    return typeof text === 'string' && text.trim().length > 0;
   }
 
   function frameHasText(frame) {
@@ -53,13 +55,13 @@ function mountComposerCues(root, motion, preset, busy, beforeSend) {
     if (!active() || event.key !== 'Enter' || event.shiftKey || event.ctrlKey ||
         event.metaKey || event.altKey || event.repeat || event.isComposing || event.keyCode === 229) return;
     const field = event.target?.closest?.(editor);
-    if (field && hasText(field)) send(field.closest('.surface-composer'));
+    if (field && hasText(field)) send(field.closest?.('.surface-composer'));
   }
 
   function click(event) {
     if (!active()) return;
     if (event.button !== undefined && event.button !== 0) return;
-    const frame = event.target?.closest?.(button)?.closest('.surface-composer');
+    const frame = event.target?.closest?.(button)?.closest?.('.surface-composer');
     if (!frame || busy(frame)) return;
     const prev = sends.get(frame);
     if (prev && Date.now() - prev.started < 120) return;

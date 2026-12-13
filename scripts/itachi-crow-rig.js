@@ -95,13 +95,13 @@ function mountItachiCrowRig(root = document) {
     clearTimeout(entry.chargeDelayTimer);
     clearTimeout(entry.holdTimer);
     entry.holding = false;
+    entry.activePointerId = undefined;
     delete entry.rig.dataset.charge;
     entry.chargeRing?.remove();
     entry.chargeRing = null;
   }
 
   function clearSusanoo(entry) {
-    cancelCharge(entry);
     endSusanooResonance(entry);
     clearTimeout(entry.susanooTimer);
     entry.susanoo?.remove();
@@ -148,15 +148,21 @@ function mountItachiCrowRig(root = document) {
     delete entry.mangekyo.dataset.bunshin;
   }
 
-  function playSusanoo(host, entry) {
-    if (!canAnimate()) return;
-    const restarting = entry.rig.dataset.susanoo || entry.rig.dataset.cast || entry.susanoo;
+  // Only a new cast or teardown owns the press. An older aura may expire mid-hold.
+  function resetCast(host, entry) {
+    cancelCharge(entry);
     clearTimeout(entry.mangekyoTimer);
     delete entry.mangekyo.dataset.active;
     delete entry.rig.dataset.cast;
     clearBunshin(entry);
     clearSusanoo(entry);
     cues.cancel(host, entry.composer);
+  }
+
+  function playSusanoo(host, entry) {
+    if (!canAnimate()) return;
+    const restarting = entry.rig.dataset.susanoo || entry.rig.dataset.cast || entry.susanoo;
+    resetCast(host, entry);
     // Commit cleared pose before triggering Susanoo keyframes.
     if (restarting) void entry.rig.offsetWidth;
     entry.rig.dataset.susanoo = '1';
@@ -189,12 +195,7 @@ function mountItachiCrowRig(root = document) {
   function playBunshin(host, entry) {
     if (!canAnimate()) return;
     const restarting = entry.rig.dataset.bunshin || entry.rig.dataset.cast || entry.burst;
-    clearTimeout(entry.mangekyoTimer);
-    delete entry.mangekyo.dataset.active;
-    delete entry.rig.dataset.cast;
-    clearSusanoo(entry);
-    clearBunshin(entry);
-    cues.cancel(host, entry.composer);
+    resetCast(host, entry);
     // Commit the old pose and ripple before restarting their keyframes.
     if (restarting) void entry.rig.offsetWidth;
     entry.rig.dataset.bunshin = '1';
@@ -268,13 +269,16 @@ function mountItachiCrowRig(root = document) {
     let hasCoords = false;
     let startX = 0;
     let startY = 0;
+    const differentPointer = event => entry.activePointerId !== undefined &&
+      event.pointerId !== undefined && event.pointerId !== entry.activePointerId;
     entry.pointerDown = event => {
       event.stopPropagation();
-      if (event.button !== undefined && event.button !== 0) return;
+      if (event.isPrimary === false || (event.button !== undefined && event.button !== 0)) return;
       cancelCharge(entry);
       holdSuppressed = false;
       if (!canAnimate()) return;
       entry.holding = true;
+      entry.activePointerId = event.pointerId;
       hasCoords = typeof event.clientX === 'number' && typeof event.clientY === 'number';
       if (hasCoords) {
         startX = event.clientX;
@@ -299,7 +303,7 @@ function mountItachiCrowRig(root = document) {
       }, 450);
     };
     entry.pointerMove = event => {
-      if (!entry.holding || !hasCoords) return;
+      if (!entry.holding || !hasCoords || differentPointer(event)) return;
       if (typeof event.clientX !== 'number' || typeof event.clientY !== 'number') return;
       if (Math.hypot(event.clientX - startX, event.clientY - startY) > 8) {
         cancelCharge(entry);
@@ -349,7 +353,8 @@ function mountItachiCrowRig(root = document) {
       lastClick = -Infinity;
     };
     entry.endHandlers = ['pointerup', 'pointercancel', 'pointerleave'].map(type => {
-      const handler = () => {
+      const handler = event => {
+        if (differentPointer(event)) return;
         cancelCharge(entry);
         if (type !== 'pointerup') holdSuppressed = false;
       };
@@ -366,17 +371,14 @@ function mountItachiCrowRig(root = document) {
   }
 
   function detach(host, entry) {
-    cues.cancel(host, entry.composer);
+    resetCast(host, entry);
     clearTimeout(entry.timer);
     clearTimeout(entry.blinkTimer);
-    clearBunshin(entry);
-    clearSusanoo(entry);
     hosts.delete(host);
     if (entry.flame) {
       if ([...hosts.values()].some(other => other.flame === entry.flame)) syncFlame(entry.flame);
       else entry.flame.remove();
     }
-    clearTimeout(entry.mangekyoTimer);
     for (const [type, handler] of entry.endHandlers) {
       entry.hit.removeEventListener(type, handler);
     }
@@ -420,6 +422,7 @@ function mountItachiCrowRig(root = document) {
     cues.reset();
     for (const [host, entry] of hosts) {
       if (!motion.matches) {
+        cancelCharge(entry);
         clearBunshin(entry);
         clearSusanoo(entry);
       }
@@ -431,13 +434,7 @@ function mountItachiCrowRig(root = document) {
     const hidden = isHidden();
     if (hidden) cues.reset();
     for (const [host, entry] of hosts) {
-      if (hidden) {
-        clearTimeout(entry.mangekyoTimer);
-        delete entry.mangekyo.dataset.active;
-        delete entry.rig.dataset.cast;
-        clearBunshin(entry);
-        clearSusanoo(entry);
-      }
+      if (hidden) resetCast(host, entry);
       setPose(host, entry);
     }
   }

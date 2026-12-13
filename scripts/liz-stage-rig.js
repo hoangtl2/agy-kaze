@@ -28,7 +28,7 @@ function mountLizStageRig(root = document) {
     if (!canAnimate() || typeof target?.matches !== 'function' ||
         !(target.isContentEditable || target.matches('textarea'))) return;
     const frame = target.closest('.surface-composer');
-    if (!frame || frame.dataset.send || frame.dataset.encore || frame.dataset.finale) return;
+    if (typeof frame?.animate !== 'function' || frame.dataset.send || frame.dataset.encore || frame.dataset.finale) return;
     stopPulse(frame);
     const pulse = frame.animate([
       {transform:'scale(.66, .36)', opacity:.86},
@@ -187,14 +187,16 @@ function mountLizStageRig(root = document) {
       }
     };
 
-    function refresh() {
+    function refresh(force = false) {
+      const prevPose = cat.dataset.pose;
+      const nextPose = host.dataset.animation || 'idle';
+      if (!force && nextPose === prevPose && canAnimate()) return;
       if (!canAnimate()) {
         cancelPress();
         clearShow();
       }
-      const prevPose = cat.dataset.pose;
-      cat.dataset.pose = host.dataset.animation || 'idle';
-      cues.pose(host, frame, prevPose, cat.dataset.pose);
+      cat.dataset.pose = nextPose;
+      cues.pose(host, frame, prevPose, nextPose);
       sync(frame);
       scheduleBlink();
     }
@@ -211,13 +213,13 @@ function mountLizStageRig(root = document) {
       sync(frame);
     }
     for (const [type, fn] of Object.entries(handlers)) hit.addEventListener(type, fn);
-    refresh();
+    refresh(true);
   }
 
   function refreshMotion() {
     cues.reset();
     for (const frame of pulses.keys()) stopPulse(frame);
-    for (const entry of hosts.values()) entry.refresh();
+    for (const entry of hosts.values()) entry.refresh(true);
   }
 
   function refreshVisibility() {
@@ -225,7 +227,7 @@ function mountLizStageRig(root = document) {
       cues.reset();
       for (const frame of pulses.keys()) stopPulse(frame);
     }
-    for (const entry of hosts.values()) entry.refresh();
+    for (const entry of hosts.values()) entry.refresh(true);
   }
 
   const observer = new MutationObserver(records => {

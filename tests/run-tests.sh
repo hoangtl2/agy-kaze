@@ -1137,6 +1137,171 @@ for (const [bubbleName, prefix, duration] of [['1-Liz','liz',440], ['Itachi','it
   }
 }
 
+// Advance the generated hook's clock without sleeping. Each timeout gets its own
+// handle, even when the same callback is scheduled more than once.
+let now = 0;
+context.Date = {now: () => now};
+context.Math = Object.assign(Object.create(Math), {random: () => .5});
+context.setTimeout = (fn, delay) => {
+  const timer = {fn, delay, due:now + delay};
+  live.timers.add(timer);
+  return timer;
+};
+function advance(ms) {
+  const until = now + ms;
+  while (live.timers.size) {
+    const [timer] = [...live.timers].sort((a,b) => a.due - b.due);
+    if (timer.due > until) break;
+    now = timer.due;
+    live.timers.delete(timer);
+    timer.fn();
+  }
+  now = until;
+}
+
+for (const [bubbleName, prefix] of [['1-Liz','liz'], ['Itachi','itachi']]) {
+  const liz = prefix === 'liz';
+  pose('idle');
+  context.window.applyFixtureTheme({bubbleName}, '', {}, {});
+  const find = name => [...live.rigs].find(el => el.className === prefix+'-'+name);
+  const hit = find(liz ? 'cat-hit' : 'crow-hit');
+  const rig = find(liz ? 'cat' : 'crow');
+  const base = liz ? 2 : 3;
+  const primary = {button:0, pointerId:1, isPrimary:true, clientX:0, clientY:0, stopPropagation() {}};
+  const other = {...primary, pointerId:2, isPrimary:false, clientX:50};
+  const idleTimers = [...live.timers];
+  pose('idle');
+  assert.deepEqual([...live.timers], idleTimers);
+  pose('waking'); // No background timers while checking exact gesture lifetimes.
+  const checkShow = (name, delays, charging = false) => {
+    const rim = name && name !== 'glint';
+    assert.deepEqual(composer.dataset, rim ? {[name]:'1'} : {});
+    assert.equal(live.rigs.size, base + Number(!!name) + Number(charging));
+    assert.equal(live.flames.size, 1);
+    assert.equal(!!find('charge'), charging);
+    assert.equal(rig.dataset.charge, charging ? '1' : undefined);
+    if (name) assert.ok(find(name));
+    if (liz) assert.equal(rig.dataset.effect, name);
+    else {
+      const flame = [...live.flames][0];
+      assert.deepEqual(flame.children.map(el => el.className),
+        name === 'bunshin' ? ['ash-base','ash-surge'] : ['ash-base']);
+      assert.deepEqual(find('mangekyo').dataset, name ? {[name]:'1'} : {});
+    }
+    assert.deepEqual([...live.timers].map(t => t.delay).sort((a,b) => a-b), delays);
+  };
+  const double = liz ? 'encore' : 'bunshin';
+  const long = liz ? 'finale' : 'susanoo';
+  const doubleTimers = liz ? [1500] : [850,1500,2050];
+  for (let step = 0; step < 20; step++) {
+    switch (step % 5) {
+      case 0:
+        hit.click(primary);
+        if (liz) checkShow('glint', [1100]);
+        else {
+          assert.deepEqual(rig.dataset, {pose:'waking', cast:'1'});
+          assert.deepEqual(composer.dataset, {});
+          assert.equal(live.rigs.size, base);
+          assert.deepEqual([...live.timers].map(t => t.delay), [1200]);
+        }
+        break;
+      case 1:
+        hit.dblclick(primary);
+        checkShow(double, doubleTimers);
+        break;
+      case 2:
+        hit.pointerdown(primary);
+        advance(110);
+        checkShow(double, [450,...doubleTimers], true);
+        hit.pointercancel(primary);
+        checkShow(double, doubleTimers);
+        break;
+      case 3:
+        hit.pointerdown(primary);
+        advance(110);
+        const ring = find('charge');
+        hit.pointerdown(other);
+        hit.pointermove(other);
+        for (const type of ['pointerup','pointercancel','pointerleave']) hit[type](other);
+        checkShow(double, [450,...doubleTimers], true);
+        assert.equal(find('charge'), ring);
+        hit.pointerup(primary);
+        checkShow(double, doubleTimers);
+        break;
+      case 4:
+        hit.pointerdown(primary);
+        advance(450);
+        hit.pointerup(primary);
+        hit.click(primary);
+        checkShow(long, liz ? [2200] : [1400,2250]);
+        break;
+    }
+  }
+  // The previous show ends while a fresh press is charging.
+  advance(2000);
+  hit.pointerdown(primary);
+  advance(250);
+  checkShow(undefined, [450], true);
+  advance(200);
+  hit.pointerup(primary);
+  hit.click(primary);
+  checkShow(long, liz ? [2200] : [1400,2250]);
+  advance(2250);
+  checkShow(undefined, []);
+  assert.deepEqual(rig.dataset, {pose:'waking'});
+
+  field.value = 'Xin chào';
+  for (const target of [{...field, matches:undefined}, {...field, isConnected:false}, {...field, value:42}]) {
+    enter({target});
+  }
+  assert.deepEqual(composer.dataset, {});
+  for (let cycle = 0; cycle < 10; cycle++) {
+    composer.animate = cycle % 2 ? () => ({cancel() {}}) : undefined;
+    context.document.input({target:field});
+    enter({isComposing:true});
+    enter({keyCode:229});
+    assert.deepEqual(composer.dataset, {});
+    let lastSend, lastStarted;
+    for (const state of ['idle','typing','thinking','happy','error','thinking','happy','error','sleeping','waking','idle']) {
+      pose(state);
+      context.document.input({target:field});
+      if (cycle % 2) { clickSend(); enter(); }
+      else { enter(); clickSend(); }
+      assert.deepEqual(composer.dataset, {send:'1'});
+      assert.equal(live.flames.size, 2);
+      const send = [...live.flames].find(el => el.className === prefix+'-send');
+      assert.ok(send);
+      if (!lastSend || now - lastStarted >= 120) {
+        assert.notEqual(send, lastSend);
+        lastSend = send;
+        lastStarted = now;
+      } else assert.equal(send, lastSend);
+      assert.equal(!!find('done'), state === 'happy');
+      assert.equal(live.rigs.size, base + Number(state === 'happy'));
+      const background = liz ? Number(state === 'idle') :
+        ({idle:2, typing:1, happy:1, error:1, sleeping:1}[state] || 0);
+      assert.equal(live.timers.size, background + 1 + Number(state === 'happy'));
+      advance(40);
+    }
+    pose('thinking');
+    pose('happy');
+    advance(950);
+    assert.deepEqual(composer.dataset, {});
+    assert.equal(live.rigs.size, base);
+    assert.equal(live.flames.size, 1);
+    assert.equal(live.timers.size, 0);
+    assert.deepEqual(rig.dataset, liz ? {pose:'happy'} : {pose:'happy', beat:'settle'});
+  }
+  delete composer.animate;
+  enter();
+  pose('thinking');
+  pose('happy');
+  hit.pointerdown(primary);
+  advance(110);
+  context.window.removeCustomTheme();
+  assert.deepEqual(composer.dataset, {});
+  for (const [key, resources] of Object.entries(live)) assert.equal(resources.size, 0, key);
+}
 JS
 then
   ok "patch-no-video: Liz and crow gestures, visibility pause, IME-safe cues and teardown"
