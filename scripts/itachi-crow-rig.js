@@ -39,8 +39,10 @@ function mountItachiCrowRig(root = document) {
 
   function setPose(host, entry) {
     clearTimeout(entry.timer);
-    clearTimeout(entry.blinkTimer);
-    delete entry.rig.dataset.blink;
+    if (entry.state === 'idle') {
+      clearTimeout(entry.blinkTimer);
+      if (entry.rig.dataset.blink) delete entry.rig.dataset.blink;
+    }
     const state = host.dataset.animation || 'idle';
     const prevPose = entry.state;
     // A completion replaces the ordinary happy feather for this pose.
@@ -53,36 +55,40 @@ function mountItachiCrowRig(root = document) {
     delete entry.rig.dataset.beat;
     if (!canAnimate()) return;
 
+    entry.animatePose(state);
+  }
+
+  // Pose changes reuse these callbacks. Only the deadlines change.
+  function poseScheduler(entry) {
+    const data = entry.rig.dataset;
     function beat(name, duration, next) {
-      entry.rig.dataset.beat = name;
+      data.beat = name;
       entry.timer = setTimeout(next, duration);
     }
-    if (state === 'idle') {
-      function scheduleBlink() {
-        entry.blinkTimer = setTimeout(() => {
-          entry.rig.dataset.blink = '1';
-          entry.blinkTimer = setTimeout(() => {
-            delete entry.rig.dataset.blink;
-            scheduleBlink();
-          }, 110);
-        }, 3600 + Math.random() * 3400);
+    function blink() {
+      data.blink = '1';
+      entry.blinkTimer = setTimeout(scheduleBlink, 110);
+    }
+    function scheduleBlink() {
+      if (data.blink) delete data.blink;
+      entry.blinkTimer = setTimeout(blink, 3600 + Math.random() * 3400);
+    }
+    const down = () => beat('down', 210, up);
+    const up = () => beat('up', 390, down);
+    const exhale = () => { data.beat = 'exhale'; };
+    const inhale = () => beat('inhale', 2400, exhale);
+    const settle = () => { data.beat = 'settle'; };
+    return state => {
+      if (state === 'typing') {
+        beat('up', 160, down);
+      } else if (state === 'idle' || state === 'sleeping') {
+        if (state === 'idle') scheduleBlink();
+        // Let the initial static pose paint before the single breath.
+        entry.timer = setTimeout(inhale, 32);
+      } else if (accentPoses.has(state)) {
+        beat('accent', state === 'happy' ? 225 : 155, settle);
       }
-      scheduleBlink();
-    }
-    if (state === 'typing') {
-      const down = () => beat('down', 210, up);
-      const up = () => beat('up', 390, down);
-      beat('up', 160, down);
-    } else if (state === 'idle' || state === 'sleeping') {
-      // Let the initial static pose paint before the single breath.
-      entry.timer = setTimeout(() => beat('inhale', 2400, () => {
-        entry.rig.dataset.beat = 'exhale';
-      }), 32);
-    } else if (accentPoses.has(state)) {
-      beat('accent', state === 'happy' ? 225 : 155, () => {
-        entry.rig.dataset.beat = 'settle';
-      });
-    }
+    };
   }
 
   function endResonance(entry) {
@@ -285,6 +291,7 @@ function mountItachiCrowRig(root = document) {
     const hit = span('itachi-crow-hit', true);
     const mangekyo = span('itachi-mangekyo', true);
     const entry = {rig, flame, composer, hit, mangekyo, mangekyoTimer: 0, timer: 0, state: ''};
+    entry.animatePose = poseScheduler(entry);
     let lastClick = -Infinity;
     let paired = false;
     let holdSuppressed = false;

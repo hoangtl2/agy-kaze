@@ -126,14 +126,20 @@ function mountLizStageRig(root = document) {
     const entry = {frame, cat, hit, refresh, destroy, blur};
     hosts.set(host, entry);
 
+    function blinkOnce() {
+      cat.dataset.blink = '1';
+      blink = setTimeout(scheduleBlink, 115);
+    }
+
     function scheduleBlink() {
-      clearTimeout(blink);
-      delete cat.dataset.blink;
-      if (!canAnimate() || cat.dataset.pose !== 'idle' || entry.show || start) return;
-      blink = setTimeout(() => {
-        cat.dataset.blink = '1';
-        blink = setTimeout(scheduleBlink, 115);
-      }, 3200 + Math.random() * 3100);
+      if (blink !== undefined) {
+        clearTimeout(blink);
+        blink = undefined;
+        if (cat.dataset.blink) delete cat.dataset.blink;
+      }
+      if (cat.dataset.pose === 'idle' && !entry.show && !start && canAnimate()) {
+        blink = setTimeout(blinkOnce, 3200 + Math.random() * 3100);
+      }
     }
 
     function cancelPress() {
@@ -168,11 +174,13 @@ function mountLizStageRig(root = document) {
       host.append(show);
       scheduleBlink();
       sync(frame);
-      entry.end = setTimeout(() => {
-        clearShow(entry);
-        sync(frame);
-        scheduleBlink();
-      }, showDurations[name]);
+      entry.end = setTimeout(finishShow, showDurations[name]);
+    }
+
+    function finishShow() {
+      clearShow(entry);
+      sync(frame);
+      scheduleBlink();
     }
 
     function release(event) {

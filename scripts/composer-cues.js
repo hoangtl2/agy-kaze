@@ -23,7 +23,7 @@ function mountComposerCues(root, motion, preset, busy, beforeSend) {
 
   function play(active, parent, name, duration) {
     if (!parent || parent.isConnected === false) return;
-    clear(active, parent);
+    if (active === completions) clear(active, parent);
     const node = document.createElement('span');
     node.className = preset + '-' + name;
     node.setAttribute('aria-hidden', 'true');
@@ -48,11 +48,12 @@ function mountComposerCues(root, motion, preset, busy, beforeSend) {
     return false;
   }
 
-  function send(frame) {
+  function send(frame, checkEditor = false) {
     if (!frame || frame.isConnected === false || busy(frame)) return;
     const previous = sends.get(frame);
+    if (previous && Date.now() - previous.started < 120) return;
+    if (checkEditor && !frameHasText(frame)) return;
     if (previous) {
-      if (Date.now() - previous.started < 120) return;
       clear(sends, frame);
       void frame.offsetWidth;
     }
@@ -73,11 +74,7 @@ function mountComposerCues(root, motion, preset, busy, beforeSend) {
     const target = event.target?.nodeType === 3 ? event.target.parentElement : event.target;
     const btn = target?.closest?.(button);
     if (!btn || btn.disabled || btn.getAttribute?.('aria-disabled') === 'true') return;
-    const frame = btn.closest?.('.surface-composer');
-    if (!frame || frame.isConnected === false || busy(frame)) return;
-    const prev = sends.get(frame);
-    if (prev && Date.now() - prev.started < 120) return;
-    if (frameHasText(frame)) send(frame);
+    send(btn.closest?.('.surface-composer'), true);
   }
 
   function cancel(host, frame) {
