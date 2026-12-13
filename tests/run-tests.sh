@@ -523,7 +523,9 @@ assert not dest.exists() and not list(root.glob("limits-out.tmp.*"))
 import os
 write = os.write
 with patch.object(sys, "argv", argv), patch.object(os, "write", lambda fd, buf: write(fd, buf[:3])):
-    assert module["main"]() == 0
+    with patch.object(sys, "stdout", new_callable=io.StringIO) as output:
+        assert module["main"]() == 0
+    assert output.getvalue().strip() == str(dest)
     stage = root / "short-stage"
     module["_copy_tree_safe"](str(dest), str(stage), str(stage.resolve()), False)
 assert (stage / "plugin.json").read_bytes() == manifest
@@ -1898,7 +1900,7 @@ else
 fi
 
 if bash "$REPO_ROOT/tests/lifecycle-fixture.sh" "$REPO_ROOT" "$TMP_ROOT/lifecycle" > "$TMP_ROOT/lifecycle.log" 2>&1; then
-  ok "lifecycle: failed setup recovery, legacy update, offline rollback, and repeat uninstall"
+  ok "lifecycle: failed setup recovery, legacy update, guardrail drift repair on update, offline and reverse rollback, and repeat uninstall"
 else
   cat "$TMP_ROOT/lifecycle.log"
   fail "lifecycle regression"
