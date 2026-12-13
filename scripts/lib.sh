@@ -540,7 +540,7 @@ activate_systemd_unit() {
 
 probe_cdp_runtime() {
   python3 - "$AGY_ANTIGRAVITY_CFG_UPPER" "$AGY_ANTIGRAVITY_CFG_LOWER" <<'PY'
-import json, os, re, shutil, subprocess, sys, urllib.request
+import http.client, json, os, re, shutil, subprocess, sys, urllib.request
 
 cfg_dirs = [os.path.realpath(p) for p in sys.argv[1:]]
 port_file = None
@@ -567,16 +567,21 @@ if not port_file:
     print(json.dumps(result))
     sys.exit(0)
 
-with open(port_file, "r", encoding="utf-8", errors="replace") as f:
-    lines = [ln.strip() for ln in f if ln.strip()]
-
-if not lines or not lines[0].isdigit():
+try:
+    with open(port_file, "rb") as f:
+        lines = f.read(4096).decode("utf-8", errors="replace").splitlines()
+    token = lines[0].strip() if lines else ""
+    if not re.fullmatch(r"[0-9]+", token):
+        raise ValueError
+    port = int(token)
+    if not 1 <= port <= 65535:
+        raise ValueError
+except (OSError, ValueError):
     result["status"] = "invalid_port_file"
     print(json.dumps(result))
     sys.exit(0)
 
-port = int(lines[0])
-ws_path = lines[1] if len(lines) > 1 else ""
+ws_path = lines[1].strip() if len(lines) > 1 else ""
 result["port"] = port
 result["ws_path"] = ws_path
 
@@ -603,28 +608,40 @@ def decode_ipv6(hex_ip: str) -> str:
 listen_inodes = set()
 addrs = []
 for proc_net, is_v6 in (("/proc/net/tcp", False), ("/proc/net/tcp6", True)):
-    if not os.path.isfile(proc_net):
+    try:
+        with open(proc_net, "r", encoding="utf-8") as f:
+            next(f, None)
+            for ln in f:
+                cols = ln.split()
+                if len(cols) < 10 or cols[3] != "0A":
+                    continue
+                local_addr = cols[1]
+                if ":" not in local_addr:
+                    continue
+                ip_hex, port_hex = local_addr.split(":", 1)
+                if len(ip_hex) != (32 if is_v6 else 8):
+                    continue
+                try:
+                    if int(port_hex, 16) != port:
+                        continue
+                    ip_str = decode_ipv6(ip_hex) if is_v6 else decode_ipv4(ip_hex)
+                except ValueError:
+                    continue
+                addrs.append(ip_str)
+                listen_inodes.add(cols[9])
+    except (OSError, ValueError):
         continue
-    with open(proc_net, "r", encoding="utf-8") as f:
-        next(f, None)
-        for ln in f:
-            cols = ln.split()
-            if len(cols) < 10:
-                continue
-            local_addr, state, inode = cols[1], cols[3], cols[9]
-            if state != "0A":  # TCP_LISTEN
-                continue
-            ip_hex, port_hex = local_addr.split(":")
-            if int(port_hex, 16) != port:
-                continue
-            ip_str = decode_ipv6(ip_hex) if is_v6 else decode_ipv4(ip_hex)
-            addrs.append(ip_str)
-            listen_inodes.add(inode)
 
 # Fallback / enrichment via ss if available
 ss_cmd = shutil.which("ss")
 if not addrs and ss_cmd:
-    out = subprocess.run([ss_cmd, "-H", "-ltnp"], capture_output=True, text=True, check=False).stdout
+    try:
+        out = subprocess.run(
+            [ss_cmd, "-H", "-ltnp"], capture_output=True, text=True,
+            errors="replace", check=False, timeout=3,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        out = ""
     for ln in out.splitlines():
         m = re.search(rf"(\S+):{port}\b", ln)
         if m:
@@ -638,7 +655,11 @@ for a in result["listen_addrs"]:
 # Check socket inode ownership against current user's Antigravity PIDs
 uid = os.getuid()
 if listen_inodes:
-    for entry in os.listdir("/proc"):
+    try:
+        entries = os.listdir("/proc")
+    except OSError:
+        entries = []
+    for entry in entries:
         if not entry.isdigit():
             continue
         pid = int(entry)
@@ -680,32 +701,46 @@ if not probe_hosts:
     probe_hosts.append("127.0.0.1")
 
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-for host in probe_hosts:
-    try:
-        with opener.open(f"http://{host}:{port}/json/version", timeout=2.0) as resp:
-            ver_data = json.loads(resp.read().decode("utf-8"))
-        result["endpoint_alive"] = True
-        ws_url = ver_data.get("webSocketDebuggerUrl", "")
-        if ws_path and ws_path in ws_url:
-            result["ws_match"] = True
-        elif not ws_path and ws_url:
-            result["ws_match"] = True
+MAX_HTTP_BYTES = 1024 * 1024
 
-        with opener.open(f"http://{host}:{port}/json/list", timeout=2.0) as resp:
-            targets = json.loads(resp.read().decode("utf-8"))
-        pages = [
-            t for t in targets
-            if t.get("type") == "page"
-            and not str(t.get("url", "")).startswith("devtools://")
-        ]
-        result["page_targets"] = len(pages)
-        result["status"] = "alive"
-        break
-    except Exception:
+def reject_constant(value):
+    raise ValueError(value)
+
+def read_json(url):
+    with opener.open(url, timeout=2.0) as resp:
+        body = resp.read(MAX_HTTP_BYTES + 1)
+    if len(body) > MAX_HTTP_BYTES:
+        raise ValueError("CDP response too large")
+    return json.loads(body.decode("utf-8"), parse_constant=reject_constant)
+
+result["status"] = "unreachable"
+for host in probe_hosts:
+    base = f"http://{host}:{port}/json"
+    try:
+        ver_data = read_json(f"{base}/version")
+        if not isinstance(ver_data, dict):
+            raise ValueError("Expected version object")
+        ws_url = ver_data.get("webSocketDebuggerUrl", "")
+        if not isinstance(ws_url, str):
+            raise ValueError("Expected WebSocket URL string")
+        targets = read_json(f"{base}/list")
+        if not isinstance(targets, list):
+            raise ValueError("Expected target list")
+    except (ValueError, RecursionError):
+        result["status"] = "invalid_response"
+        continue
+    except (OSError, http.client.HTTPException):
         continue
 
-if not result["endpoint_alive"]:
-    result["status"] = "unreachable"
+    result["page_targets"] = sum(
+        1 for t in targets
+        if isinstance(t, dict) and t.get("type") == "page"
+        and not str(t.get("url", "")).startswith("devtools://")
+    )
+    result["ws_match"] = bool(ws_url) and ws_path in ws_url
+    result["endpoint_alive"] = True
+    result["status"] = "alive"
+    break
 
 print(json.dumps(result))
 PY

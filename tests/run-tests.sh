@@ -571,6 +571,138 @@ fi
 printf '\n=== 5. lib.sh & Dry-Run ===\n'
 source "$REPO_ROOT/scripts/lib.sh"
 init_paths
+test_cdp_probe() (
+  local mode="$1" expected="$2" pid="" actual
+  local dir="$TMP_ROOT/cdp-$mode"
+  local AGY_ANTIGRAVITY_CFG_UPPER="$dir/upper" AGY_ANTIGRAVITY_CFG_LOWER="$dir/lower"
+  mkdir -p "$dir/upper" "$dir/lower" || return 1
+  local port_file="$dir/lower/DevToolsActivePort"
+  if [[ "$mode" =~ ^[0-9]+$ ]]; then
+    printf '%s\n' "$mode" > "$port_file"
+  else
+    cat > "$dir/server.py" <<'PY'
+import sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+mode, filename = sys.argv[1:3]
+path = Path(filename)
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        if self.path == "/json/version":
+            body = b'{"webSocketDebuggerUrl":"ws://127.0.0.1/devtools/browser/test"}'
+            if mode == "oversized":
+                body += b" " * (1024 * 1024)
+            elif mode == "bad-url":
+                body = b'{"webSocketDebuggerUrl":null}'
+        elif self.path == "/json/list":
+            if mode == "http-error":
+                self.send_error(503)
+                return
+            body = {
+                "malformed": b"[",
+                "non-list": b"{}",
+                "nonfinite": b"[NaN]",
+            }.get(mode, b'''[null, {"type":"page","url":"devtools://inspect"},
+                            {"type":"worker"}, {"type":"page","url":"https://example.test"}]''')
+        else:
+            self.send_error(404)
+            return
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+if len(sys.argv) == 3:
+    try:
+        server = HTTPServer(("127.0.0.1", 0), Handler)
+    except PermissionError:
+        path.with_suffix(".restricted").touch()
+        sys.exit()
+    with server:
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(f"{server.server_port}\n/devtools/browser/test\n")
+        tmp.replace(path)
+        server.serve_forever()
+else:
+    # When TCP is forbidden, run the same handler against in-memory streams.
+    import io, urllib.error
+    from unittest.mock import patch
+    from urllib.parse import urlsplit
+
+    def respond(opener, url, timeout):
+        handler = Handler.__new__(Handler)
+        handler.path = urlsplit(url).path
+        handler.wfile = io.BytesIO()
+        def check_status(code, message=None):
+            if code != 200:
+                raise urllib.error.HTTPError(url, code, message, {}, None)
+        handler.send_response = check_status
+        handler.send_header = lambda *args: None
+        handler.end_headers = lambda: None
+        handler.do_GET()
+        handler.wfile.seek(0)
+        return handler.wfile
+
+    def open_fixture(name, *args, **kwargs):
+        if name == "/proc/net/tcp":
+            return io.StringIO("header\n0: 0100007F:3039 0 0A 0 0 0 0 0 123\n")
+        if name == "/proc/net/tcp6":
+            return io.StringIO()
+        return real_open(name, *args, **kwargs)
+
+    real_open = open
+    sys.argv = sys.argv[3:]
+    with patch("builtins.open", open_fixture), patch("urllib.request.OpenerDirector.open", respond):
+        exec(sys.stdin.read(), {"__name__": "__main__"})
+PY
+    python3 "$dir/server.py" "$mode" "$port_file" &
+    pid=$!
+    trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
+    for ((i=0; i<250; i++)); do
+      [[ -f "$port_file" || -f "$port_file.restricted" ]] && break
+      sleep 0.02
+    done
+    if [[ -f "$port_file.restricted" ]]; then
+      printf '12345\n/devtools/browser/test\n' > "$port_file"
+      python3() { command python3 "$dir/server.py" "$mode" "$port_file" "$@"; }
+    fi
+    [[ -f "$port_file" ]] || return 1
+  fi
+
+  actual=$(probe_cdp_runtime) || return 1
+  command python3 - "$expected" "$actual" <<'PY'
+import json, sys
+expected, raw = sys.argv[1:]
+data = json.loads(raw)
+alive = expected == "alive"
+assert data["status"] == expected, data
+assert data["endpoint_alive"] is alive, data
+assert data["ws_match"] is alive, data
+assert data["page_targets"] == int(alive), data
+assert data["insecure_bind"] is False, data
+if expected == "invalid_port_file":
+    assert data["port"] is None, data
+PY
+)
+
+for mode in 99999 0 valid malformed non-list nonfinite bad-url oversized http-error; do
+  case "$mode" in
+    99999|0) expected=invalid_port_file ;;
+    valid) expected=alive ;;
+    http-error) expected=unreachable ;;
+    *) expected=invalid_response ;;
+  esac
+  if test_cdp_probe "$mode" "$expected"; then
+    ok "probe_cdp_runtime: $mode -> $expected"
+  else
+    fail "probe_cdp_runtime: $mode -> $expected"
+  fi
+done
 
 for invalid in '{bad' '[]' '{"value":NaN}'; do
   printf '%s\n' "$invalid" > "$TMP_ROOT/state.json"

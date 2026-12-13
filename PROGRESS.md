@@ -56,7 +56,7 @@ NEW_FEATURES_CREATED: 4/4
 
 ## Round 9 — Gia cố Edge-Case CDP/Lifecycle, Tối ưu `docs/preview.html` & Mở rộng Regression Tests
 - [x] DONE **R9.1**: Polish `docs/preview.html` sandbox lifecycle (cleanly cancel pending long-press/done timers across preset/minimal/reduced-motion switches, pause telemetry when hidden, add `400 px` width option for narrow-pane testing) + verify in `tests/run-tests.sh`
-- [ ] **R9.2**: Harden `probe_cdp_runtime()` in `scripts/lib.sh` (defensive `/proc/net/tcp` & bounded HTTP `/json/version` + `/json/list` parsing, safe invalid-JSON handling) + isolated local loopback mock HTTP tests in `tests/run-tests.sh`
+- [x] DONE **R9.2**: Harden `probe_cdp_runtime()` in `scripts/lib.sh` (defensive `/proc/net/tcp` & bounded HTTP `/json/version` + `/json/list` parsing, safe invalid-JSON handling) + isolated local loopback mock HTTP tests in `tests/run-tests.sh`
 - [ ] **R9.3**: Expand `tests/lifecycle-fixture.sh` & `tests/run-tests.sh` coverage (reverse rollback `active -> previous -> active`, no-op update vs guardrail-drift update, clean residual stdout check in `extract-studio-zip.py` tests)
 
 ## Audit 3 (sau Vòng 9)
@@ -90,3 +90,4 @@ NEW_FEATURES_CREATED: 4/4
 - Completed **R8.2**: Optimized `scripts/liz-stage-rig.js` with zero-alloc single-pass `sync(frame)`, detached DOM subtree batching (1 live append per gesture instead of 15), and hoisted WAAPI/duration constants (`157 passed, 0 failed`, `bench-runtime.mjs --strict` 0 leaks).
 - Completed **R8.3**: Extended `init_preview_paths()` in `scripts/tx-helpers.sh`, hardened `setup.sh --dry-run` (zero-mutation even without `XDG_RUNTIME_DIR`), added read-only `--dry-run` preview & recovery hints to `uninstall.sh` + isolated zero-mutation tests (`156 passed, 0 failed`). Round 8 complete!
 - Completed **R9.1**: Polished `docs/preview.html` sandbox lifecycle (paused telemetry `MutationObserver`/rAF & cancelled active press when `document.hidden`, guarded async `done` microtask with monotonic `actionSeq`, added `400 px` narrow-pane width option) + static checks in `tests/run-tests.sh` (`156 passed, 0 failed`).
+- Completed **R9.2**: Hardened `probe_cdp_runtime()` in `scripts/lib.sh` (bounded 4 KiB `DevToolsActivePort` read + 1..65535 port validation, defensive `/proc/net/tcp*` & `ss` parsing, 1 MiB HTTP response cap, strict JSON schema validation, fixed partial-failure `endpoint_alive`/status state bug) + 9 isolated loopback HTTP tests (`165 passed, 0 failed`).
