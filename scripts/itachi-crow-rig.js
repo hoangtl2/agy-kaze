@@ -182,6 +182,39 @@ function mountItachiCrowRig(root = document) {
     cues.cancel(host, entry.composer);
   }
 
+  const makeSusanoo = reusableArtwork(() => {
+    const susanoo = span('itachi-susanoo', true);
+    for (const part of susanooParts) {
+      const layer = span('susanoo-' + part);
+      if (part === 'flames') {
+        for (let i = 0; i < 3; i++) {
+          layer.append(span('susanoo-wave'));
+        }
+      }
+      susanoo.append(layer);
+    }
+    return susanoo;
+  });
+
+  const makeBurst = reusableArtwork(() => {
+    const burst = span('itachi-bunshin', true);
+    for (const direction of bunshinDirs) {
+      const clone = span('bunshin-clone');
+      clone.dataset.flight = direction;
+      for (const part of bunshinParts) {
+        const layer = span(part);
+        clone.append(layer);
+      }
+      burst.append(clone);
+    }
+    for (let i = 0; i < 6; i++) {
+      const feather = span('bunshin-feather');
+      feather.dataset.plume = String(i);
+      burst.append(feather);
+    }
+    return burst;
+  });
+
   function playSusanoo(host, entry) {
     if (host.isConnected === false || !canAnimate()) return;
     const restarting = entry.rig.dataset.susanoo || entry.rig.dataset.cast || entry.susanoo;
@@ -195,20 +228,13 @@ function mountItachiCrowRig(root = document) {
       entry.composer.dataset.susanoo = '1';
       entry.susanooResonanceTimer = setTimeout(() => endSusanooResonance(entry), 1400);
     }
-    const susanoo = span('itachi-susanoo', true);
-    for (const part of susanooParts) {
-      const layer = span('susanoo-' + part);
-      if (part === 'flames') {
-        for (let i = 0; i < 3; i++) {
-          layer.append(span('susanoo-wave'));
-        }
-      }
-      susanoo.append(layer);
-    }
+    const susanoo = makeSusanoo();
     entry.susanoo = susanoo;
     host.append(susanoo);
     entry.susanooTimer = setTimeout(() => clearSusanoo(entry), 2250);
   }
+
+  const makeSurge = reusableArtwork(() => burningLayers('ash-surge'));
 
   function playBunshin(host, entry) {
     if (host.isConnected === false || !canAnimate()) return;
@@ -227,25 +253,11 @@ function mountItachiCrowRig(root = document) {
       for (const other of hosts.values()) {
         if (other.flame === entry.flame && other.surge) endSurge(other);
       }
-      entry.surge = burningLayers('ash-surge');
+      entry.surge = makeSurge();
       entry.flame.append(entry.surge);
       entry.surgeTimer = setTimeout(() => endSurge(entry), 2050);
     }
-    const burst = span('itachi-bunshin', true);
-    for (const direction of bunshinDirs) {
-      const clone = span('bunshin-clone');
-      clone.dataset.flight = direction;
-      for (const part of bunshinParts) {
-        const layer = span(part);
-        clone.append(layer);
-      }
-      burst.append(clone);
-    }
-    for (let i = 0; i < 6; i++) {
-      const feather = span('bunshin-feather');
-      feather.dataset.plume = String(i);
-      burst.append(feather);
-    }
+    const burst = makeBurst();
     entry.burst = burst;
     host.append(burst);
     entry.bunshinTimer = setTimeout(() => endBurst(entry), 1500);

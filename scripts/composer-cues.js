@@ -113,3 +113,16 @@ function mountComposerCues(root, motion, preset, busy, beforeSend) {
     }
   };
 }
+
+// Static, listener-free artwork only. Never take a live layer from another host.
+// Keep at most one weak reference per effect so GC can reclaim idle subtrees.
+function reusableArtwork(build) {
+  let ref;
+  return () => {
+    const node = ref?.deref();
+    if (node?.parentNode === null) return node;
+    const fresh = build();
+    if (!node && typeof WeakRef === 'function') ref = new WeakRef(fresh);
+    return fresh;
+  };
+}

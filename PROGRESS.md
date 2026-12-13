@@ -103,7 +103,7 @@ NEW_FEATURES_CREATED: 4/4
 
 ## Round 16 — Runtime CPU & memory
 - [x] DONE **R16.1**: Profile gestures and eliminate redundant cleanup.
-- [ ] **R16.2**: Measure and reduce transient node allocations with bounded reuse.
+- [x] DONE **R16.2**: Measure and reduce transient node allocations with bounded reuse.
 - [ ] **R16.3**: Reduce pose/timer and composer scheduling overhead.
 - [ ] **R16.4**: Reduce Linux HTTP target verification work without weakening socket checks.
 
@@ -169,3 +169,4 @@ NEW_FEATURES_CREATED: 4/4
 - Completed **A5.1**: Audit 5 verified 26 assets (478.97 KiB), 206,191 B inline (1-Liz 47.21 KiB, Itachi 154.15 KiB), no orphans, duplicates, errors or warnings. Peak DOM/timers 26/3 and 72/7, 200 two-frame cycles each, zero leaks and internal traversals. 10/10 guardrails unchanged, 58 transform/opacity keyframes, no forbidden CSS or Python caches. Updated Vietnamese README (195 passed, 0 failed, composer cues and git diff --check passed).
 - Completed **CDP.1**: Patched the shared Furina selector before Cargo builds. Verified the HTTP URL, title, WebSocket ID and port, and both listener owners via /proc. Offline release build passed in an isolated copy. The read-only filter matched exactly one live Antigravity page. No deployment or service restart. 196 passed, 0 failed, composer cues, strict inspector, strict benchmark and git diff --check passed.
 - Completed **R16.1**: Skip inactive gesture cleanup. Median of 5 VM runs, 1,000 holds: Liz 5.83 -> 4.54 ms, Itachi 7.95 -> 6.40 ms (196 passed, 0 failed, composer cues and diff checks passed).
+- Completed **R16.2**: Weakly reuse detached artwork, one slot per effect. Estimated V8 allocations over 3,000 synchronous cycles: 92.7 -> 73.2 MiB Liz, 144.8 -> 106.3 MiB Itachi. Post-GC heap within 8 KiB. Browser GC may reclaim between gestures (196 passed, 0 failed, composer cues and diff checks passed).

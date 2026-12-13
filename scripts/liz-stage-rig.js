@@ -28,6 +28,24 @@ function mountLizStageRig(root = document) {
     return el;
   }
 
+  function effect(name, first, second) {
+    return reusableArtwork(() => {
+      const show = layer(name);
+      layer(first, show);
+      layer(second, show);
+      if (name !== 'liz-glint') {
+        for (let i = 0; i < 12; i++) layer('liz-mote', show);
+      }
+      return show;
+    });
+  }
+
+  const artwork = {
+    glint: effect('liz-glint', 'liz-prism', 'liz-harmonic'),
+    encore: effect('liz-encore', 'liz-gold', 'liz-ruby'),
+    finale: effect('liz-finale', 'liz-crest', 'liz-arc')
+  };
+
   function stopPulse(frame) {
     pulses.get(frame)?.cancel();
     pulses.delete(frame);
@@ -145,21 +163,8 @@ function mountLizStageRig(root = document) {
         sync(frame);
         void cat.offsetWidth;
       }
-      const show = entry.show = layer('liz-' + name);
+      const show = entry.show = artwork[name]();
       entry.effect = cat.dataset.effect = name;
-      if (name === 'glint') {
-        layer('liz-prism', show);
-        layer('liz-harmonic', show);
-      } else {
-        if (name === 'finale') {
-          layer('liz-crest', show);
-          layer('liz-arc', show);
-        } else {
-          layer('liz-gold', show);
-          layer('liz-ruby', show);
-        }
-        for (let i = 0; i < 12; i++) layer('liz-mote', show);
-      }
       host.append(show);
       scheduleBlink();
       sync(frame);

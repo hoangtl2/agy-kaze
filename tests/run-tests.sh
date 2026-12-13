@@ -78,8 +78,8 @@ const root = {
     listeners.delete(type);
   }
 };
-const mount = vm.runInNewContext(require('node:fs').readFileSync(process.argv[2], 'utf8') +
-  '\nmountComposerCues', {
+const [mount, reusableArtwork] = vm.runInNewContext(require('node:fs').readFileSync(process.argv[2], 'utf8') +
+  '\n[mountComposerCues, reusableArtwork]', {
   document: {createElement() {
     const node = {setAttribute() {}, remove() { nodes.delete(node); }};
     nodes.add(node);
@@ -88,6 +88,12 @@ const mount = vm.runInNewContext(require('node:fs').readFileSync(process.argv[2]
   setTimeout(fn) { timers.add(fn); return fn; },
   clearTimeout(fn) { timers.delete(fn); }
 });
+const artwork = reusableArtwork(() => ({parentNode:null}));
+const firstLayer = artwork();
+firstLayer.parentNode = root;
+assert.notEqual(artwork(), firstLayer, 'a second host gets its own live layer');
+firstLayer.parentNode = null;
+assert.equal(artwork(), firstLayer, 'detached artwork can be replayed');
 const cues = mount(root, {matches:true}, 'liz', () => false);
 function composer(selector) {
   const frame = {dataset:{}, append() {}, querySelectorAll:() => [field]};
