@@ -617,14 +617,6 @@ grep -q 'WorkingDirectory=/tmp/dir with %% and \$path' "$TMP_ROOT/test.service" 
   && grep -q 'ExecStart="/tmp/dir with %% and \$\$path/target/release/agy-theme-daemon"' "$TMP_ROOT/test.service" \
   && ok "render_systemd_unit: escapes % and \$ properly" || fail "render_systemd_unit: escaping"
 
-# setup.sh --dry-run creates zero files in AGY_DATA_DIR
-"$REPO_ROOT/setup.sh" --dry-run >/dev/null
-if [ ! -e "$AGY_DATA_DIR" ] && [ ! -e "$AGY_LOCK_FILE" ]; then
-  ok "setup.sh --dry-run: leaves isolated XDG paths untouched"
-else
-  fail "setup.sh --dry-run: unexpectedly created files"
-fi
-
 # Separate installation so these checks cannot affect the lifecycle fixture.
 test_transactions() (
   local root="$TMP_ROOT/transactions"
@@ -635,17 +627,6 @@ test_transactions() (
   printf '#!/bin/sh\ntouch "$HOME/systemctl-called"\nexit 1\n' > "$root/bin/systemctl"
   chmod +x "$root/bin/systemctl"
   source "$REPO_ROOT/scripts/tx-helpers.sh"
-  init_paths
-  local f="$AGY_FURINA_RELEASES" s="$AGY_STUDIO_RELEASES" tx="$AGY_TX_BACKUPS_DIR"
-  mkdir -p "$f"/{a,b,c,d,live,old} "$s"/{active,previous,old} "$tx"/{old,new,newer,.hidden}
-  ln -s releases/live "$AGY_FURINA_CURRENT"
-  ln -s old "$tx/link"
-  touch "$tx/file"
-  touch -d @100 "$tx/old"
-  touch -d @200 "$tx/new"
-  touch -d @300 "$tx/newer"
-  mkdir -p "$AGY_PLUGIN_DIR.agy-old" "$AGY_PLUGIN_ROOT/.agy-stage-test"
-
   fingerprint() {
     (cd "$root" && {
       find . -printf '%p %y %m %i %T@ %C@ %l\n' | LC_ALL=C sort
@@ -656,8 +637,10 @@ test_transactions() (
   preview() {
     local expected="$1" script="$2" before output rc=0 pattern
     shift 2
+    local -a args=()
+    if [ "${1:-}" = --purge ]; then args+=(--purge); shift; fi
     before="$(fingerprint)"
-    output="$("$REPO_ROOT/$script" --dry-run --yes 2>&1)" || rc=$?
+    output="$("$REPO_ROOT/$script" --dry-run "${args[@]}" </dev/null 2>&1)" || rc=$?
     if [ "$rc" != "$expected" ] || [ "$before" != "$(fingerprint)" ]; then
       printf 'Preview failed or mutated files (%s, rc=%s): %s\n' "$script" "$rc" "$output" >&2
       return 1
@@ -666,6 +649,65 @@ test_transactions() (
       grep -Fq -- "$pattern" <<<"$output" || { echo "Missing $pattern in $output" >&2; return 1; }
     done
   }
+
+  # Trap fallback runtime resolution before it can create anything in /tmp.
+  unset XDG_RUNTIME_DIR
+  printf '#!/bin/sh\ntouch "$HOME/id-called"\nexit 1\n' > "$root/bin/id"
+  chmod +x "$root/bin/id"
+  mkdir -p "$XDG_DATA_HOME"
+  preview 0 setup.sh "Release ID" "Desktop launcher: missing" "Skip desktop" || return 1
+  preview 0 uninstall.sh "Không có bản cài" || return 1
+  ok "setup and uninstall: empty XDG paths untouched without XDG_RUNTIME_DIR"
+
+  export XDG_RUNTIME_DIR="$root/runtime"
+  rm "$root/bin/id"
+  # Exercise the installed and residual cases in their own XDG tree.
+  (
+    export XDG_DATA_HOME="$root/installed" HOME="$root/installed-home" XDG_CONFIG_HOME="$root/installed-config"
+    init_preview_paths
+    mkdir -p "$AGY_BASELINE_DIR/plugin" "$AGY_PLUGIN_DIR/scripts/ops" "$AGY_PERSIST_DATA" \
+      "$AGY_UNIT_DIR" "$(dirname "$AGY_DESKTOP_FILE")" "$(dirname "$AGY_STUDIO_CONFIG")"
+    echo original > "$AGY_BASELINE_DIR/$AGY_UNIT_NAME"
+    echo managed > "$AGY_UNIT_PATH"
+    echo personal > "$AGY_PLUGIN_DIR/scripts/ops/custom"
+    echo '{}' > "$AGY_HOST_CONFIG"
+    echo '{}' > "$AGY_STUDIO_CONFIG"
+    echo '{}' > "$AGY_PERSIST_DATA/theme_config.json"
+    printf '[Desktop Entry]\nType=Application\nExec=antigravity %%U\n' > "$AGY_BASELINE_DIR/antigravity.desktop.orig"
+    printf '[Desktop Entry]\nType=Application\nExec=antigravity --remote-debugging-port=9222 %%U\n' > "$AGY_DESKTOP_FILE"
+    echo '{"serviceBefore":{"exists":true,"enabled":true},"hostPluginBefore":"unset","desktopHadFlag":false}' > "$AGY_BASELINE_DIR/manifest.json"
+    jq -n --arg hash "$(sha256_file "$AGY_DESKTOP_FILE")" \
+      '{active:{releaseId:"A",appliedDesktopHash:$hash},ownership:{unit:true,plugin:true,desktop:true},pending:null}' > "$AGY_STATE_FILE"
+    preview 0 setup.sh "Desktop launcher: present" "Active release: A" "./update.sh" || exit 1
+    preview 0 uninstall.sh "Khôi phục systemd unit" "enabled=true" "Khôi phục plugin" \
+      "Bảo lưu scripts/ops" "hostPluginBefore=unset" "restore: backup" "Giữ dữ liệu cá nhân" "$AGY_PERSIST_DATA" || exit 1
+    preview 0 uninstall.sh --purge "Khôi phục systemd unit" "Khôi phục plugin" "Không bảo lưu scripts/ops" \
+      "restore: backup" "  - $AGY_DATA_DIR" "  - ${AGY_STUDIO_CONFIG%/*}" || exit 1
+    rm "$AGY_BASELINE_DIR/$AGY_UNIT_NAME"
+    rmdir "$AGY_BASELINE_DIR/plugin"
+    preview 0 uninstall.sh "gỡ systemd unit" "Gỡ plugin" || exit 1
+    printf 'invalid desktop' > "$AGY_DESKTOP_FILE"
+    preview 1 uninstall.sh "Không thể khôi phục desktop" || exit 1
+    rm "$AGY_BASELINE_DIR/manifest.json"
+    preview 1 uninstall.sh "Thiếu baseline" "Gợi ý" || exit 1
+    echo '{}' > "$AGY_BASELINE_DIR/manifest.json"
+    echo '{"pending":{"txId":"interrupted"}}' > "$AGY_STATE_FILE"
+    preview 1 uninstall.sh "pending" "Gợi ý: ./rollback.sh" || exit 1
+    rm "$AGY_STATE_FILE"
+    preview 0 uninstall.sh --purge "  - $AGY_DATA_DIR" || exit 1
+  ) || return 1
+  ok "uninstall: restore, removal, purge and pending recovery previews are read-only"
+
+  init_paths
+  local f="$AGY_FURINA_RELEASES" s="$AGY_STUDIO_RELEASES" tx="$AGY_TX_BACKUPS_DIR"
+  mkdir -p "$f"/{a,b,c,d,live,old} "$s"/{active,previous,old} "$tx"/{old,new,newer,.hidden}
+  ln -s releases/live "$AGY_FURINA_CURRENT"
+  ln -s old "$tx/link"
+  touch "$tx/file"
+  touch -d @100 "$tx/old"
+  touch -d @200 "$tx/new"
+  touch -d @300 "$tx/newer"
+  mkdir -p "$AGY_PLUGIN_DIR.agy-old" "$AGY_PLUGIN_ROOT/.agy-stage-test"
 
   preview 0 rollback.sh "Chưa cài đặt" || return 1
   preview 1 update.sh "./setup.sh" || return 1

@@ -439,15 +439,29 @@ capture_tx_snapshot() {
 # init_paths may create a fallback runtime directory. Previews need no lock.
 init_preview_paths() {
   export PYTHONDONTWRITEBYTECODE=1
-  local data home_real
-  data="$(_validate_abs_clean_path XDG_DATA_HOME "${XDG_DATA_HOME:-$HOME/.local/share}")"
-  home_real="$(realpath -m "$HOME")"
-  AGY_DATA_DIR="$data/agy-kaze"
+  AGY_XDG_DATA="$(_validate_abs_clean_path XDG_DATA_HOME "${XDG_DATA_HOME:-$HOME/.local/share}")"
+  AGY_XDG_CONFIG="$(_validate_abs_clean_path XDG_CONFIG_HOME "${XDG_CONFIG_HOME:-$HOME/.config}")"
+  AGY_DATA_DIR="$AGY_XDG_DATA/agy-kaze"
   AGY_STATE_FILE="$AGY_DATA_DIR/state.json"
-  AGY_FURINA_RELEASES="$AGY_DATA_DIR/furina/releases"
-  AGY_TX_BACKUPS_DIR="$AGY_DATA_DIR/backups/tx"
-  AGY_PLUGIN_DIR="$home_real/.gemini/config/plugins/agy-claude-studio"
+  AGY_STAGING_ROOT="$AGY_DATA_DIR/staging"
+  AGY_FURINA_DIR="$AGY_DATA_DIR/furina"
+  AGY_FURINA_RELEASES="$AGY_FURINA_DIR/releases"
+  AGY_PERSIST_DATA="$AGY_DATA_DIR/data"
+  AGY_BACKUPS_DIR="$AGY_DATA_DIR/backups"
+  AGY_BASELINE_DIR="$AGY_BACKUPS_DIR/baseline"
+  AGY_TX_BACKUPS_DIR="$AGY_BACKUPS_DIR/tx"
+
+  AGY_UNIT_NAME="antigravity-custom-theme.service"
+  AGY_UNIT_DIR="$AGY_XDG_CONFIG/systemd/user"
+  AGY_UNIT_PATH="$AGY_UNIT_DIR/$AGY_UNIT_NAME"
+  AGY_DESKTOP_FILE="$AGY_XDG_DATA/applications/antigravity.desktop"
+
+  local home_real
+  home_real="$(realpath -m "$HOME")"
+  AGY_PLUGIN_ROOT="$home_real/.gemini/config/plugins"
+  AGY_PLUGIN_DIR="$AGY_PLUGIN_ROOT/agy-claude-studio"
   AGY_STUDIO_CONFIG="$home_real/.gemini/antigravity/plugin_data/agy-claude-studio/config.json"
+  AGY_HOST_CONFIG="$home_real/.gemini/config/config.json"
 }
 
 run_gc_cleanup() {

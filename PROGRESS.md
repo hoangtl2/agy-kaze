@@ -52,7 +52,15 @@ NEW_FEATURES_CREATED: 4/4
 ## Round 8 — Tối ưu cấp phát DOM/RAM Runtime & Gia cố `setup.sh` / `uninstall.sh`
 - [x] DONE **R8.1**: Optimize `scripts/itachi-crow-rig.js` hot paths (zero-alloc `for..of` over `hosts.values()` instead of `[...hosts.values()]`, batch `burningLayers`/`bunshin`/`susanoo` subtree assembly before single DOM insertion) + verify via `bench-runtime.mjs --strict` & `tests/run-tests.sh`
 - [x] DONE **R8.2**: Optimize `scripts/liz-stage-rig.js` hot paths (single-pass `sync(frame)` with zero array allocation, assemble `glint`/`encore`/`finale` children into detached `show` root before appending once to `host`) + verify via `bench-runtime.mjs --strict` & `tests/run-tests.sh`
-- [ ] **R8.3**: Harden `setup.sh --dry-run` (strictly zero-mutation via `init_preview_paths` + actionable preflight summary) and add read-only `--dry-run` support + recovery hints to `uninstall.sh` + isolated unit tests in `tests/run-tests.sh`
+- [x] DONE **R8.3**: Harden `setup.sh --dry-run` (strictly zero-mutation via `init_preview_paths` + actionable preflight summary) and add read-only `--dry-run` support + recovery hints to `uninstall.sh` + isolated unit tests in `tests/run-tests.sh`
+
+## Round 9 — Gia cố Edge-Case CDP/Lifecycle, Tối ưu `docs/preview.html` & Mở rộng Regression Tests
+- [ ] **R9.1**: Polish `docs/preview.html` sandbox lifecycle (cleanly cancel pending long-press/done timers across preset/minimal/reduced-motion switches, pause telemetry when hidden, add `400 px` width option for narrow-pane testing) + verify in `tests/run-tests.sh`
+- [ ] **R9.2**: Harden `probe_cdp_runtime()` in `scripts/lib.sh` (defensive `/proc/net/tcp` & bounded HTTP `/json/version` + `/json/list` parsing, safe invalid-JSON handling) + isolated local loopback mock HTTP tests in `tests/run-tests.sh`
+- [ ] **R9.3**: Expand `tests/lifecycle-fixture.sh` & `tests/run-tests.sh` coverage (reverse rollback `active -> previous -> active`, no-op update vs guardrail-drift update, clean residual stdout check in `extract-studio-zip.py` tests)
+
+## Audit 3 (sau Vòng 9)
+- [ ] **A3.1**: Comprehensive Audit 3 (`inspect-presets.py --strict`, `bench-runtime.mjs --strict`, 10/10 guardrails, CSS guardrails, zero-leak, dead code/debug output cleanup, `README.md` update)
 
 ---
 
@@ -80,3 +88,4 @@ NEW_FEATURES_CREATED: 4/4
 - Completed **R7.3**: Refined GPU-only micro-interactions (`:active` press feedback, reduced-motion-safe Liz hover lift, Itachi crow-eye hover glint), keyboard `:focus-visible` on `pre`/`.md-table-scroll`, and layout/style containment on `.itachi-mangekyo`/`.itachi-susanoo` (`157 passed, 0 failed`). Round 7 complete!
 - Completed **R8.1**: Eliminated hot-path array spreads & hoisted constant collections/regex in `scripts/itachi-crow-rig.js`, guarded redundant `flame.dataset.flame` writes (`157 passed, 0 failed`, `bench-runtime.mjs --strict` 0 leaks).
 - Completed **R8.2**: Optimized `scripts/liz-stage-rig.js` with zero-alloc single-pass `sync(frame)`, detached DOM subtree batching (1 live append per gesture instead of 15), and hoisted WAAPI/duration constants (`157 passed, 0 failed`, `bench-runtime.mjs --strict` 0 leaks).
+- Completed **R8.3**: Extended `init_preview_paths()` in `scripts/tx-helpers.sh`, hardened `setup.sh --dry-run` (zero-mutation even without `XDG_RUNTIME_DIR`), added read-only `--dry-run` preview & recovery hints to `uninstall.sh` + isolated zero-mutation tests (`156 passed, 0 failed`). Round 8 complete!
