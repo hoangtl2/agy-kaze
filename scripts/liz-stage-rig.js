@@ -32,11 +32,13 @@ function mountLizStageRig(root = document) {
     pulses.delete(frame);
   }
 
-  function input({target}) {
+  function input(event) {
+    const target = event.target?.nodeType === 3 ? event.target.parentElement : event.target;
     if (!canAnimate() || typeof target?.matches !== 'function' ||
         !(target.isContentEditable || target.matches('textarea'))) return;
     const frame = target.closest('.surface-composer');
-    if (typeof frame?.animate !== 'function' || frame.dataset.send || frame.dataset.encore || frame.dataset.finale) return;
+    if (frame?.isConnected === false || typeof frame?.animate !== 'function' ||
+        frame.dataset.send || frame.dataset.encore || frame.dataset.finale) return;
     stopPulse(frame);
     const pulse = frame.animate(pulseKeyframes, pulseOptions);
     pulses.set(frame, pulse);
@@ -79,7 +81,7 @@ function mountLizStageRig(root = document) {
   function attach(host) {
     const frame = host.closest('.surface-composer');
     if (!frame || hosts.has(host)) return;
-    if (!stages.has(frame)) stages.set(frame, layer('stage', frame));
+    if (stages.get(frame)?.parentNode !== frame) stages.set(frame, layer('stage', frame));
     const hit = layer('cat-hit');
     const cat = layer('cat');
     const body = layer('body', cat);
@@ -88,7 +90,7 @@ function mountLizStageRig(root = document) {
     host.append(hit, cat);
     let blink, charge, hold, end, ring, show, start;
     let suppress = false;
-    const entry = {frame, cat, hit, refresh, destroy};
+    const entry = {frame, cat, hit, refresh, destroy, blur};
     hosts.set(host, entry);
 
     function scheduleBlink() {
@@ -110,6 +112,12 @@ function mountLizStageRig(root = document) {
       delete cat.dataset.charge;
     }
 
+    function blur() {
+      if (!start) return;
+      cancelPress();
+      scheduleBlink();
+    }
+
     function clearShow() {
       clearTimeout(end);
       show?.remove();
@@ -118,8 +126,11 @@ function mountLizStageRig(root = document) {
       delete cat.dataset.effect;
     }
 
+    const detached = () => host.isConnected === false || frame.isConnected === false;
+
     function play(name) {
       cancelPress();
+      if (detached()) return;
       if (name !== 'glint') cues.cancel(host, frame);
       const replay = entry.effect === name;
       clearShow();
@@ -127,7 +138,6 @@ function mountLizStageRig(root = document) {
         // Commit the neutral pose and rim before restarting their CSS animations.
         sync(frame);
         void cat.offsetWidth;
-        if (name !== 'glint') void frame.offsetWidth;
       }
       show = layer(name);
       entry.effect = cat.dataset.effect = name;
@@ -175,10 +185,12 @@ function mountLizStageRig(root = document) {
         start = event;
         scheduleBlink();
         charge = setTimeout(() => {
+          if (detached()) return cancelPress();
           ring = layer('charge', host);
           cat.dataset.charge = '1';
         }, 110);
         hold = setTimeout(() => {
+          if (detached()) return cancelPress();
           suppress = true;
           play('finale');
         }, 450);
@@ -212,7 +224,7 @@ function mountLizStageRig(root = document) {
         cancelPress();
         clearShow();
       }
-      cat.dataset.pose = nextPose;
+      if (cat.dataset.pose !== nextPose) cat.dataset.pose = nextPose;
       cues.pose(host, frame, prevPose, nextPose);
       sync(frame);
       scheduleBlink();
@@ -247,24 +259,40 @@ function mountLizStageRig(root = document) {
     for (const entry of hosts.values()) entry.refresh(true);
   }
 
+  function cancelPresses() {
+    for (const entry of hosts.values()) entry.blur();
+  }
+
+  const managedRoot = /^liz-(?:cat|cat-hit|stage)(?:\s|$)/;
+  function isInternal(node) {
+    return typeof node.className === 'string' && node.className.startsWith('liz-');
+  }
+
+  function needsReconciliation(record) {
+    if (record.type !== 'childList') return false;
+    // Some observer shims report moves with additions alone.
+    for (const node of record.removedNodes ?? record.addedNodes) {
+      if (!isInternal(node) || (record.removedNodes && managedRoot.test(node.className))) return true;
+    }
+    return false;
+  }
+
   const observer = new MutationObserver(records => {
-    for (const record of records) {
-      if (record.type !== 'childList') continue;
+    if (records.some(needsReconciliation)) {
       for (const [host, entry] of hosts) {
-        if (!root.contains(host) || host.closest('.surface-composer') !== entry.frame ||
+        const contained = root.contains(host);
+        if (!contained || stages.get(entry.frame)?.parentNode !== entry.frame ||
+            host.closest('.surface-composer') !== entry.frame ||
             entry.cat.parentNode !== host || entry.hit.parentNode !== host) {
           entry.destroy();
-          if (root.contains(host)) attach(host);
+          if (contained) attach(host);
         }
       }
-      break;
     }
     for (const record of records) {
       if (record.type === 'attributes') hosts.get(record.target)?.refresh();
       else for (const node of record.addedNodes) {
-        if (node.nodeType !== 1 ||
-            (typeof node.className === 'string' && node.className.startsWith('liz-')) ||
-            !root.contains(node)) continue;
+        if (node.nodeType !== 1 || isInternal(node) || !root.contains(node)) continue;
         if (node.matches('.ag-cs-crab')) attach(node);
         else if (node.childElementCount) node.querySelectorAll('.ag-cs-crab').forEach(attach);
       }
@@ -274,12 +302,14 @@ function mountLizStageRig(root = document) {
   observer.observe(root, {subtree:true, childList:true, attributes:true, attributeFilter:['data-animation']});
   motion.addEventListener('change', refreshMotion);
   doc?.addEventListener?.('visibilitychange', refreshVisibility);
-  root.addEventListener('input', input, true);
+  doc?.defaultView?.addEventListener?.('blur', cancelPresses);
+  root.addEventListener('input', input, {capture: true, passive: true});
   return () => {
     observer.disconnect();
     cues.destroy();
     motion.removeEventListener('change', refreshMotion);
     doc?.removeEventListener?.('visibilitychange', refreshVisibility);
+    doc?.defaultView?.removeEventListener?.('blur', cancelPresses);
     root.removeEventListener('input', input, true);
     for (const entry of hosts.values()) entry.destroy();
     for (const frame of pulses.keys()) stopPulse(frame);

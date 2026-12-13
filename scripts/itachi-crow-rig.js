@@ -49,7 +49,7 @@ function mountItachiCrowRig(root = document) {
     entry.state = state;
     cues.pose(host, entry.composer, prevPose, state);
     syncFlame(entry.flame);
-    entry.rig.dataset.pose = state;
+    if (entry.rig.dataset.pose !== state) entry.rig.dataset.pose = state;
     delete entry.rig.dataset.beat;
     if (!canAnimate()) return;
 
@@ -172,7 +172,7 @@ function mountItachiCrowRig(root = document) {
   }
 
   function playSusanoo(host, entry) {
-    if (!canAnimate()) return;
+    if (host.isConnected === false || !canAnimate()) return;
     const restarting = entry.rig.dataset.susanoo || entry.rig.dataset.cast || entry.susanoo;
     resetCast(host, entry);
     // Commit cleared pose before triggering Susanoo keyframes.
@@ -205,7 +205,7 @@ function mountItachiCrowRig(root = document) {
   }
 
   function playBunshin(host, entry) {
-    if (!canAnimate()) return;
+    if (host.isConnected === false || !canAnimate()) return;
     const restarting = entry.rig.dataset.bunshin || entry.rig.dataset.cast || entry.burst;
     resetCast(host, entry);
     // Commit the old pose and ripple before restarting their keyframes.
@@ -298,6 +298,7 @@ function mountItachiCrowRig(root = document) {
       }
       entry.chargeDelayTimer = setTimeout(() => {
         if (!entry.holding) return;
+        if (host.isConnected === false) return cancelCharge(entry);
         entry.rig.dataset.charge = '1';
         const ring = document.createElement('span');
         ring.className = 'itachi-charge';
@@ -307,6 +308,7 @@ function mountItachiCrowRig(root = document) {
       }, 110);
       entry.holdTimer = setTimeout(() => {
         if (!entry.holding) return;
+        if (host.isConnected === false) return cancelCharge(entry);
         cancelCharge(entry);
         holdSuppressed = true;
         lastClick = -Infinity;
@@ -405,22 +407,41 @@ function mountItachiCrowRig(root = document) {
 
   function discover(node) {
     if (node.nodeType !== 1) return;
-    if (typeof node.className === 'string' && internalClassRe.test(node.className)) return;
+    if (isInternal(node)) return;
     if (!root.contains(node) || node.closest('.itachi-crow')) return;
     if (node.matches(selector)) attach(node);
     else if (node.childElementCount) node.querySelectorAll(selector).forEach(attach);
   }
 
+  function cancelPresses() {
+    for (const entry of hosts.values()) if (entry.holding) cancelCharge(entry);
+  }
+
+  const managedRoot = /^itachi-(?:crow|crow-hit|mangekyo|amaterasu)(?:\s|$)/;
+  function isInternal(node) {
+    return typeof node.className === 'string' && internalClassRe.test(node.className);
+  }
+
+  function needsReconciliation(record) {
+    if (record.type !== 'childList') return false;
+    // Some observer shims report moves with additions alone.
+    for (const node of record.removedNodes ?? record.addedNodes) {
+      if (!isInternal(node) || (record.removedNodes && managedRoot.test(node.className))) return true;
+    }
+    return false;
+  }
+
   const observer = new MutationObserver(records => {
-    for (const record of records) {
-      if (record.type !== 'childList') continue;
+    if (records.some(needsReconciliation)) {
       for (const [host, entry] of hosts) {
-        if (!root.contains(host) || entry.rig.parentNode !== host || host.closest('.surface-composer') !== entry.composer) {
+        const contained = root.contains(host);
+        if (!contained || entry.rig.parentNode !== host || entry.hit.parentNode !== host ||
+            entry.mangekyo.parentNode !== host || (entry.flame && entry.flame.parentNode !== entry.composer) ||
+            host.closest('.surface-composer') !== entry.composer) {
           detach(host, entry);
-          if (root.contains(host)) attach(host);
+          if (contained) attach(host);
         }
       }
-      break;
     }
     for (const record of records) {
       if (record.type === 'childList') record.addedNodes.forEach(discover);
@@ -457,11 +478,13 @@ function mountItachiCrowRig(root = document) {
   observer.observe(root, {subtree: true, childList: true, attributes: true, attributeFilter: ['data-animation']});
   motion.addEventListener('change', refreshMotion);
   doc?.addEventListener?.('visibilitychange', refreshVisibility);
+  doc?.defaultView?.addEventListener?.('blur', cancelPresses);
   return () => {
     observer.disconnect();
     cues.destroy();
     motion.removeEventListener('change', refreshMotion);
     doc?.removeEventListener?.('visibilitychange', refreshVisibility);
+    doc?.defaultView?.removeEventListener?.('blur', cancelPresses);
     for (const [host, entry] of hosts) detach(host, entry);
   };
 }

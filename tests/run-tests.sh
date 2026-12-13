@@ -1329,7 +1329,11 @@ const context = {
         }
       };
     },
-    addEventListener(type, fn) {
+    addEventListener(type, fn, options) {
+      if (type === 'input') {
+        assert.equal(options?.capture, true);
+        assert.equal(options?.passive, true);
+      }
       if (!this.registrations.has(type)) this.registrations.set(type, new Map());
       const listeners = this.registrations.get(type);
       if (listeners.has(fn)) return;
@@ -1337,7 +1341,8 @@ const context = {
       listeners.set(fn, registration);
       live.listeners.add(registration);
     },
-    removeEventListener(type, fn) {
+    removeEventListener(type, fn, options) {
+      if (type === 'input') assert.equal(options, true);
       const listeners = this.registrations.get(type);
       assert.ok(live.listeners.delete(listeners?.get(fn)));
       listeners.delete(fn);
@@ -2004,6 +2009,119 @@ for (const [bubbleName, prefix] of [['1-Liz','liz'], ['Itachi','itachi']]) {
   assert.deepEqual(composer.dataset, {});
   for (const [key, resources] of Object.entries(live)) assert.equal(resources.size, 0, key);
 }
+
+// Separate frame ownership from host ownership so a move can preserve the host.
+const doc = context.document;
+doc.defaultView = context.window;
+Object.assign(context.window, {
+  registrations:new Map(), addEventListener:doc.addEventListener,
+  removeEventListener:doc.removeEventListener, dispatchEvent:doc.dispatchEvent
+});
+for (const [bubbleName, rootName, stageName] of [
+  ['1-Liz','liz-cat','liz-stage'], ['Itachi','itachi-crow','itachi-amaterasu']
+]) {
+  const liz = bubbleName === '1-Liz';
+  const charge = liz ? 'liz-charge' : 'itachi-charge';
+  let traversals = 0;
+  const frame = () => ({
+    dataset:{}, isConnected:true,
+    append(node) { node.parentNode = this; live.flames.add(node); },
+    querySelector() { return [...live.flames].find(n => n.parentNode === this && n.className === stageName); }
+  });
+  const perch = parentNode => ({
+    parentNode, nodeType:1, className:'ag-cs-crab', isConnected:true, dataset:{animation:'waking'},
+    append:host.append, matches:s => s === '.ag-cs-crab',
+    closest(s) { traversals++; return s === '.surface-composer' ? this.parentNode : null; }
+  });
+  const first = frame(), second = frame(), third = frame();
+  const a = perch(first), b = perch(second);
+  doc.contains = node => { traversals++; return node.isConnected; };
+  doc.querySelectorAll = () => { traversals++; return [a,b]; };
+  const find = (parent, name) => [...live.rigs].find(n => n.parentNode === parent && n.className === name);
+  const hit = parent => find(parent, rootName+'-hit');
+  const press = parent => hit(parent).pointerdown({button:0, pointerId:1, stopPropagation() {}});
+  const notify = (...records) => {
+    for (const observer of live.observers) observer.notify(records);
+  };
+  context.window.applyFixtureTheme({bubbleName}, '', {}, {});
+  assert.equal(context.window.registrations.get('blur')?.size, 1);
+  if (liz) {
+    let pulses = 0;
+    first.animate = () => { pulses++; return {cancel() { pulses--; }}; };
+    const target = {nodeType:3, parentElement:{isContentEditable:true, matches:() => false, closest:() => first}};
+    first.isConnected = false;
+    doc.input({target});
+    assert.equal(pulses, 0);
+    first.isConnected = true;
+    doc.input({target});
+    assert.equal(pulses, 1);
+  }
+  const base = liz ? 4 : 6;
+  assert.equal(live.rigs.size, base);
+  const oldHit = hit(a), otherHit = hit(b);
+  press(a);
+  press(b);
+  advance(110);
+  const ring = find(a, charge);
+  assert.ok(ring && find(b, charge));
+  ring.nodeType = 1;
+  traversals = 0;
+  notify({type:'childList', target:a, addedNodes:[ring]});
+  notify({type:'childList', target:a, addedNodes:[find(a, rootName)], removedNodes:[]});
+  oldHit.pointerup({pointerId:1});
+  notify({type:'childList', target:a, addedNodes:[], removedNodes:[ring]});
+  assert.equal(traversals, 0);
+  assert.ok(!find(a, charge) && find(b, charge));
+
+  press(a);
+  advance(110);
+  a.parentNode = third;
+  notify({type:'childList', target:first, removedNodes:[a], addedNodes:[]},
+         {type:'childList', target:third, removedNodes:[], addedNodes:[a]});
+  assert.ok(hit(a) && hit(a) !== oldHit && !oldHit.registrations.size);
+  assert.equal(hit(b), otherHit);
+  assert.ok(!first.querySelector() && second.querySelector() && third.querySelector());
+  assert.equal(live.flames.size, 2);
+  assert.equal(live.rigs.size, base + 1);
+  assert.ok(!find(a, charge) && find(b, charge));
+  assert.deepEqual([...live.timers].map(t => t.delay), [450]);
+  context.window.dispatchEvent({type:'blur'});
+  assert.equal(live.timers.size, 0);
+  assert.ok(!find(b, charge) && !find(b, rootName).dataset.charge);
+  advance(450);
+  assert.equal(live.rigs.size, base);
+  assert.deepEqual(second.dataset, {});
+
+  for (const name of [rootName, rootName+'-hit', ...(liz ? [] : ['itachi-mangekyo']), stageName]) {
+    const parent = name === stageName ? third : a;
+    const get = () => parent === third ? third.querySelector() : find(a, name);
+    const removed = get();
+    removed.remove();
+    removed.parentNode = null;
+    notify({type:'childList', target:parent, removedNodes:[removed], addedNodes:[]});
+    assert.ok(get() && get() !== removed, name);
+    assert.equal(hit(b), otherHit);
+    assert.equal(live.rigs.size, base);
+    assert.equal(live.flames.size, 2);
+  }
+
+  // Timers can fire before the observer delivers a removal.
+  for (const delay of [0, 110]) {
+    press(a);
+    advance(delay);
+    const detached = liz && delay ? third : a;
+    detached.isConnected = false;
+    advance(450);
+    hit(a).dblclick({stopPropagation() {}});
+    assert.equal(live.timers.size, 0);
+    assert.equal(live.rigs.size, base);
+    assert.deepEqual(third.dataset, {});
+    detached.isConnected = true;
+  }
+  context.window.removeCustomTheme();
+  assert.equal(context.window.registrations.size, 0);
+  for (const [key, resources] of Object.entries(live)) assert.equal(resources.size, 0, key);
+}
 JS
 then
   ok "patch-no-video: Liz and crow gestures, visibility pause, IME-safe cues and teardown"
@@ -2354,7 +2472,7 @@ if node "$bench" --strict --json --iterations 50 >"$TMP_ROOT/bench.json" &&
     all(.presets["1-Liz"], .presets.Itachi;
       .leaks.total == 0 and .hiddenTimers == 0 and .resumedTimers > 0 and
       .noise.closestCalls == 0 and .noise.querySelectorAllCalls == 0 and
-      .noise.internalQuerySelectorAllCalls == 0 and .thrash.reflowReads > 0))' \
+      .noise.internalClosestCalls == 0 and .noise.internalQuerySelectorAllCalls == 0 and .thrash.reflowReads > 0))' \
     "$TMP_ROOT/bench.json" >/dev/null; then
   ok 'benchmark strict JSON passes noise, visibility and teardown checks'
 else

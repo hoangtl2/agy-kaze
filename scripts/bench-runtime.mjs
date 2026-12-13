@@ -143,6 +143,7 @@ function harness() {
   }
 
   const document = new Element('#document');
+  document.defaultView = new Target();
   document.createElement = tag => new Element(tag);
   document.hidden = false;
   document.isConnected = true;
@@ -224,13 +225,13 @@ function benchmark(name, file, mount, hitSelector, prefixes, nodeBudget) {
     host.append(...addedNodes);
     notify([{type:'childList', target:host, addedNodes}]);
     for (const node of addedNodes) node.remove();
+    notify([{type:'childList', target:host, addedNodes:[], removedNodes:addedNodes}]);
   }
   const noise = {ms:elapsed(start), closestCalls, querySelectorAllCalls,
     internalClosestCalls:stats.closestCalls - closestCalls,
     internalQuerySelectorAllCalls:stats.querySelectorAllCalls - querySelectorAllCalls};
-  // One host containment check per childList batch is expected.
-  check(noise.internalClosestCalls <= iterations && !noise.internalQuerySelectorAllCalls,
-    'internal additions triggered discovery');
+  check(noise.internalClosestCalls === 0 && !noise.internalQuerySelectorAllCalls,
+    'internal mutations triggered traversal');
 
   stats.peakDomNodes = stats.domNodes;
   stats.peakTimers = timers.size;
