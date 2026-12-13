@@ -111,7 +111,7 @@ NEW_FEATURES_CREATED: 4/4
 - [x] DONE **R17.1**: Reduce unnecessary Itachi animation and layout work.
 - [x] DONE **R17.2**: Optimize 1-Liz stage and typing effects.
 - [x] DONE **R17.3**: Audit CSS repaint, compositing and selector cost.
-- [ ] **R17.4**: Extend runtime benchmark with gesture, allocation and latency metrics.
+- [x] DONE **R17.4**: Extend runtime benchmark with gesture, allocation and latency metrics.
 
 ## Audit 6
 - [ ] **A6.1**: Compare results against main and the pre-round snapshot, check guardrails and record limitations.
@@ -175,3 +175,4 @@ NEW_FEATURES_CREATED: 4/4
 - Completed **R17.1**: Separate Bunshin ripple and release transparent finished animations. Layout reads 400 -> 200 per 200 cycles. Firefox headless, 480 frames each vs R16: >25 ms 102 -> 71, average 41.6 -> 47.9 fps, below target (196 passed, 0 failed, composer cues and diff checks passed).
 - Completed **R17.2**: Rewind running Liz typing pulses and retire transparent arc/motes. Firefox headless WAAPI calls 5 -> 1 per run, ~60 fps and 18 ms P95 both sides. Verified 100 inputs and hidden cleanup (196 passed, 0 failed, composer cues and diff checks passed).
 - Completed **R17.3**: Contain paint only on the previously clipped crow and stage. Consolidate responsive toolbar rules. Inlined CSS 206,323 -> 205,566 bytes. Firefox matched toolbar and artwork geometry at 320, 400, 401, 540, 541 and 860 px for both presets (196 passed, 0 failed, composer cues and diff checks passed).
+- Completed **R17.4**: Report six VM action profiles with median/P95/P99, allocation counters, peak RSS and optional post-GC samples. 10,000 cycles passed. Disabling reuse in isolated copies correctly triggered four failures (196 passed, 0 failed, composer cues and diff checks passed).

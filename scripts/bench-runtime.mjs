@@ -8,7 +8,8 @@ import {fileURLToPath} from 'node:url';
 const usage = `Usage: bench-runtime.mjs [--json] [--strict] [--iterations N] [-h|--help]
   --iterations N or --iterations=N  Stress cycles per preset (1–100000, default 200)
   --json          Print one JSON report
-  --strict        Exit 1 on a resource or teardown failure`;
+  --strict        Exit 1 on a behavior, allocation or teardown failure
+  Run Node with --expose-gc to include process heap snapshots after GC.`;
 let iterations = 200, json = false, strict = false;
 const args = process.argv.slice(2);
 for (let i = 0; i < args.length; i++) {
@@ -40,7 +41,7 @@ function harness() {
   const observers = new Set();
   const timers = new Map();
   const listeners = [];
-  const stats = {domNodes:0, peakDomNodes:0, peakTimers:0, closestCalls:0, querySelectorAllCalls:0, reflowReads:0};
+  const stats = {createdNodes:0, detachedNodes:0, timerStarts:0, domNodes:0, peakDomNodes:0, peakTimers:0, closestCalls:0, querySelectorAllCalls:0, reflowReads:0};
   let now = 0, nextId = 0;
 
   // Run callbacks in deadline order, including timers scheduled by other callbacks.
@@ -94,6 +95,7 @@ function harness() {
     connect(value) {
       if (this.isConnected === value) return;
       this.isConnected = value;
+      if (!value) stats.detachedNodes++;
       stats.domNodes += value ? 1 : -1;
       stats.peakDomNodes = Math.max(stats.peakDomNodes, stats.domNodes);
       for (const child of this.children) child.connect(value);
@@ -148,7 +150,7 @@ function harness() {
 
   const document = new Element('#document');
   document.defaultView = new Target();
-  document.createElement = tag => new Element(tag);
+  document.createElement = tag => { stats.createdNodes++; return new Element(tag); };
   document.hidden = false;
   document.isConnected = true;
   const fixture = [document];
@@ -176,6 +178,7 @@ function harness() {
       disconnect() { observers.delete(this); }
     },
     setTimeout(fn, delay) {
+      stats.timerStarts++;
       const id = ++nextId;
       timers.set(id, {id, fn, at:now + delay});
       stats.peakTimers = Math.max(stats.peakTimers, timers.size);
@@ -204,10 +207,85 @@ function harness() {
   return {context, document, frame, host, editor, button, timers, stats, tick, notify, pose, addComposer, residuals};
 }
 
+// Wall time covers JS and synthetic timer callbacks, never the simulated delay.
+// Keep the profile separate from the original single- and two-host budgets.
+function profileActions(code, hitSelector, check) {
+  const {context, host, frame, editor, tick, pose, stats, residuals} = harness();
+  const unmount = vm.runInContext(code, context);
+  const hit = host.querySelector(hitSelector);
+  const baseline = stats.domNodes;
+  const phases = {};
+  let pulses = 0, rewinds = 0, activePulses = 0;
+  // Only model the running WAAPI pulse and cancellation, not rendering cost.
+  frame.animate = () => {
+    pulses++;
+    activePulses++;
+    return {
+      playState:'running',
+      set currentTime(value) { if (value === 0) rewinds++; },
+      cancel() { activePulses--; }
+    };
+  };
+
+  function measure(name, action) {
+    const samples = new Float64Array(iterations);
+    stats.createdNodes = stats.detachedNodes = stats.timerStarts = 0;
+    for (let i = 0; i < iterations; i++) {
+      const start = performance.now();
+      action();
+      samples[i] = (performance.now() - start) * 1000;
+    }
+    samples.sort();
+    const quantile = q => Number(samples[Math.ceil(q * iterations) - 1].toFixed(3));
+    phases[name] = {
+      medianUs:quantile(.5), p95Us:quantile(.95), p99Us:quantile(.99),
+      createdNodes:stats.createdNodes, detachedNodes:stats.detachedNodes, timerStarts:stats.timerStarts
+    };
+    check(stats.domNodes === baseline, name + ' left transient nodes attached');
+  }
+
+  measure('idle', () => tick(6000));
+  pose('typing');
+  measure('typing', () => { editor.emit('input'); tick(100); });
+  pose('waking');
+  measure('click', () => { hit.emit('click'); tick(2300); });
+  measure('doubleClick', () => { hit.emit('dblclick'); tick(2300); });
+  measure('longPress', () => {
+    hit.emit('pointerdown');
+    tick(450);
+    hit.emit('pointerup');
+    hit.emit('click');
+    tick(2300);
+  });
+  measure('pointerMove', () => {
+    hit.emit('pointerdown', {clientX:0, clientY:0});
+    hit.emit('pointermove', {clientX:12, clientY:0});
+    tick(500);
+    hit.emit('pointercancel');
+  });
+  // One synchronous job keeps the weakly referenced artwork alive. In a
+  // browser GC is free to reclaim it between real user interactions.
+  for (const key of ['doubleClick', 'longPress']) {
+    const phase = phases[key];
+    const rings = key === 'longPress' ? iterations : 0;
+    const artworkSize = (phase.detachedNodes - rings) / iterations;
+    check(artworkSize > 0 && phase.createdNodes === artworkSize + rings,
+      key + ' missing artwork or rebuilding the same subtree');
+  }
+  check(phases.pointerMove.createdNodes === 0, 'drag did not cancel hold');
+  if (hitSelector === '.liz-cat-hit') {
+    check(pulses === 1 && rewinds === iterations - 1, 'typing pulse was not reused');
+  }
+  unmount();
+  check(activePulses === 0 && residuals().total === 0, 'action profile leaked resources');
+  return phases;
+}
+
 const failures = [];
 function benchmark(name, file, mount, hitSelector, prefixes, nodeBudget) {
   const {context, document, frame, host, editor, button, timers, stats, tick, notify, pose, addComposer, residuals} = harness();
-  const unmount = vm.runInContext(`${cues}\n${source(file)}\n${mount}()`, context);
+  const code = `${cues}\n${source(file)}\n${mount}()`;
+  const unmount = vm.runInContext(code, context);
   const hit = host.querySelector(hitSelector);
   const before = failures.length;
   function check(condition, message) {
@@ -266,6 +344,7 @@ function benchmark(name, file, mount, hitSelector, prefixes, nodeBudget) {
   }
   const thrash = {ms:elapsed(thrashStart), peakDomNodes:stats.peakDomNodes,
     peakTimers:stats.peakTimers, reflowReads:stats.reflowReads};
+  check(thrash.reflowReads <= iterations, 'more than one layout read per cycle');
   check(thrash.peakDomNodes <= nodeBudget, `peak DOM nodes exceeded ${nodeBudget}`);
 
   document.hidden = true;
@@ -341,17 +420,29 @@ function benchmark(name, file, mount, hitSelector, prefixes, nodeBudget) {
   unmount();
   const leaks = residuals();
   check(leaks.total === 0, `teardown left ${JSON.stringify(leaks)}`);
-  return {ok:before === failures.length, noise, thrash, stress, hiddenTimers, resumedTimers, leaks};
+  const phases = profileActions(code, hitSelector, check);
+  return {ok:before === failures.length, noise, thrash, stress, phases, hiddenTimers, resumedTimers, leaks};
 }
 
+async function heapAfterGC() {
+  if (!global.gc) return null;
+  // Let the VM finish its job and release weak references before sampling.
+  await new Promise(resolve => setImmediate(resolve));
+  global.gc();
+  return process.memoryUsage().heapUsed;
+}
+
+const heapBefore = await heapAfterGC();
 // Budgets include four fixture elements plus the rig, its largest effect and charge ring.
 const presets = {
   '1-Liz':benchmark('1-Liz', 'liz-stage-rig.js', 'mountLizStageRig', '.liz-cat-hit', ['liz'], 32),
   Itachi:benchmark('Itachi', 'itachi-crow-rig.js', 'mountItachiCrowRig', '.itachi-crow-hit', ['itachi','crow'], 80)
 };
+const memory = {initialPostGcBytes:heapBefore, finalPostGcBytes:await heapAfterGC(),
+  peakRssKiB:process.resourceUsage().maxRSS};
 const ok = !failures.length;
 if (json) {
-  console.log(JSON.stringify({schemaVersion:1, ok, iterations, presets, failures}));
+  console.log(JSON.stringify({schemaVersion:1, ok, iterations, presets, memory, failures}));
 } else {
   const rows = [['Preset','Noise ms','Thrash ms','Peak DOM','Peak timers','Reflows','Hidden timers','Leaks','Status']];
   for (const [name, {noise, thrash, hiddenTimers, leaks, ok}] of Object.entries(presets)) {
@@ -361,6 +452,14 @@ if (json) {
   const widths = rows[0].map((_, i) => Math.max(...rows.map(row => String(row[i]).length)));
   console.log(`Runtime benchmark (${iterations} cycles per preset)`);
   for (const row of rows) console.log(row.map((v,i) => String(v).padStart(widths[i])).join('  '));
+  console.log('Preset  Action  Median/P95/P99 (us)  Created  Detached  Timers');
+  for (const [name, {phases}] of Object.entries(presets)) {
+    for (const [key, p] of Object.entries(phases)) {
+      console.log(name, key, `${p.medianUs}/${p.p95Us}/${p.p99Us}`, p.createdNodes, p.detachedNodes, p.timerStarts);
+    }
+  }
+  console.log(`Node peak RSS: ${memory.peakRssKiB} KiB`);
+  if (heapBefore !== null) console.log(`Node heap after GC (bytes): ${heapBefore} -> ${memory.finalPostGcBytes}`);
   for (const failure of failures) console.error(failure);
 }
 if (strict && !ok) process.exitCode = 1;
