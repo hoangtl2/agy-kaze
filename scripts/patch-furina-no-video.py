@@ -14,30 +14,33 @@ import sys
 import xml.etree.ElementTree as ET
 
 
-def atomic_write_text(target: str, text: str) -> None:
+def atomic_write_text(target: str, text: str, validate=None) -> None:
     if os.path.islink(target):
         raise RuntimeError(f"Refusing symlink target: {target}")
     parent = os.path.dirname(os.path.abspath(target))
     mode = stat.S_IMODE(os.lstat(target).st_mode) if os.path.exists(target) else 0o644
-    tmp = os.path.join(parent, f".{os.path.basename(target)}.tmp.{os.getpid()}.{secrets.token_hex(4)}")
+    tmp = os.path.join(parent, f".{os.path.basename(target)}.tmp.{os.getpid()}.{secrets.token_hex(4)}{os.path.splitext(target)[1]}")
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, mode)
     try:
-        view = memoryview(text.encode("utf-8"))
-        written = 0
-        while written < len(view):
-            count = os.write(fd, view[written:])
-            if count <= 0:
-                raise OSError("Write made no progress")
-            written += count
-        os.fchmod(fd, mode)
-        os.fsync(fd)
-    except Exception:
-        os.close(fd)
+        try:
+            view = memoryview(text.encode("utf-8"))
+            written = 0
+            while written < len(view):
+                count = os.write(fd, view[written:])
+                if count <= 0:
+                    raise OSError("Write made no progress")
+                written += count
+            os.fchmod(fd, mode)
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        if validate is not None:
+            validate(tmp)
+        os.replace(tmp, target)
+    except BaseException:
         if os.path.lexists(tmp):
             os.unlink(tmp)
         raise
-    os.close(fd)
-    os.replace(tmp, target)
     dfd = os.open(parent, os.O_RDONLY)
     try:
         os.fsync(dfd)
@@ -215,12 +218,19 @@ def _load_safe_extra_css(css_path: str, asset_cache: dict | None = None) -> str:
     return re.sub(_CSS_LITERAL, inline_image, css, flags=re.I | re.S)
 
 
+def _reject_constant(value: str):
+    raise ValueError(f"Invalid JSON constant: {value}")
+
+
 def patch_themes_json(furina_dir: str, custom_themes_path: str = "", custom_assets_dir: str = "") -> int:
     themes_path = os.path.join(furina_dir, "themes", "themes.json")
+    for path in (themes_path, custom_themes_path):
+        if path and os.path.islink(path):
+            raise RuntimeError(f"Refusing symlink theme file: {path}")
     if not os.path.isfile(themes_path):
         raise RuntimeError(f"Missing themes.json: {themes_path}")
     with open(themes_path, "r", encoding="utf-8") as f:
-        data = json.load(f)
+        data = json.load(f, parse_constant=_reject_constant)
     if not isinstance(data, dict):
         raise RuntimeError("themes.json root is not an object")
 
@@ -228,7 +238,7 @@ def patch_themes_json(furina_dir: str, custom_themes_path: str = "", custom_asse
     added = 0
     if custom_themes_path and os.path.isfile(custom_themes_path):
         with open(custom_themes_path, "r", encoding="utf-8") as cf:
-            custom_data = json.load(cf)
+            custom_data = json.load(cf, parse_constant=_reject_constant)
         if not isinstance(custom_data, dict):
             raise RuntimeError(f"Custom themes JSON root is not an object: {custom_themes_path}")
         for k, v in custom_data.items():
@@ -253,17 +263,24 @@ def patch_themes_json(furina_dir: str, custom_themes_path: str = "", custom_asse
                     )
                     cfg[field] = _load_safe_extra_css(resolved_css, asset_cache)
 
-    out = json.dumps(merged, separators=(",", ":"), ensure_ascii=False) + "\n"
+    out = json.dumps(merged, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n"
     # Validate serialized JSON parses cleanly before writing
     json.loads(out)
     atomic_write_text(themes_path, out)
     return added
 
 
+def _assets_dir(furina_dir: str) -> str:
+    path = os.path.join(furina_dir, "themes", "assets")
+    if os.path.islink(path):
+        raise RuntimeError(f"Refusing symlink assets directory: {path}")
+    return path
+
+
 def copy_custom_assets(furina_dir: str, custom_assets_dir: str = "") -> int:
+    dest_assets = _assets_dir(furina_dir)
     if not custom_assets_dir or not os.path.isdir(custom_assets_dir):
         return 0
-    dest_assets = os.path.join(furina_dir, "themes", "assets")
     os.makedirs(dest_assets, mode=0o755, exist_ok=True)
     allowed_exts = (".webp", ".png", ".jpg", ".jpeg", ".svg", ".gif")
     copied = 0
@@ -282,7 +299,7 @@ def copy_custom_assets(furina_dir: str, custom_assets_dir: str = "") -> int:
 
 
 def remove_video_assets(furina_dir: str) -> int:
-    assets_dir = os.path.join(furina_dir, "themes", "assets")
+    assets_dir = _assets_dir(furina_dir)
     removed = 0
     if not os.path.isdir(assets_dir):
         return 0
@@ -380,8 +397,15 @@ def patch_core_js(furina_dir: str) -> None:
     for marker in ("crow", "companion"):
         start = f"    /* agy {marker} rig start */"
         end = f"    /* agy {marker} rig end */"
-        if start in src:
-            src = src[:src.index(start)] + src[src.index(end, src.index(start)) + len(end) + 1:]
+        begin = src.find(start)
+        if begin != -1:
+            finish = src.find(end, begin + len(start))
+            if finish == -1:
+                raise RuntimeError(f"Unterminated agy {marker} rig block in engine/core.js")
+            finish += len(end)
+            if src.startswith("\n", finish):
+                finish += 1
+            src = src[:begin] + src[finish:]
 
     registry = {
         "Itachi": ("itachi-crow-rig.js", "mountItachiCrowRig"),
@@ -411,12 +435,13 @@ def patch_core_js(furina_dir: str) -> None:
     src = src[:pos] + "\n".join(lines) + "\n" + src[pos:]
 
     remove_anchor = "  function removeCustomTheme() {"
+    if remove_anchor not in src:
+        raise RuntimeError("Could not locate removeCustomTheme() in engine/core.js")
     src = src.replace(remove_anchor + "\n" + cleanup.replace("Companion", "Crow"), remove_anchor, 1)
     if remove_anchor + "\n" + cleanup not in src:
         src = src.replace(remove_anchor, remove_anchor + "\n" + cleanup, 1)
 
-    atomic_write_text(core_path, src)
-    node_check(core_path)
+    atomic_write_text(core_path, src, validate=node_check)
 
 
 def patch_studio_js(furina_dir: str) -> None:
@@ -445,8 +470,7 @@ def patch_studio_js(furina_dir: str) -> None:
     elif 'id="agy-wp-upload" type="file" accept="image/*"' not in src:
         raise RuntimeError("Could not locate #agy-wp-upload accept attribute in engine/studio.js")
 
-    atomic_write_text(studio_path, src)
-    node_check(studio_path)
+    atomic_write_text(studio_path, src, validate=node_check)
 
 
 def main() -> int:

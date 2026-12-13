@@ -1215,6 +1215,102 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 };
 EOF
 
+if python3 -B - "$FPATCH" "$FTEST/engine/core.js" <<'PY'
+import importlib.util
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+spec = importlib.util.spec_from_file_location("patch", sys.argv[1])
+patch = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(patch)
+fixture = Path(sys.argv[2]).read_text()
+
+
+class PatchSafety(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.themes = self.root / "themes" / "themes.json"
+        self.custom = self.root / "custom.json"
+        self.core = self.root / "engine" / "core.js"
+        self.themes.parent.mkdir()
+        self.core.parent.mkdir()
+
+    def test_nonfinite_json(self):
+        for path in (self.themes, self.custom):
+            for token in ("NaN", "Infinity", "-Infinity", "1e999"):
+                with self.subTest(path=path, token=token):
+                    self.themes.write_text("{}")
+                    self.custom.write_text("{}")
+                    path.write_text('{"theme":{"value":' + token + '}}')
+                    original = self.themes.read_bytes()
+                    with self.assertRaises(ValueError):
+                        patch.patch_themes_json(self.root, self.custom)
+                    self.assertEqual(self.themes.read_bytes(), original)
+
+    def test_theme_symlinks(self):
+        self.themes.write_text("{}")
+        self.custom.symlink_to(self.themes)
+        with self.assertRaisesRegex(RuntimeError, "symlink"):
+            patch.patch_themes_json(self.root, self.custom)
+        self.themes.unlink()
+        self.themes.symlink_to(self.root / "missing")
+        with self.assertRaisesRegex(RuntimeError, "symlink"):
+            patch.patch_themes_json(self.root)
+
+    def test_asset_symlink(self):
+        outside = self.root / "outside"
+        outside.mkdir()
+        (outside / "keep.mp4").touch()
+        (self.root / "image.png").touch()
+        (self.themes.parent / "assets").symlink_to(outside)
+        with self.assertRaisesRegex(RuntimeError, "symlink"):
+            patch.copy_custom_assets(self.root, self.root)
+        with self.assertRaisesRegex(RuntimeError, "symlink"):
+            patch.remove_video_assets(self.root)
+        self.assertEqual(list(outside.iterdir()), [outside / "keep.mp4"])
+
+    def test_core_anchors(self):
+        for source, message in (
+            (fixture + "    /* agy companion rig start */", "Unterminated agy companion rig block"),
+            (fixture.replace("removeCustomTheme", "other"), "Could not locate removeCustomTheme"),
+        ):
+            with self.subTest(message=message):
+                self.core.write_text(source)
+                with self.assertRaisesRegex(RuntimeError, message):
+                    patch.patch_core_js(self.root)
+                self.assertEqual(self.core.read_text(), source)
+
+    def test_marker_suffix(self):
+        block = "    /* agy crow rig start */    /* agy crow rig end */"
+        self.core.write_text(fixture + block + "window.keep = true;")
+        patch.patch_core_js(self.root)
+        self.assertTrue(self.core.read_text().endswith("window.keep = true;"))
+
+    def test_invalid_js(self):
+        self.core.write_text(fixture)
+        with self.assertRaisesRegex(RuntimeError, "SyntaxError"):
+            patch.atomic_write_text(self.core, "const broken = ;", validate=patch.node_check)
+        self.assertEqual(self.core.read_text(), fixture)
+        self.assertEqual(list(self.core.parent.glob(".*.tmp.*")), [])
+
+
+import io
+buf = io.StringIO()
+res = unittest.main(argv=[sys.argv[0]], exit=False, testRunner=unittest.TextTestRunner(stream=buf, verbosity=1)).result
+if not res.wasSuccessful():
+    sys.stderr.write(buf.getvalue())
+    sys.exit(1)
+PY
+then
+  ok "patch-no-video: isolated JSON, symlink, anchor and atomic write checks"
+else
+  fail "patch-no-video: isolated safety checks"
+fi
+
 python3 "$FPATCH" --dir "$FTEST" \
   --custom-themes "$REPO_ROOT/config/custom-themes.json" \
   --custom-assets "$REPO_ROOT/assets" >/dev/null
