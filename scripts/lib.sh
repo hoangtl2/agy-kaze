@@ -32,7 +32,7 @@ _validate_abs_clean_path() {
   python3 - "$label" "$val" <<'PY'
 import os, sys
 label, val = sys.argv[1], sys.argv[2]
-if any(c in val for c in ("\n", "\r", "\x00")):
+if any(ord(c) < 32 or ord(c) == 127 for c in val):
     sys.stderr.write(f"Invalid control character in {label}\n")
     sys.exit(1)
 if not val.startswith("/"):
@@ -43,6 +43,8 @@ PY
 }
 
 init_paths() {
+  local home_real
+  home_real="$(_validate_abs_clean_path "HOME" "${HOME:-}")" || exit 1
   local raw_data="${XDG_DATA_HOME:-$HOME/.local/share}"
   local raw_cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
 
@@ -108,8 +110,6 @@ PY
   AGY_DROPIN_DIR="$AGY_UNIT_DIR/$AGY_UNIT_NAME.d"
   AGY_DESKTOP_FILE="$AGY_XDG_DATA/applications/antigravity.desktop"
 
-  local home_real
-  home_real="$(realpath -m "$HOME")"
   AGY_PLUGIN_ROOT="$home_real/.gemini/config/plugins"
   AGY_PLUGIN_DIR="$AGY_PLUGIN_ROOT/agy-claude-studio"
   AGY_STUDIO_CONFIG="$home_real/.gemini/antigravity/plugin_data/agy-claude-studio/config.json"
@@ -156,7 +156,10 @@ try:
     view = memoryview(data)
     written = 0
     while written < len(view):
-        written += os.write(fd, view[written:])
+        count = os.write(fd, view[written:])
+        if count <= 0:
+            raise OSError("Write made no progress")
+        written += count
     os.fchmod(fd, mode)
     os.fsync(fd)
 except Exception:

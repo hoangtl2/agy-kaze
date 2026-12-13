@@ -873,6 +873,94 @@ grep -q 'WorkingDirectory=/tmp/dir with %% and \$path' "$TMP_ROOT/test.service" 
   && grep -q 'ExecStart="/tmp/dir with %% and \$\$path/target/release/agy-theme-daemon"' "$TMP_ROOT/test.service" \
   && ok "render_systemd_unit: escapes % and \$ properly" || fail "render_systemd_unit: escaping"
 
+if bash -eu -o pipefail -s -- "$REPO_ROOT" "$TMP_ROOT" <<'EDGE'
+trap 'echo "Edge case failed at line $LINENO: $BASH_COMMAND" >&2' ERR
+repo=$1
+root="$2/space dir/a&b \$1"
+export HOME="$root/home" XDG_DATA_HOME="$root/data" XDG_CONFIG_HOME="$root/config"
+export XDG_RUNTIME_DIR="$root/runtime"
+mkdir -p "$HOME" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME"
+mkdir -m 0700 "$XDG_RUNTIME_DIR"
+cd "$root"
+source "$repo/scripts/lib.sh"
+source "$repo/scripts/tx-helpers.sh"
+for fn in init_paths init_preview_paths; do
+  for bad in '' relative "$root/"$'bad\npath' "$root/"$'bad\tpath'; do
+    if (HOME="$bad"; "$fn") 2>err; then exit 1; fi
+    grep -q HOME err
+  done
+  "$fn"
+  [[ "$AGY_HOST_CONFIG" == "$HOME/.gemini/config/config.json" ]]
+  [[ "$AGY_DATA_DIR" == "$XDG_DATA_HOME/agy-kaze" && "$AGY_UNIT_DIR" == "$XDG_CONFIG_HOME/systemd/user" ]]
+done
+"$repo/setup.sh" --dry-run >setup.out
+"$repo/uninstall.sh" --dry-run >uninstall.out
+grep -q 'Release ID' setup.out
+grep -q 'Không có bản cài' uninstall.out
+
+render_systemd_unit "$HOME" "$XDG_CONFIG_HOME/theme" "$root/unit"
+grep -Fq 'a&b $$1/home/target' unit
+grep -Fq "$XDG_CONFIG_HOME/theme" unit
+cat >sitecustomize.py <<'PY'
+import os
+write = os.write
+os.write = lambda fd, data: write(fd, data[:int(os.environ["WRITE_LIMIT"])])
+PY
+export -f atomic_write_file
+PYTHONPATH="$root" WRITE_LIMIT=7 atomic_write_file "$root/unit" "$AGY_UNIT_PATH"
+cmp unit "$AGY_UNIT_PATH"
+if PYTHONPATH="$root" WRITE_LIMIT=0 timeout 5 bash -c 'atomic_write_file "$1" "$2"' _ sitecustomize.py "$AGY_UNIT_PATH" 2>err; then exit 1; fi
+grep -q 'Write made no progress' err
+cmp unit "$AGY_UNIT_PATH"
+mkdir -p "$AGY_FURINA_RELEASES"/{keep,old}
+prune_old_releases "$AGY_FURINA_RELEASES" "" keep >/dev/null
+[[ -d "$AGY_FURINA_RELEASES/keep" && ! -e "$AGY_FURINA_RELEASES/old" ]]
+
+mkdir -p "$(dirname "$AGY_HOST_CONFIG")"
+for invalid in '{' '[]' 'null' '' '{} {}'; do
+  printf '%s' "$invalid" >"$AGY_HOST_CONFIG"
+  if (get_host_plugin_state) 2>err; then exit 1; fi
+  grep -Fq "jq . \"$AGY_HOST_CONFIG\"" err
+  grep -q 'ERROR.*JSON' err
+  [[ $(wc -l <err) == 2 ]]
+done
+
+mkdir -p "$AGY_STAGING_ROOT/.agy-stage-test/sub" "$root/outside"
+touch "$root/outside/keep" "$AGY_STAGING_ROOT/file" "$AGY_STAGING_ROOT/.agy-stage-test/sub/file"
+ln -s "$root/outside" "$AGY_STAGING_ROOT/link"
+printf '%s' '{"active":{"releaseId":"keep","furinaBuildId":"keep"}}' >"$AGY_STATE_FILE"
+run_gc_cleanup
+[[ -z $(ls -A "$AGY_STAGING_ROOT") && -f outside/keep ]]
+rmdir "$AGY_STAGING_ROOT"
+ln -s "$root/outside" "$AGY_STAGING_ROOT"
+if run_gc_cleanup 2>err; then exit 1; fi
+[[ -f outside/keep && -L "$AGY_STAGING_ROOT" ]]
+EDGE
+then
+  ok "special paths, invalid HOME, short writes, host diagnostics and staging cleanup"
+else
+  fail "path and transaction edge cases"
+fi
+
+if python3 - "$REPO_ROOT/scripts/lib.sh" <<'PY'
+import os, pty, subprocess, sys
+cmd = ["bash", "-c", 'source "$1"; log_info a; log_ok b; log_warn c; log_err d', "_", sys.argv[1]]
+env = os.environ.copy()
+env.pop("NO_COLOR", None)
+plain = subprocess.check_output(cmd, stderr=subprocess.STDOUT, env=env)
+master, slave = pty.openpty()
+subprocess.run(cmd, stdout=slave, stderr=slave, env=dict(env, NO_COLOR="1"), check=True)
+os.close(slave)
+colored_disabled = os.read(master, 4096).replace(b"\r\n", b"\n")
+os.close(master)
+assert len(plain.splitlines()) == 4 and b"\x1b" not in plain and colored_disabled == plain
+PY
+then
+  ok "logging suppresses ANSI on non-TTY and NO_COLOR=1 on TTY"
+else
+  fail "logging ANSI suppression"
+fi
+
 # Separate installation so these checks cannot affect the lifecycle fixture.
 test_transactions() (
   local root="$TMP_ROOT/transactions"

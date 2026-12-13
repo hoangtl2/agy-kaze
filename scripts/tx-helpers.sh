@@ -29,12 +29,16 @@ get_host_plugin_state() {
     printf 'absent'
     return 0
   fi
-  jq -r '
+  jq -sr '
+    if length != 1 or (.[0] | type) != "object" then error("invalid config") else .[0] end |
     if (.plugins | type) == "object" and (.plugins["agy-claude-studio"] | type) == "object" and (.plugins["agy-claude-studio"] | has("enabled"))
     then (.plugins["agy-claude-studio"].enabled | tostring)
     elif (.plugins | type) == "object" and (.plugins["agy-claude-studio"] | type) == "object" then "unset"
     else "absent" end
-  ' "$AGY_HOST_CONFIG"
+  ' "$AGY_HOST_CONFIG" 2>/dev/null || {
+    log_hint "Kiểm tra cấu hình bằng: jq . \"$AGY_HOST_CONFIG\""
+    die "Không thể đọc cấu hình máy chủ. Tệp phải chứa một đối tượng JSON hợp lệ: $AGY_HOST_CONFIG"
+  }
 }
 
 capture_baseline_once() {
@@ -438,6 +442,8 @@ capture_tx_snapshot() {
 
 # init_paths may create a fallback runtime directory. Previews need no lock.
 init_preview_paths() {
+  local home_real
+  home_real="$(_validate_abs_clean_path "HOME" "${HOME:-}")" || exit 1
   export PYTHONDONTWRITEBYTECODE=1
   AGY_XDG_DATA="$(_validate_abs_clean_path XDG_DATA_HOME "${XDG_DATA_HOME:-$HOME/.local/share}")"
   AGY_XDG_CONFIG="$(_validate_abs_clean_path XDG_CONFIG_HOME "${XDG_CONFIG_HOME:-$HOME/.config}")"
@@ -456,8 +462,6 @@ init_preview_paths() {
   AGY_UNIT_PATH="$AGY_UNIT_DIR/$AGY_UNIT_NAME"
   AGY_DESKTOP_FILE="$AGY_XDG_DATA/applications/antigravity.desktop"
 
-  local home_real
-  home_real="$(realpath -m "$HOME")"
   AGY_PLUGIN_ROOT="$home_real/.gemini/config/plugins"
   AGY_PLUGIN_DIR="$AGY_PLUGIN_ROOT/agy-claude-studio"
   AGY_STUDIO_CONFIG="$home_real/.gemini/antigravity/plugin_data/agy-claude-studio/config.json"
@@ -506,7 +510,33 @@ PY
     return 0
   fi
 
-  rm -rf "$AGY_STAGING_ROOT"/* 2>/dev/null || true
+  python3 - "$AGY_STAGING_ROOT" <<'PY' || return 1
+import os, shutil, sys
+
+staging = sys.argv[1].rstrip("/")
+if not os.path.isabs(staging) or os.path.normpath(staging) != staging:
+    sys.exit("Refusing unsafe staging path")
+try:
+    fd = os.open(staging, os.O_DIRECTORY | os.O_NOFOLLOW)
+except FileNotFoundError:
+    sys.exit(0)
+except OSError as exc:
+    sys.exit(f"Refusing staging cleanup: {exc}")
+try:
+    if os.path.samestat(os.fstat(fd), os.stat("/")):
+        sys.exit("Từ chối dọn thư mục gốc.")
+    os.fchdir(fd)
+    with os.scandir(".") as entries:
+        for entry in entries:
+            if entry.is_dir(follow_symlinks=False):
+                shutil.rmtree(entry.name)
+            else:
+                os.unlink(entry.name)
+except OSError as exc:
+    sys.exit(f"Không thể dọn thư mục staging: {exc}")
+finally:
+    os.close(fd)
+PY
   prune_old_releases "$AGY_FURINA_RELEASES" "$AGY_FURINA_CURRENT" "${ids[@]:0:4}" >/dev/null
   prune_old_releases "$AGY_STUDIO_RELEASES" "" "${ids[@]:4:2}" >/dev/null
 
