@@ -95,9 +95,9 @@
 
 /* The atlas has five columns and two rows of registered 192px tiles.
    Keep crop coordinates fixed. All joints rotate in the same local space. */
+.itachi-bunshin { contain: layout style; }
 .itachi-crow,
 .itachi-bunshin {
-  contain: layout style;
   display: block;
   position: absolute;
   left: calc(42px - var(--crow-size));
@@ -108,7 +108,7 @@
 }
 .itachi-crow {
   z-index: 8;
-  overflow: hidden;
+  contain: content;
   --wing-angle: -88deg;
   --wing-x: .64;
   --wing-y: .38;
@@ -244,27 +244,21 @@
 /* Studio perches Clawd just above the editor card, in the toolbar row. */
 :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > [data-testid="input-box-bottom-toolbar"],
 :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] {
-  max-width: calc(100% - 148px);
+  max-width: calc(100% - var(--agy-toolbar-gap, 148px));
   padding-inline-end: 4px;
   flex-wrap: wrap;
+  @container agy-composer (max-width: 540px) { --agy-toolbar-gap: 126px; }
+  @container agy-composer (max-width: 400px) { --agy-toolbar-gap: 112px; }
 }
 
 @container agy-composer (max-width: 540px) {
   .agy-shell .ag-cs-crab {
     --crow-size: 60px;
   }
-  :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > [data-testid="input-box-bottom-toolbar"],
-  :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] {
-    max-width: calc(100% - 126px);
-  }
 }
 
 @container agy-composer (max-width: 400px) {
   .agy-shell .ag-cs-crab { --crow-size: 52px; }
-  :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > [data-testid="input-box-bottom-toolbar"],
-  :is([data-ag-cs-convo-crab="1"], .agy-home) .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] {
-    max-width: calc(100% - 112px);
-  }
 }
 
 @media (max-width: 400px) {
