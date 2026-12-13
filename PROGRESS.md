@@ -1,7 +1,7 @@
 # agy-kaze Evolution Progress
 
 MODE: CODEX_LEAD
-NEW_FEATURES_CREATED: 1/4
+NEW_FEATURES_CREATED: 2/4
 
 ## Branch & Environment
 - Branch: `feat/kaze-evolution` (from `origin/main` at `c7fd3d6`)
@@ -34,7 +34,15 @@ NEW_FEATURES_CREATED: 1/4
 - [x] DONE **R4.1**: Upgrade `docs/preview.html` into a 100% offline interactive testing sandbox for `1-Liz` & `Itachi` (quick gesture/pose buttons, `prefers-reduced-motion` toggle, live DOM node & rig state telemetry panel) + static/DOM verification tests
 
 ## Round 5 — Công cụ kiểm tra & phân tích ngân sách Preset (`NEW_FEATURES_CREATED: 2/4`)
-- [ ] **R5.1**: Create `scripts/inspect-presets.py` CLI to inspect all presets in `config/custom-themes.json` (asset sizes, inlined `extraCss`/`composerCss` budgets, CSS/XML/schema guardrails, orphan/duplicate asset detection, table + `--json` output) and integrate into `tests/run-tests.sh`
+- [x] DONE **R5.1**: Create `scripts/inspect-presets.py` CLI to inspect all presets in `config/custom-themes.json` (asset sizes, inlined `extraCss`/`composerCss` budgets, CSS/XML/schema guardrails, orphan/duplicate asset detection, table + `--json` output) and integrate into `tests/run-tests.sh`
+
+## Round 6 — Giảm dung lượng SVG/Payload, Doctor CLI (`NEW_FEATURES_CREATED: 3/4`) & Gia cố Security/Parser
+- [ ] **R6.1**: Optimize heavy SVG vector assets (`itachi-susanoo-aura.svg`, `itachi-amaterasu.svg`, and other SVGs) & safe CSS redundancy cleanup to shrink `themes.json` inlined payload while preserving exact visual appearance and valid XML
+- [ ] **R6.2**: Create read-only `scripts/doctor.sh` preflight & diagnostic CLI (`NEW_FEATURES_CREATED: 3/4`) combining environment/Wayland/IME/preset/guardrail/status checks with human + `--json` output + isolated tests in `tests/run-tests.sh`
+- [ ] **R6.3**: Harden `scripts/extract-studio-zip.py` (ZIP entry count & uncompressed size bomb guards, path/permission checks) and `scripts/pin-linux-desktop.py` (edge-case Exec/quoting checks) + unit tests in `tests/run-tests.sh`
+
+## Audit 2 (sau Vòng 6)
+- [ ] **A2.1**: Comprehensive audit (payload budget via `inspect-presets.py --strict`, 10 guardrails, CSS guardrails, zero-leak, dead code check, `README.md` update)
 
 ---
 
@@ -52,3 +60,4 @@ NEW_FEATURES_CREATED: 1/4
 - Completed **R3.3**: Hardened `run_gc_cleanup` in `scripts/tx-helpers.sh` (always preserving active/previous/live target & 2 newest tx backups), added read-only drift diagnostics to `update.sh --dry-run` and `--dry-run` preview + recovery hints to `rollback.sh` (`121 passed, 0 failed`). Round 3 complete!
 - Completed **A1.1 (Audit 1)**: Verified 10/10 Studio guardrails unchanged (`config/guardrails.json`), 100% CSS guardrails & zero-leak teardown pass; removed orphaned 28,144B `assets/itachi-crow-pet.webp` (total `assets/` reduced from 518,393B to 490,249B; inlined CSS total 206,464B); updated `README.md` (`121 passed, 0 failed`).
 - Completed **R4.1 (`NEW_FEATURES_CREATED: 1/4`)**: Upgraded `docs/preview.html` into a 100% offline interactive testing sandbox for `1-Liz` & `Itachi` with gesture/pose buttons, `prefers-reduced-motion` simulator, and live DOM/rig telemetry outside `.agy-shell` + static/CSS/JS/snapshot checks (`124 passed, 0 failed`). Round 4 complete!
+- Completed **R5.1 (`NEW_FEATURES_CREATED: 2/4`)**: Created `scripts/inspect-presets.py` CLI (human table + `--json` + `--strict`, inlined CSS/SVG budget, schema/CSS/XML guardrails, orphan/duplicate detection) + 15 tests in `tests/run-tests.sh` (`140 passed, 0 failed`). Round 5 complete!

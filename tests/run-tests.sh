@@ -1716,5 +1716,80 @@ check_status_json 1 "interrupted first install" 'any(.remediations[]; .command =
 printf '{broken' > "$AGY_STATE_FILE"
 check_status_json 1 "malformed state" '.overall == "error" and (.tiers.artifacts.errors | length > 0)'
 
+printf '\n=== 8. Preset Inspector ===\n'
+INSPECT="$REPO_ROOT/scripts/inspect-presets.py"
+INSPECT_DIR="$TMP_ROOT/inspect"
+mkdir -p "$INSPECT_DIR"
+
+check_inspection() {
+  local expected="$1" label="$2" filter="$3" rc=0
+  shift 3
+  "$INSPECT" --json "$@" > "$INSPECT_DIR/report.json" || rc=$?
+  if [ "$rc" -eq "$expected" ] && jq -e "$filter" "$INSPECT_DIR/report.json" >/dev/null; then
+    ok "inspect: $label"
+  else
+    fail "inspect: $label (exit $rc, expected $expected)"
+    jq '{errors, warnings}' "$INSPECT_DIR/report.json" >&2 || true
+  fi
+}
+
+check_inspection 0 "strict repository report" '
+  .schemaVersion == 1 and .ok == true and .strict == true and
+  .assets.orphans == [] and .assets.duplicates == [] and
+  all(.presets["1-Liz"], .presets.Itachi; .extraCssBytes > 0 and .composerCssBytes > 0 and
+      .totalInlinedCssBytes == (.extraCssBytes + .composerCssBytes))' --strict
+if "$INSPECT" > "$INSPECT_DIR/table" && grep -q '1-Liz' "$INSPECT_DIR/table" &&
+  grep -q 'Itachi' "$INSPECT_DIR/table"; then
+  ok "inspect: human table"
+else
+  fail "inspect: human table"
+fi
+
+check_inspection 1 "CSS budget" '
+  .ok == false and .errors == [] and (.warnings | length > 0)' --strict --max-inlined-kb 1
+cp -R "$REPO_ROOT/assets" "$INSPECT_DIR/assets"
+fixture_assets="$INSPECT_DIR/assets"
+printf 'unused' > "$fixture_assets/orphan.txt"
+check_inspection 0 "orphan warning" '
+  .ok and .assets.orphans == [{"file":"orphan.txt","bytes":6}] and (.warnings | length > 0)' \
+  --assets "$fixture_assets"
+check_inspection 1 "strict orphan" '
+  .ok == false and .errors == [] and .assets.orphans[0].file == "orphan.txt"' \
+  --assets "$fixture_assets" --strict
+rm "$fixture_assets/orphan.txt"
+
+# Duplicate two referenced assets so the strict failure cannot be caused by an orphan.
+cp "$fixture_assets/1-liz.webp" "$fixture_assets/itachi.webp"
+check_inspection 1 "strict duplicate" '
+  .errors == [] and .assets.orphans == [] and
+  .assets.duplicates[0].files == ["1-liz.webp","itachi.webp"]' --assets "$fixture_assets" --strict
+cp "$REPO_ROOT/assets/itachi.webp" "$fixture_assets/itachi.webp"
+
+printf '{broken' > "$INSPECT_DIR/bad.json"
+check_inspection 1 "invalid JSON" '.ok == false and (.errors | length > 0)' --themes "$INSPECT_DIR/bad.json"
+jq '.Itachi.wallpaperVideo = "foo.mp4"' "$REPO_ROOT/config/custom-themes.json" > "$INSPECT_DIR/video.json"
+check_inspection 1 "video guard" 'any(.errors[]; contains("wallpaperVideo"))' --themes "$INSPECT_DIR/video.json"
+for style in minimal-composer.css itachi-extra.css; do
+  printf 'div:has(div) {}' >> "$fixture_assets/$style"
+  check_inspection 1 "selector guard in $style" 'any(.errors[]; contains(":has"))' --assets "$fixture_assets"
+  cp "$REPO_ROOT/assets/$style" "$fixture_assets/$style"
+done
+cat > "$fixture_assets/minimal-composer.css" <<'CSS'
+/* :has(div) { url("missing.svg") */
+.example { content: "transition: all, }"; }
+CSS
+check_inspection 0 "ignore CSS comments and strings" '.ok' --strict --assets "$fixture_assets"
+printf '.bad { color: red, }' >> "$fixture_assets/minimal-composer.css"
+check_inspection 1 "dangling comma" 'any(.errors[]; contains("dangling comma"))' --assets "$fixture_assets"
+printf '.bad {' > "$fixture_assets/minimal-composer.css"
+check_inspection 1 "unbalanced braces" 'any(.errors[]; contains("braces"))' --assets "$fixture_assets"
+cp "$REPO_ROOT/assets/minimal-composer.css" "$fixture_assets/minimal-composer.css"
+mv "$fixture_assets/1-liz-corner.svg" "$INSPECT_DIR/corner.svg"
+ln -s "$INSPECT_DIR/corner.svg" "$fixture_assets/1-liz-corner.svg"
+check_inspection 1 "symlink asset" 'any(.errors[]; contains("symlink"))' --assets "$fixture_assets"
+rm "$fixture_assets/1-liz-corner.svg"
+printf '<svg>' > "$fixture_assets/1-liz-corner.svg"
+check_inspection 1 "invalid SVG" 'any(.errors[]; contains("1-liz-corner.svg"))' --assets "$fixture_assets"
+
 printf '\n=== SUMMARY: %d passed, %d failed ===\n' "$PASS_COUNT" "$FAIL_COUNT"
 [ "$FAIL_COUNT" -eq 0 ]
