@@ -70,6 +70,8 @@
   transform-origin: center;
 }
 
+.surface-composer:focus-within::before { opacity: .88 }
+
 .surface-composer::after {
   top: -15px;
   bottom: auto;
@@ -221,6 +223,12 @@
 @media (hover: hover) and (pointer: fine) {
   .liz-cat-hit:hover + .liz-cat::before,
   .liz-cat-hit:hover + .liz-cat .liz-jewel { opacity: 1 }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .liz-cat-hit:hover + .liz-cat:not([data-charge]):not([data-pose="sleeping"]) .liz-body {
+    animation: none;
+    transform: translateY(-1px) scale(1.02);
+  }
 }
 
 /* Each performance has one disposable root. All coordinates use the same perch. */

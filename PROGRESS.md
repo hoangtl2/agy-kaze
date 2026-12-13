@@ -47,7 +47,12 @@ NEW_FEATURES_CREATED: 4/4
 ## Round 7 — Runtime Benchmark Gate (`NEW_FEATURES_CREATED: 4/4`), CSS Minifier Polish & Preset Micro-Interactions
 - [x] DONE **R7.1**: Create `scripts/bench-runtime.mjs` (`NEW_FEATURES_CREATED: 4/4` — final new tool, hard cap reached) zero-dependency Node VM runtime & zero-leak benchmark for `itachi-crow-rig.js`, `liz-stage-rig.js`, and `composer-cues.js` (table + `--json` + `--strict`) and integrate into `tests/run-tests.sh`
 - [x] DONE **R7.2**: Enhance `scripts/patch-furina-no-video.py` CSS minifier (safe hex shortening `#aabbcc -> #abc`, leading-zero removal `0.5 -> .5`, safe combinator whitespace compaction outside `calc()`/strings) + unit tests verifying visual equivalence and extra byte savings
-- [ ] **R7.3**: Refine subtle GPU-only micro-interactions & keyboard focus polish for `1-Liz` & `Itachi` (`assets/1-liz-*.css`, `assets/itachi-*.css`) while staying strictly within CSS guardrails and `inspect-presets.py --strict`
+- [x] DONE **R7.3**: Refine subtle GPU-only micro-interactions & keyboard focus polish for `1-Liz` & `Itachi` (`assets/1-liz-*.css`, `assets/itachi-*.css`) while staying strictly within CSS guardrails and `inspect-presets.py --strict`
+
+## Round 8 — Tối ưu cấp phát DOM/RAM Runtime & Gia cố `setup.sh` / `uninstall.sh`
+- [ ] **R8.1**: Optimize `scripts/itachi-crow-rig.js` hot paths (zero-alloc `for..of` over `hosts.values()` instead of `[...hosts.values()]`, batch `burningLayers`/`bunshin`/`susanoo` subtree assembly before single DOM insertion) + verify via `bench-runtime.mjs --strict` & `tests/run-tests.sh`
+- [ ] **R8.2**: Optimize `scripts/liz-stage-rig.js` hot paths (single-pass `sync(frame)` with zero array allocation, assemble `glint`/`encore`/`finale` children into detached `show` root before appending once to `host`) + verify via `bench-runtime.mjs --strict` & `tests/run-tests.sh`
+- [ ] **R8.3**: Harden `setup.sh --dry-run` (strictly zero-mutation via `init_preview_paths` + actionable preflight summary) and add read-only `--dry-run` support + recovery hints to `uninstall.sh` + isolated unit tests in `tests/run-tests.sh`
 
 ---
 
@@ -72,3 +77,4 @@ NEW_FEATURES_CREATED: 4/4
 - Completed **A2.1 (Audit 2)**: Verified `inspect-presets.py --strict` (26 assets, 477.94 KiB, `1-Liz` 46.77 KiB, `Itachi` 153.80 KiB, 0 orphans/duplicates/errors/warnings), 10/10 Studio guardrails unchanged, zero-leak pass, updated `README.md` (`153 passed, 0 failed`).
 - Completed **R7.1 (`NEW_FEATURES_CREATED: 4/4` — cap reached)**: Created `scripts/bench-runtime.mjs` zero-dependency Node VM benchmark & strict leak/traversal gate (`1-Liz`: peak 26 DOM / 3 timers / 0 leaks; `Itachi`: peak 72 DOM / 7 timers / 0 leaks) + 4 tests in `tests/run-tests.sh` (`157 passed, 0 failed`).
 - Completed **R7.2**: Enhanced `_minify_css` (declaration-only hex shortening, leading-zero removal, combinator/paren/`!important` compaction) and compact `themes.json` serialization in `scripts/patch-furina-no-video.py` (`1-Liz`: 46.63 KiB, `Itachi`: 153.70 KiB; `157 passed, 0 failed`).
+- Completed **R7.3**: Refined GPU-only micro-interactions (`:active` press feedback, reduced-motion-safe Liz hover lift, Itachi crow-eye hover glint), keyboard `:focus-visible` on `pre`/`.md-table-scroll`, and layout/style containment on `.itachi-mangekyo`/`.itachi-susanoo` (`157 passed, 0 failed`). Round 7 complete!

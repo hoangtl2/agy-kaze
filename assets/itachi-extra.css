@@ -116,6 +116,8 @@
   font: inherit;
 }
 
+.agy-shell [data-testid="agent-response"] pre:focus-visible,
+.agy-shell .md-table-scroll:focus-visible,
 .agy-shell :is(.bg-sidebar a, [data-testid="agent-response"] a, .agy-button-custom):focus-visible,
 .surface-composer :is([data-testid="project-selector-trigger"], [data-testid="branch-pill-trigger"], [aria-label="Select Environment"]):focus-visible {
   outline: 2px solid #ec6773 !important;
@@ -176,7 +178,13 @@
   .agy-shell [data-agy-greeting]::before { height: 38px; }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .agy-button-custom.border.border-border { transition: none !important; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .agy-button-custom.border.border-border { transition: transform 110ms ease-out; }
+  .agy-button-custom.border.border-border:active { transform: scale(.96); }
   .agy-shell [data-agy-greeting]::before { animation: itachi-horizon 360ms cubic-bezier(.22,1,.36,1) }
   .agy-shell [data-testid="agent-response"] { animation: itachi-reply 180ms ease-out }
 }

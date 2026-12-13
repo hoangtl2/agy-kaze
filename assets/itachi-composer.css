@@ -425,6 +425,7 @@
   cursor: pointer;
 }
 .itachi-mangekyo {
+  contain: layout style;
   position: absolute;
   left: calc(42px - var(--crow-size) * .248);
   bottom: calc(-2px + var(--crow-size) * .777);
@@ -482,7 +483,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .itachi-crow-hit:hover + .itachi-crow .crow-eye { opacity: .8; }
+  .itachi-crow-hit:hover + .itachi-crow:not([data-pose="sleeping"]) .crow-eye { opacity: .85; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -695,6 +696,7 @@
   }
 
   .itachi-susanoo {
+    contain: layout style;
     position: absolute;
     left: calc(42px - var(--crow-size) * 1.625);
     bottom: calc(-2px - var(--crow-size) * .04);
