@@ -60,9 +60,10 @@ def inventory(directory, errors):
     except OSError as exc:
         errors.append(str(exc))
     duplicates = [
-        {"sha256": digest, "bytes": files[names[0]]["bytes"], "files": names}
+        {"sha256": digest, "bytes": files[names[0]]["bytes"], "files": sorted(names)}
         for digest, names in groups.items() if len(names) > 1
     ]
+    duplicates.sort(key=lambda d: d["files"])
     return files, duplicates
 
 
@@ -99,6 +100,7 @@ class Inspector:
         self.warnings = []
         self.files, self.duplicates = inventory(directory, self.errors)
         self.used = set()
+        self.webp_errors = {}
 
     def asset(self, path, refs, errors):
         # Only allow paths indexed under --assets, including for CSS dependencies.
@@ -108,10 +110,26 @@ class Inspector:
             return 0
         refs.add(name)
         info = self.files[name]
-        if path.suffix.lower() == ".svg" and "compactedBytes" not in info:
+        if path.suffix.lower() == ".webp":
+            if name not in self.webp_errors:
+                error = None
+                try:
+                    raw = (self.directory / path).read_bytes()
+                    if (len(raw) < 12 or raw[:4] != b"RIFF" or raw[8:12] != b"WEBP"
+                            or int.from_bytes(raw[4:8], "little") + 8 != len(raw)):
+                        error = f"{name}: invalid or truncated WebP"
+                except OSError as exc:
+                    error = f"{name}: {exc}"
+                self.webp_errors[name] = error
+            if self.webp_errors[name] and self.webp_errors[name] not in errors:
+                errors.append(self.webp_errors[name])
+        elif path.suffix.lower() == ".svg" and "compactedBytes" not in info:
             try:
                 # The patcher parses both original and compacted XML with ElementTree.
                 compact = patch._compact_svg_bytes((self.directory / path).read_bytes())
+                root = ET.fromstring(compact)
+                if root.tag != "svg" and not root.tag.endswith("}svg"):
+                    raise ValueError("expected <svg> root element")
                 info["compactedBytes"] = len(compact)
             except READ_ERRORS as exc:
                 errors.append(f"{name}: invalid SVG: {exc}")
@@ -184,7 +202,7 @@ class Inspector:
             data = json.loads(themes.read_text(encoding="utf-8"), parse_constant=reject_constant)
             if not isinstance(data, dict):
                 raise ValueError("themes JSON root must be an object")
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, RecursionError) as exc:
             self.errors.append(f"{themes}: {exc}")
             data = {}
         presets = {name: self.preset(name, cfg) for name, cfg in data.items()}

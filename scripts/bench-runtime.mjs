@@ -6,7 +6,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const usage = `Usage: bench-runtime.mjs [--json] [--strict] [--iterations N] [-h|--help]
-  --iterations N  Stress cycles per preset (default 200)
+  --iterations N or --iterations=N  Stress cycles per preset (1–100000, default 200)
   --json          Print one JSON report
   --strict        Exit 1 on a resource or teardown failure`;
 let iterations = 200, json = false, strict = false;
@@ -18,9 +18,13 @@ for (let i = 0; i < args.length; i++) {
   else if (arg === '-h' || arg === '--help') {
     console.log(usage);
     process.exit(0);
-  } else if (arg === '--iterations' && /^\d+$/.test(args[i+1]) &&
-             Number.isSafeInteger(Number(args[i+1])) && Number(args[i+1]) > 0) {
-    iterations = Number(args[++i]);
+  } else if (arg === '--iterations' || arg.startsWith('--iterations=')) {
+    const value = arg === '--iterations' ? args[++i] : arg.slice('--iterations='.length);
+    iterations = Number(value);
+    if (!/^\d+$/.test(value) || iterations < 1 || iterations > 100000) {
+      console.error(`Invalid --iterations value\n${usage}`);
+      process.exit(2);
+    }
   } else {
     console.error(`Invalid argument: ${arg}\n${usage}`);
     process.exit(2);

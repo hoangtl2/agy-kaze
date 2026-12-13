@@ -2502,6 +2502,16 @@ check_inspection 1 "strict duplicate" '
   .assets.duplicates[0].files == ["1-liz.webp","itachi.webp"]' --assets "$fixture_assets" --strict
 cp "$REPO_ROOT/assets/itachi.webp" "$fixture_assets/itachi.webp"
 
+printf 'RIFF\004\000\000\000WEBP' > "$fixture_assets/itachi.webp"
+check_inspection 0 "minimal WebP header" '.ok' --assets "$fixture_assets"
+printf 'FAIL\004\000\000\000WEBP' > "$fixture_assets/itachi.webp"
+check_inspection 1 "corrupt WebP magic" 'any(.errors[]; contains("itachi.webp: invalid or truncated WebP"))' --assets "$fixture_assets"
+printf 'RIFF\010\000\000\000WEBP' > "$fixture_assets/itachi.webp"
+check_inspection 1 "truncated WebP" 'any(.errors[]; contains("itachi.webp: invalid or truncated WebP"))' --assets "$fixture_assets"
+cp "$REPO_ROOT/assets/itachi.webp" "$fixture_assets/itachi.webp"
+
+python3 -c 'print("[" * 5000 + "]" * 5000)' > "$INSPECT_DIR/deep.json"
+check_inspection 1 "deeply nested JSON" 'any(.errors[]; contains("deep.json"))' --themes "$INSPECT_DIR/deep.json"
 printf '{broken' > "$INSPECT_DIR/bad.json"
 check_inspection 1 "invalid JSON" '.ok == false and (.errors | length > 0)' --themes "$INSPECT_DIR/bad.json"
 jq '.Itachi.wallpaperVideo = "foo.mp4"' "$REPO_ROOT/config/custom-themes.json" > "$INSPECT_DIR/video.json"
@@ -2525,6 +2535,8 @@ mv "$fixture_assets/1-liz-corner.svg" "$INSPECT_DIR/corner.svg"
 ln -s "$INSPECT_DIR/corner.svg" "$fixture_assets/1-liz-corner.svg"
 check_inspection 1 "symlink asset" 'any(.errors[]; contains("symlink"))' --assets "$fixture_assets"
 rm "$fixture_assets/1-liz-corner.svg"
+printf '<html></html>' > "$fixture_assets/1-liz-corner.svg"
+check_inspection 1 "non-SVG XML" 'any(.errors[]; contains("expected <svg> root"))' --assets "$fixture_assets"
 printf '<svg>' > "$fixture_assets/1-liz-corner.svg"
 check_inspection 1 "invalid SVG" 'any(.errors[]; contains("1-liz-corner.svg"))' --assets "$fixture_assets"
 
@@ -2613,6 +2625,23 @@ bench="$REPO_ROOT/scripts/bench-runtime.mjs"
 bench_rc=0
 node "$bench" --unknown >"$TMP_ROOT/bench.out" 2>&1 || bench_rc=$?
 assert_eq 2 "$bench_rc" 'benchmark rejects unknown flags'
+
+if node "$bench" --iterations=10 --json >"$TMP_ROOT/bench.json" &&
+  jq -e '.iterations == 10' "$TMP_ROOT/bench.json" >/dev/null; then
+  ok 'benchmark accepts --iterations=10'
+else
+  fail 'benchmark accepts --iterations=10'
+fi
+
+for value in 0 -1 abc 100001 1.5 ''; do
+  bench_rc=0
+  node "$bench" --iterations ${value:+"$value"} >"$TMP_ROOT/bench.out" 2>"$TMP_ROOT/bench.err" || bench_rc=$?
+  if [ "$bench_rc" -eq 2 ] && grep -q 'Usage:' "$TMP_ROOT/bench.err"; then
+    ok "benchmark rejects --iterations ${value:-<missing>}"
+  else
+    fail "benchmark rejects --iterations ${value:-<missing>} (exit $bench_rc)"
+  fi
+done
 
 if node "$bench" --strict --json --iterations 50 >"$TMP_ROOT/bench.json" &&
   jq -es 'length == 1 and (.[0] |
