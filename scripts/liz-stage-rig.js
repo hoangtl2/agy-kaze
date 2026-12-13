@@ -8,6 +8,14 @@ function mountLizStageRig(root = document) {
   const stages = new Map();
   const pulses = new Map();
 
+  const pulseKeyframes = [
+    {transform:'scale(.66, .36)', opacity:.86},
+    {transform:'scale(1)', opacity:1, offset:.24},
+    {transform:'scale(1.06, .12)', opacity:.76}
+  ];
+  const pulseOptions = {pseudoElement:'::before', duration:480, easing:'ease-out'};
+  const showDurations = {glint:1100, encore:1500, finale:2200};
+
   const cues = mountComposerCues(root, {get matches() { return canAnimate(); }}, 'liz',
     frame => frame.dataset.encore || frame.dataset.finale, stopPulse);
 
@@ -15,7 +23,7 @@ function mountLizStageRig(root = document) {
     const el = document.createElement('span');
     el.className = 'liz-' + name;
     el.setAttribute('aria-hidden', 'true');
-    parent.append(el);
+    if (parent) parent.append(el);
     return el;
   }
 
@@ -30,11 +38,7 @@ function mountLizStageRig(root = document) {
     const frame = target.closest('.surface-composer');
     if (typeof frame?.animate !== 'function' || frame.dataset.send || frame.dataset.encore || frame.dataset.finale) return;
     stopPulse(frame);
-    const pulse = frame.animate([
-      {transform:'scale(.66, .36)', opacity:.86},
-      {transform:'scale(1)', opacity:1, offset:.24},
-      {transform:'scale(1.06, .12)', opacity:.76}
-    ], {pseudoElement:'::before', duration:480, easing:'ease-out'});
+    const pulse = frame.animate(pulseKeyframes, pulseOptions);
     pulses.set(frame, pulse);
     pulse.onfinish = () => {
       if (pulses.get(frame) === pulse) pulses.delete(frame);
@@ -42,34 +46,46 @@ function mountLizStageRig(root = document) {
   }
 
   function sync(frame) {
-    const entries = [...hosts.values()].filter(entry => entry.frame === frame);
-    const stage = stages.get(frame);
-    for (const name of ['encore', 'finale']) {
-      if (entries.some(entry => entry.effect === name)) {
-        stopPulse(frame);
-        frame.dataset[name] = '1';
-      } else delete frame.dataset[name];
+    let count = 0, hasEncore = false, hasFinale = false;
+    let nextStage = 'off';
+    for (const entry of hosts.values()) {
+      if (entry.frame !== frame) continue;
+      count++;
+      if (entry.effect === 'encore') hasEncore = true;
+      if (entry.effect === 'finale') hasFinale = true;
+      const pose = entry.cat.dataset.pose;
+      if (pose === 'error') nextStage = 'flare';
+      else if (pose === 'thinking' && nextStage !== 'flare') nextStage = 'rehearse';
+      else if (pose === 'typing' && nextStage === 'off') nextStage = 'tempo';
     }
-    if (!entries.length) {
-      stage.remove();
+    if (hasEncore || hasFinale) stopPulse(frame);
+    if (hasEncore) {
+      if (frame.dataset.encore !== '1') frame.dataset.encore = '1';
+    } else if (frame.dataset.encore !== undefined) delete frame.dataset.encore;
+    if (hasFinale) {
+      if (frame.dataset.finale !== '1') frame.dataset.finale = '1';
+    } else if (frame.dataset.finale !== undefined) delete frame.dataset.finale;
+
+    const stage = stages.get(frame);
+    if (count === 0) {
+      stage?.remove();
       stages.delete(frame);
       stopPulse(frame);
       return;
     }
-    const poses = entries.map(entry => entry.cat.dataset.pose);
-    stage.dataset.stage = poses.includes('error') ? 'flare' : poses.includes('thinking') ? 'rehearse'
-      : poses.includes('typing') ? 'tempo' : 'off';
+    if (stage.dataset.stage !== nextStage) stage.dataset.stage = nextStage;
   }
 
   function attach(host) {
     const frame = host.closest('.surface-composer');
     if (!frame || hosts.has(host)) return;
     if (!stages.has(frame)) stages.set(frame, layer('stage', frame));
-    const hit = layer('cat-hit', host);
-    const cat = layer('cat', host);
+    const hit = layer('cat-hit');
+    const cat = layer('cat');
     const body = layer('body', cat);
     layer('lids', body);
     layer('jewel', body);
+    host.append(hit, cat);
     let blink, charge, hold, end, ring, show, start;
     let suppress = false;
     const entry = {frame, cat, hit, refresh, destroy};
@@ -113,7 +129,7 @@ function mountLizStageRig(root = document) {
         void cat.offsetWidth;
         if (name !== 'glint') void frame.offsetWidth;
       }
-      show = layer(name, host);
+      show = layer(name);
       entry.effect = cat.dataset.effect = name;
       if (name === 'glint') {
         layer('prism', show);
@@ -128,13 +144,14 @@ function mountLizStageRig(root = document) {
         }
         for (let i = 0; i < 12; i++) layer('mote', show);
       }
+      host.append(show);
       scheduleBlink();
       sync(frame);
       end = setTimeout(() => {
         clearShow();
         sync(frame);
         scheduleBlink();
-      }, {glint:1100, encore:1500, finale:2200}[name]);
+      }, showDurations[name]);
     }
 
     function release(event) {
@@ -231,7 +248,8 @@ function mountLizStageRig(root = document) {
   }
 
   const observer = new MutationObserver(records => {
-    if (records.some(record => record.type === 'childList')) {
+    for (const record of records) {
+      if (record.type !== 'childList') continue;
       for (const [host, entry] of hosts) {
         if (!root.contains(host) || host.closest('.surface-composer') !== entry.frame ||
             entry.cat.parentNode !== host || entry.hit.parentNode !== host) {
@@ -239,6 +257,7 @@ function mountLizStageRig(root = document) {
           if (root.contains(host)) attach(host);
         }
       }
+      break;
     }
     for (const record of records) {
       if (record.type === 'attributes') hosts.get(record.target)?.refresh();
