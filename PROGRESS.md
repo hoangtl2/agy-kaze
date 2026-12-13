@@ -1,0 +1,42 @@
+# agy-kaze Evolution Progress
+
+MODE: CODEX_LEAD
+NEW_FEATURES_CREATED: 0/4
+
+## Branch & Environment
+- Branch: `feat/kaze-evolution` (from `origin/main` at `c7fd3d6`)
+- Verification commands (wrapped in `timeout -k 15 180`):
+  - `bash ./tests/run-tests.sh`
+  - `node ./tests/composer-cues.mjs`
+
+---
+
+## Round 1 — Tối ưu lõi Runtime, DOM & Payload
+- [ ] **R1.1**: Optimize `scripts/itachi-crow-rig.js` (`visibilitychange` pause/resume for idle blink/breath, fast-path `MutationObserver`, reduced reflows) + zero-leak VM tests in `tests/run-tests.sh`
+- [ ] **R1.2**: Optimize `scripts/liz-stage-rig.js` (`visibilitychange` pause/resume for idle blink & WAAPI pulses, fast-path `MutationObserver` skipping `.liz-*` subtrees, reduced reflows) + zero-leak VM tests in `tests/run-tests.sh`
+- [ ] **R1.3**: Optimize `scripts/composer-cues.js` (visibility/hidden cleanup, lighter DOM lookup on submit click, zero-leak verification) + VM tests in `tests/run-tests.sh`
+- [ ] **R1.4**: Optimize `scripts/patch-furina-no-video.py` (safe CSS minification & safe SVG whitespace/comment compaction before base64 inlining to reduce `themes.json` payload) + tests verifying reduction, XML integrity & guardrails
+
+## Round 2 — Nâng cấp chiều sâu Preset `1-Liz` & `Itachi` (Motion & Visual Polish)
+- [ ] **R2.1**: Polish `1-Liz` narrow viewport (320px–540px), contrast (text/code blocks/blockquotes), and pose transitions in `assets/1-liz-extra.css` & `assets/1-liz-composer.css`
+- [ ] **R2.2**: Polish `Itachi` narrow viewport (320px–540px), contrast (text/code blocks/blockquotes), and pose transitions in `assets/itachi-extra.css` & `assets/itachi-composer.css`
+- [ ] **R2.3**: Harden rapid-click, overlapping gesture & rapid state-transition handling in `scripts/liz-stage-rig.js`, `scripts/itachi-crow-rig.js`, and `scripts/composer-cues.js` + stress tests in `tests/run-tests.sh`
+
+## Round 3 — Nâng cấp CLI vận hành (`status.sh`, `lib.sh`, `apply-config.sh`, `update.sh`, `rollback.sh`)
+- [ ] **R3.1**: Add `--json` machine-readable 4-tier health output to `status.sh` + actionable remediation hints
+- [ ] **R3.2**: Enhance diagnostics, drift detection, and actionable recovery hints in `scripts/lib.sh` & `scripts/apply-config.sh`
+- [ ] **R3.3**: Harden safe old-release cleanup (always preserving `active` + `previous`) & drift/rollback diagnostics in `update.sh` and `rollback.sh` + isolated unit tests in `tests/run-tests.sh`
+
+## Audit 1 (sau Vòng 3)
+- [ ] **A1.1**: Comprehensive audit (payload budget, 10 guardrails, CSS guardrails, zero-leak, dead code cleanup, `README.md` update)
+
+## Round 4 — Nâng cấp `docs/preview.html` thành Sandbox kiểm thử tương tác (`NEW_FEATURES_CREATED: 1/4`)
+- [ ] **R4.1**: Upgrade `docs/preview.html` into a 100% offline interactive testing sandbox for `1-Liz` & `Itachi` (quick gesture/pose buttons, `prefers-reduced-motion` toggle, live DOM node & rig state telemetry panel) + static/DOM verification tests
+
+## Round 5 — Công cụ kiểm tra & phân tích ngân sách Preset (`NEW_FEATURES_CREATED: 2/4`)
+- [ ] **R5.1**: Create `scripts/inspect-presets.py` CLI to inspect all presets in `config/custom-themes.json` (asset sizes, inlined `extraCss`/`composerCss` budgets, CSS/XML/schema guardrails, orphan/duplicate asset detection, table + `--json` output) and integrate into `tests/run-tests.sh`
+
+---
+
+## Execution Log
+- Initialized `feat/kaze-evolution` from `origin/main` (`c7fd3d6`), verified baseline (`95 passed, 0 failed`).
