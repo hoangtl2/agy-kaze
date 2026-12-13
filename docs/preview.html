@@ -80,6 +80,25 @@
     [data-reduced-motion="1"] .agy-shell *,
     [data-reduced-motion="1"] .agy-shell *::before,
     [data-reduced-motion="1"] .agy-shell *::after { animation: none !important; transition: none !important; }
+    [data-high-contrast="1"] [data-main-preset="1-Liz"] {
+      --preview-border: #f6cf9b;
+      --preview-inset: #ff94aa;
+      --liz-surface: 128deg, #241c30, #161425 54%, #19182a;
+    }
+    [data-high-contrast="1"] [data-main-preset="Itachi"] {
+      --preview-border: #ff7987;
+      --preview-inset: #ffe6e9;
+      --itachi-surface: 110deg, #1c141b, #151014 60%, #100e12;
+    }
+    [data-high-contrast="1"] .agy-shell [data-testid="agent-response"],
+    [data-high-contrast="1"] .agy-shell .agy-button-custom.border.border-border {
+      border-color: var(--preview-border) !important;
+    }
+    [data-high-contrast="1"] .agy-shell [data-testid="agent-response"] { color: #fff !important; }
+    [data-high-contrast="1"] .agy-shell [data-testid="agent-response"] :is(pre, blockquote) {
+      color: #fff !important;
+      border-color: var(--preview-inset) !important;
+    }
   </style>
   <link id="main-css" rel="stylesheet">
   <link id="composer-css" rel="stylesheet">
@@ -109,6 +128,7 @@
     </select></label>
     <label><input type="checkbox" name="minimal"> Khung nhập tối giản</label>
     <label><input type="checkbox" name="reducedMotion"> Giảm chuyển động</label>
+    <label><input type="checkbox" name="highContrast"> Tương phản cao</label>
     <span id="offline" hidden>Offline · preset có sẵn</span>
   </form>
   <section class="sandbox" aria-label="Thử hiệu ứng">
@@ -206,9 +226,12 @@
     function submitPreview() {
       if (editor.value.trim()) editor.value = "";
     }
+    let composing = false;
+    editor.addEventListener("compositionstart", () => { composing = true; });
+    editor.addEventListener("compositionend", () => { composing = false; });
     editor.addEventListener("keydown", event => {
       if (event.key !== "Enter" || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey ||
-          event.repeat || event.isComposing || event.keyCode === 229 || !editor.value.trim()) return;
+          event.repeat || composing || event.isComposing || event.keyCode === 229 || !editor.value.trim()) return;
       event.preventDefault();
       submitPreview();
     });
@@ -352,6 +375,13 @@
     const query = "(prefers-reduced-motion: no-preference)";
     const matchNative = window.matchMedia.bind(window);
     const motion = matchNative(query);
+    const highContrast = controls.highContrast;
+    highContrast.checked = params.get("contrast") === "1";
+    function updateContrast() {
+      if (highContrast.checked) document.documentElement.dataset.highContrast = "1";
+      else delete document.documentElement.dataset.highContrast;
+      scheduleMetrics();
+    }
     const reduced = controls.reducedMotion;
     reduced.checked = params.get("reduced") === "1";
     // Shadow only the simulated value, preserving native events and legacy listeners.
@@ -373,6 +403,8 @@
 
     const effects = ".liz-glint, .liz-charge, .liz-encore, .liz-finale, .liz-send, .liz-done, " +
       ".itachi-bunshin, .itachi-susanoo, .itachi-charge, .itachi-send, .itachi-done, .ash-surge";
+    const metricsEl = document.querySelector("#metrics");
+    let lastMetrics = "";
     let metricsFrame;
     function scheduleMetrics() {
       if (!document.hidden && !metricsFrame) metricsFrame = requestAnimationFrame(renderMetrics);
@@ -387,11 +419,15 @@
       const detail = controls.bubble.value === "Itachi"
         ? `beat ${rig.beat || "–"} · flame ${mode.flame || "–"} · cast ${rig.cast || 0}`
         : `effect ${rig.effect || "–"} · stage ${mode.stage || "–"}`;
-      document.querySelector("#metrics").textContent = [
-        `main ${controls.main.value} · bubble ${controls.bubble.value} · ${controls.minimal.checked ? "minimal" : "sync"} · ${state}`,
+      const text = [
+        `main ${controls.main.value} · bubble ${controls.bubble.value} · ${controls.minimal.checked ? "minimal" : "sync"} · ${state}${highContrast.checked ? " · high contrast (sim)" : ""}`,
         `pose ${rig.pose || crab.dataset.animation} · ${detail} · blink ${rig.blink || 0} · charge ${rig.charge || 0}`,
         `composer ${composer.querySelectorAll("*").length} · crab ${crab.childElementCount} · transient ${composer.querySelectorAll(effects).length} · flags ${flags.join(", ") || "–"}`
       ].join("\n");
+      if (text !== lastMetrics) {
+        metricsEl.textContent = text;
+        lastMetrics = text;
+      }
     }
     const metricsObserver = new MutationObserver(scheduleMetrics);
     let releaseTimer;
@@ -431,7 +467,7 @@
     function syncUrl() {
       const url = new URL(location.href);
       for (const key of ["main", "bubble", "width", "mascot"]) url.searchParams.set(key, controls.namedItem(key).value);
-      for (const [key, checked] of [["minimal", controls.minimal.checked], ["reduced", reduced.checked]]) {
+      for (const [key, checked] of [["minimal", controls.minimal.checked], ["reduced", reduced.checked], ["contrast", highContrast.checked]]) {
         if (checked) url.searchParams.set(key, "1");
         else url.searchParams.delete(key);
       }
@@ -460,6 +496,7 @@
         ++actionSeq;
         unmountCompanion?.();
         unmountCompanion = undefined;
+        shell.dataset.mainPreset = controls.main.value;
         const main = themes[controls.main.value];
         const bubble = themes[controls.bubble.value];
         const minimal = controls.minimal.checked;
@@ -487,6 +524,7 @@
         cancelPress();
         logAction(target.name + " " + (target.type === "checkbox" ? Number(target.checked) : target.value));
         if (target === controls.mascot) setPose(target.value);
+        else if (target === highContrast) updateContrast();
         else if (target === reduced) {
           updateMotion();
           // A Mangekyou cast has its own timeout even under native reduced motion.
@@ -531,6 +569,7 @@
         }
         syncUrl();
       });
+      updateContrast();
       apply();
       syncUrl();
     } catch (error) {

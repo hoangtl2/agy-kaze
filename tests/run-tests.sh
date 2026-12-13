@@ -234,7 +234,11 @@ for width in ("320", "400", "540"):
 for action in ("click", "dblclick", "longpress", "send", "done", "error", "reset"):
     if f'<button type="button" data-action="{action}"' not in html:
         sys.exit(f"Missing sandbox button: {action}")
-for hook in ('name="reducedMotion"', 'id="sandbox-telemetry"'):
+for hook in ('name="reducedMotion"', 'id="sandbox-telemetry"', 'name="highContrast"',
+             '[data-high-contrast="1"]', 'dataset.highContrast = "1"', 'delete document.documentElement.dataset.highContrast',
+             'shell.dataset.mainPreset = controls.main.value', 'if (text !== lastMetrics)',
+             'editor.addEventListener("compositionstart"', 'editor.addEventListener("compositionend"',
+             'composing || event.isComposing || event.keyCode === 229'):
     if hook not in html:
         sys.exit(f"Missing sandbox hook: {hook}")
 snapshot = re.search(r"const offlineThemes\s*=\s*(\{.*?\});", module[1], re.S)

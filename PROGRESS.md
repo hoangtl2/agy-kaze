@@ -82,7 +82,7 @@ NEW_FEATURES_CREATED: 4/4
 
 ## Round 13 — Gia cố Patcher, Nâng cấp Sandbox `prefers-contrast` & Tối ưu Keyframes CSS
 - [x] DONE **R13.1**: Audit & harden `scripts/patch-furina-no-video.py` (`patch_core_js` & `patch_studio_js` resilience, strict UTF-8/symlink/error checks, clean failure messages) + isolated unit tests in `tests/run-tests.sh`
-- [ ] **R13.2**: Polish `docs/preview.html` & `docs/preview.css` sandbox (add offline `prefers-contrast: more` toggle matching R11.3, skip redundant telemetry DOM writes when values are unchanged, keep 100% offline & CSS guardrails) + static checks in `tests/run-tests.sh`
+- [x] DONE **R13.2**: Polish `docs/preview.html` & `docs/preview.css` sandbox (add offline `prefers-contrast: more` toggle matching R11.3, skip redundant telemetry DOM writes when values are unchanged, keep 100% offline & CSS guardrails) + static checks in `tests/run-tests.sh`
 - [ ] **R13.3**: Deep-audit `assets/1-liz-composer.css` & `assets/itachi-composer.css` keyframes and duplicate declarations (shrink inlined CSS payload further with 100% visual & reduced-motion parity) + verify via `inspect-presets.py --strict`
 
 ## Round 14 — Gia cố Sâu Lifecycle CLI (`setup.sh`, `update.sh`, `rollback.sh`, `uninstall.sh`) & Desktop Parser
@@ -140,3 +140,4 @@ NEW_FEATURES_CREATED: 4/4
 - Completed **R12.3**: Hardened `scripts/inspect-presets.py` (cached WebP RIFF container/truncation check, `<svg>` root validation, `RecursionError` catch, sorted duplicate groups) and `scripts/bench-runtime.mjs` (`--iterations=N` support & `1..100000` integer bounds) + 12 isolated tests (`194 passed, 0 failed`). Round 12 complete!
 - Completed **A4.1 (Audit 4)**: Verified `inspect-presets.py --strict` (26 assets, 479.09 KiB, `1-Liz` 47.26 KiB, `Itachi` 154.18 KiB, SVG compaction 22,108 -> 21,062 B, 0 orphans/duplicates/errors/warnings), `bench-runtime.mjs --strict` (0 leaks, 0 internal DOM traversals for both rigs), 10/10 Studio guardrails untouched, 0 forbidden CSS constructs, zero `__pycache__`, updated `README.md` (`194 passed, 0 failed`).
 - Completed **R13.1**: Hardened `scripts/patch-furina-no-video.py` with strict non-finite JSON rejection, symlink guards on themes/assets, fail-closed `removeCustomTheme()` & unterminated rig marker checks, and pre-replace `node --check` validation leaving originals intact on syntax failure + 6 isolated unit tests (`195 passed, 0 failed`).
+- Completed **R13.2**: Added offline `Tương phản cao` (`prefers-contrast: more`) simulator with URL persistence & preset-specific palettes, cached telemetry element + unchanged-text skip, and composition-safe Enter handling in `docs/preview.html` + static checks (`195 passed, 0 failed`).
