@@ -28,7 +28,7 @@ NEW_FEATURES_CREATED: 0/4
 - [x] DONE **R3.3**: Harden safe old-release cleanup (always preserving `active` + `previous`) & drift/rollback diagnostics in `update.sh` and `rollback.sh` + isolated unit tests in `tests/run-tests.sh`
 
 ## Audit 1 (sau Vòng 3)
-- [ ] **A1.1**: Comprehensive audit (payload budget, 10 guardrails, CSS guardrails, zero-leak, dead code cleanup, `README.md` update)
+- [x] DONE **A1.1**: Comprehensive audit (payload budget, 10 guardrails, CSS guardrails, zero-leak, dead code cleanup, `README.md` update)
 
 ## Round 4 — Nâng cấp `docs/preview.html` thành Sandbox kiểm thử tương tác (`NEW_FEATURES_CREATED: 1/4`)
 - [ ] **R4.1**: Upgrade `docs/preview.html` into a 100% offline interactive testing sandbox for `1-Liz` & `Itachi` (quick gesture/pose buttons, `prefers-reduced-motion` toggle, live DOM node & rig state telemetry panel) + static/DOM verification tests
@@ -50,3 +50,4 @@ NEW_FEATURES_CREATED: 0/4
 - Completed **R3.1**: Added `--json` 4-tier health report & actionable Vietnamese remediation hints to `status.sh` + 11 isolated tests (`105 passed, 0 failed`).
 - Completed **R3.2**: Added `log_hint`, traceback-free `check_fail_closed_gate`, safe `prune_old_releases` helper in `scripts/lib.sh`, and `--check --json` + recovery hints in `scripts/apply-config.sh` + 15 new isolated unit tests (`120 passed, 0 failed`).
 - Completed **R3.3**: Hardened `run_gc_cleanup` in `scripts/tx-helpers.sh` (always preserving active/previous/live target & 2 newest tx backups), added read-only drift diagnostics to `update.sh --dry-run` and `--dry-run` preview + recovery hints to `rollback.sh` (`121 passed, 0 failed`). Round 3 complete!
+- Completed **A1.1 (Audit 1)**: Verified 10/10 Studio guardrails unchanged (`config/guardrails.json`), 100% CSS guardrails & zero-leak teardown pass; removed orphaned 28,144B `assets/itachi-crow-pet.webp` (total `assets/` reduced from 518,393B to 490,249B; inlined CSS total 206,464B); updated `README.md` (`121 passed, 0 failed`).

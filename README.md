@@ -33,9 +33,9 @@ Mở **Custom theme** ngay trong Antigravity để chuyển nhanh giữa `1-Liz`
 
 ### Vì sao dùng agy-kaze?
 
-- **Nhẹ và ổn định trên Linux / Wayland:** chỉ dùng ảnh nền tĩnh (loại bỏ video MP4 gây đen màn hình), không dùng `backdrop-filter: blur()` thời gian thực hay `:has()`, daemon Rust chạy gọn qua `systemd --user`.
-- **Phối hợp sạch hai lớp:** bộ máy theme [Furina](https://github.com/furinamikuvn/antigravity-custom-theme-mod) đi cùng 3 điểm nhấn chọn lọc của [Claude Studio](https://github.com/eosglyph/agy-claude-studio) (cua Clawd, thanh chọn mức suy luận, con trỏ mượt) được khóa guardrail chống xung đột.
-- **Cập nhật an toàn, quay lui offline:** pin phiên bản theo commit & SHA-256 trong [config/upstream.env](config/upstream.env), giữ nguyên preset và ảnh cá nhân, hỗ trợ `./rollback.sh` khi không có mạng và kiểm tra sức khỏe 4 tầng bằng `./status.sh`.
+- **Nhẹ và ổn định trên Linux / Wayland:** chỉ dùng ảnh nền tĩnh (loại bỏ video MP4 gây đen màn hình), không dùng `backdrop-filter: blur()` thời gian thực hay `:has()`, tự tạm dừng animation nhàn rỗi khi ẩn cửa sổ, tối ưu nén gọn CSS/SVG trước khi nạp và daemon Rust chạy gọn qua `systemd --user`.
+- **Phối hợp sạch hai lớp:** bộ máy theme [Furina](https://github.com/furinamikuvn/antigravity-custom-theme-mod) đi cùng 3 điểm nhấn chọn lọc của [Claude Studio](https://github.com/eosglyph/agy-claude-studio) (cua Clawd, thanh chọn mức suy luận, con trỏ mượt) được khóa 10 guardrail chống xung đột và hỗ trợ khung chat hẹp (320px–540px).
+- **Cập nhật an toàn, quay lui offline:** pin phiên bản theo commit & SHA-256 trong [config/upstream.env](config/upstream.env), giữ nguyên preset và ảnh cá nhân, hỗ trợ `./rollback.sh` (và `--dry-run`) khi không có mạng, cùng kiểm tra sức khỏe 4 tầng bằng `./status.sh` (hỗ trợ `--json` và gợi ý lệnh khắc phục).
 
 ---
 
@@ -60,10 +60,12 @@ Mở lại Antigravity **từ menu ứng dụng**, rồi chạy `./status.sh` đ
 
 | Mục đích | Lệnh trong thư mục repo |
 | --- | --- |
-| So sánh bản đang cài và bản sắp cài | `./update.sh --dry-run` |
+| So sánh bản đang cài, kiểm tra drift & guardrail (chỉ đọc) | `./update.sh --dry-run` |
 | Xem và duyệt phiên bản mới từ Furina và Claude Studio | `./update.sh --latest` |
 | Lưu các phiên bản vừa duyệt cho lần cập nhật sau | `./update.sh --latest --save-pin` |
+| Kiểm tra kế hoạch & checksum trước khi quay lui (chỉ đọc) | `./rollback.sh --dry-run` |
 | Quay về bản trước khi còn bản dự phòng, kể cả khi offline | `./rollback.sh` |
+| Kiểm tra sức khỏe 4 tầng dạng JSON (tự động hóa / CI) | `./status.sh --json` |
 
 Mặc định, script dùng phiên bản đã pin trong [config/upstream.env](config/upstream.env). Với `--latest`, hãy kiểm tra kỹ commit và mã SHA-256 trước khi xác nhận; thêm `--save-pin` để ghi mốc mới vào repo.
 
