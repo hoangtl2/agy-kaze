@@ -79,6 +79,14 @@ fn http_ui_requires_both_live_listeners() {
     for ws in ["", "ws://127.0.0.1:9001/devtools/page/A01F", "ws://other:9000/devtools/page/A01F"] {
         assert!(!accepted(CdpTarget { web_socket_debugger_url: ws.into(), ..ui.clone() }));
     }
+    // A file descriptor can move, then be reused for an unrelated socket.
+    fs::rename("proc/456/fd/5", "proc/456/fd/6").unwrap();
+    symlink("socket:[99]", "proc/456/fd/5").unwrap();
+    assert!(accepted(ui.clone()));
+    fs::write("proc/net/tcp", tcp.repeat(2)).unwrap();
+    assert!(!accepted(ui.clone()));
+    fs::write("proc/net/tcp", tcp.replace(" 22", " invalid")).unwrap();
+    assert!(!accepted(ui.clone()));
     // A cached PID must never authorize a different listener or parent.
     fs::write("proc/net/tcp", tcp.replace(" 22", " 33")).unwrap();
     assert!(!accepted(ui.clone()));

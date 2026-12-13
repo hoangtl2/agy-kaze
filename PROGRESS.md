@@ -105,7 +105,7 @@ NEW_FEATURES_CREATED: 4/4
 - [x] DONE **R16.1**: Profile gestures and eliminate redundant cleanup.
 - [x] DONE **R16.2**: Measure and reduce transient node allocations with bounded reuse.
 - [x] DONE **R16.3**: Reduce pose/timer and composer scheduling overhead.
-- [ ] **R16.4**: Reduce Linux HTTP target verification work without weakening socket checks.
+- [x] DONE **R16.4**: Reduce Linux HTTP target verification work without weakening socket checks.
 
 ## Round 17 — Rendering and frame pacing
 - [ ] **R17.1**: Reduce unnecessary Itachi animation and layout work.
@@ -171,3 +171,4 @@ NEW_FEATURES_CREATED: 4/4
 - Completed **R16.1**: Skip inactive gesture cleanup. Median of 5 VM runs, 1,000 holds: Liz 5.83 -> 4.54 ms, Itachi 7.95 -> 6.40 ms (196 passed, 0 failed, composer cues and diff checks passed).
 - Completed **R16.2**: Weakly reuse detached artwork, one slot per effect. Estimated V8 allocations over 3,000 synchronous cycles: 92.7 -> 73.2 MiB Liz, 144.8 -> 106.3 MiB Itachi. Post-GC heap within 8 KiB. Browser GC may reclaim between gestures (196 passed, 0 failed, composer cues and diff checks passed).
 - Completed **R16.3**: Reuse per-host pose callbacks, skip inactive blink resets and check submit eligibility once. VM pose batches Liz 3.36 -> 2.84 ms, Itachi 4.70 -> 4.29 ms. Itachi peak RSS 82.5 -> 79.3 MiB, estimated allocations 106.4 -> 114.0 MiB (196 passed, 0 failed, composer cues and diff checks passed).
+- Completed **R16.4**: Scan TCP rows once and revalidate cached FD numbers. 1,000 optimized Rust fixture polls (512 background rows, 200 extra FDs per process) 258 -> 55 ms. Duplicate, malformed and reused descriptor checks and isolated offline release build passed (196 passed, 0 failed, composer cues and diff checks passed).
