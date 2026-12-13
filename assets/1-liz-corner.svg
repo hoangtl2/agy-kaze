@@ -13,11 +13,11 @@
       </feMerge>
     </filter>
   </defs>
-  <path d="M 4 30 L 4 11 Q 4 4 11 4 L 30 4" stroke="url(#lizCornerGrad)" stroke-width="1.8" stroke-linecap="round" filter="url(#lizCornerGlow)"/>
-  <path d="M 4 30 Q 2 33 6 34" stroke="#f27c98" stroke-width="1.1" stroke-linecap="round" opacity="0.82"/>
-  <path d="M 30 4 Q 33 2 34 6" stroke="#bdabe6" stroke-width="1.1" stroke-linecap="round" opacity="0.82"/>
-  <path d="M 9 21 L 9 12 Q 9 9 12 9 L 21 9" stroke="#f6cf9b" stroke-width="1.05" stroke-linecap="round" opacity="0.8"/>
-  <path d="M 10 5.5 L 11.2 8.8 L 14.5 10 L 11.2 11.2 L 10 14.5 L 8.8 11.2 L 5.5 10 L 8.8 8.8 Z" fill="#f8e3b6" filter="url(#lizCornerGlow)"/>
+  <path d="M4 30L4 11Q4 4 11 4L30 4" stroke="url(#lizCornerGrad)" stroke-width="1.8" stroke-linecap="round" filter="url(#lizCornerGlow)"/>
+  <path d="M4 30Q2 33 6 34" stroke="#f27c98" stroke-width="1.1" stroke-linecap="round" opacity="0.82"/>
+  <path d="M30 4Q33 2 34 6" stroke="#bdabe6" stroke-width="1.1" stroke-linecap="round" opacity="0.82"/>
+  <path d="M9 21L9 12Q9 9 12 9L21 9" stroke="#f6cf9b" stroke-width="1.05" stroke-linecap="round" opacity="0.8"/>
+  <path d="M10 5.5L11.2 8.8 14.5 10 11.2 11.2 10 14.5 8.8 11.2 5.5 10 8.8 8.8Z" fill="#f8e3b6" filter="url(#lizCornerGlow)"/>
   <polygon points="4,22 6,24 4,26 2,24" fill="#d52b4b"/>
   <circle cx="25" cy="4" r="1.6" fill="#bdabe6" opacity="0.92"/>
 </svg>
