@@ -168,6 +168,7 @@ Mở lại Antigravity **từ menu ứng dụng**, chọn **Custom theme → 1-L
 | --- | --- |
 | Thiếu công cụ khi cập nhật | Xem lại [Cài lần đầu](#cài-lần-đầu), bổ sung gói theo bản Linux đang dùng rồi chạy lại `./update.sh`. |
 | Theme chưa hiện hoặc báo `stale_port_file` | Thoát hẳn Antigravity, mở lại từ menu ứng dụng rồi chạy `./status.sh`. Nếu thiếu launcher người dùng, mở bằng `antigravity --remote-debugging-port=0`. |
+| CDP báo `alive` nhưng Furina báo `No Antigravity CDP page targets found` | Nếu đang dùng bản cũ, đóng hẳn Antigravity, chạy `./update.sh`, mở lại từ menu rồi kiểm tra `./status.sh`. Với giao diện HTTP, Furina cần đọc được `/proc` để xác minh hai cổng thuộc Antigravity và tiến trình con `language_server`. |
 | Không kết nối được `systemd --user` | Mở terminal ngay trong phiên desktop của tài khoản chạy Antigravity. Kiểm tra bằng `systemctl --user status antigravity-custom-theme.service`. |
 | Sửa CSS mà Furina lại clone và build | Mã bản build gồm commit Furina và mã kiểm tra của preset, ảnh, CSS và script patch. Script tự dùng lại bản đã build khi mã khớp và đủ file. |
 | Gõ tiếng Việt bị lệch dấu với IBus/Fcitx5 | Đặt `"smoothCaret": false` trong file cấu hình Claude Studio bên dưới rồi mở lại ứng dụng (`./update.sh` sẽ giữ nguyên tùy chỉnh này). |
@@ -204,7 +205,7 @@ Mở lại Antigravity **từ menu ứng dụng**, chọn **Custom theme → 1-L
 
 ### Kết quả kiểm tra lần 5
 
-195/195 kiểm thử đạt. Cả 10 thiết lập bảo vệ giữ nguyên so với `origin/main`. Tổng cộng 26 tệp tài nguyên (478,97 KiB), không có tệp thừa hoặc trùng lặp. CSS nhúng chiếm 206.191 byte.
+Tại lần kiểm tra thứ 5, 195/195 kiểm thử đạt. Cả 10 thiết lập bảo vệ giữ nguyên so với `origin/main`. Tổng cộng 26 tệp tài nguyên (478,97 KiB), không có tệp thừa hoặc trùng lặp. CSS nhúng chiếm 206.191 byte.
 
 | Preset | CSS nhúng | Số nút DOM tối đa (1 khung) | Số bộ hẹn giờ tối đa (1 khung) |
 | --- | ---: | ---: | ---: |

@@ -1260,7 +1260,8 @@ fi
 printf '\n=== 6. Furina No-Video Patch (patch-furina-no-video.py) ===\n'
 FPATCH="$REPO_ROOT/scripts/patch-furina-no-video.py"
 FTEST="$TMP_ROOT/furina_patch_test"
-mkdir -p "$FTEST/themes/assets" "$FTEST/engine"
+mkdir -p "$FTEST/themes/assets" "$FTEST/engine" "$FTEST/src"
+cp "$REPO_ROOT/tests/furina-http.rs" "$FTEST/src/cdp.rs"
 
 cat > "$FTEST/themes/themes.json" <<'EOF'
 {
@@ -1334,6 +1335,19 @@ fixture = Path(sys.argv[2]).read_text()
 
 
 class PatchSafety(unittest.TestCase):
+    def test_cdp_rejects_unknown_filter_and_symlinks(self):
+        src = self.root / "src"
+        src.mkdir()
+        path = src / "cdp.rs"
+        path.write_text("pub fn filter_antigravity_pages() {}")
+        with self.assertRaisesRegex(RuntimeError, "Unsupported Furina"):
+            patch.patch_cdp(self.root)
+        self.assertEqual(path.read_text(), "pub fn filter_antigravity_pages() {}")
+        path.unlink()
+        path.symlink_to(self.custom)
+        with self.assertRaisesRegex(RuntimeError, "symlink"):
+            patch.patch_cdp(self.root)
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -1419,6 +1433,16 @@ fi
 python3 "$FPATCH" --dir "$FTEST" \
   --custom-themes "$REPO_ROOT/config/custom-themes.json" \
   --custom-assets "$REPO_ROOT/assets" >/dev/null
+if (
+  cd "$FTEST" &&
+  sed 's|Path::new("/proc")|Path::new("proc")|' src/cdp.rs > filter.rs &&
+  rustc --edition=2021 --test filter.rs -o filter-tests &&
+  ./filter-tests
+); then
+  ok "Furina CDP: verified HTTP UI, dev server rejection, PID reuse and legacy targets"
+else
+  fail "Furina CDP: HTTP target filter"
+fi
 [ ! -e "$FTEST/themes/assets/wallpapergeminichan.mp4" ] && [ -f "$FTEST/themes/assets/wallpapergeminichan-poster.webp" ] \
   && ok "patch-no-video: removes mp4 while keeping webp" || fail "patch-no-video: asset cleanup"
 [ -f "$FTEST/themes/assets/1-liz.webp" ] && ok "patch-no-video: copies custom 1-liz.webp asset" || fail "patch-no-video: custom asset copy"

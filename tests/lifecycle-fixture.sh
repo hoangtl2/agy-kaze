@@ -37,13 +37,15 @@ seed_furina() {
 resolve_build_ids
 first_furina="$FURINA_BUILD_ID"
 first_release="$RELEASE_ID"
-cp "$REPO_ROOT/scripts/itachi-crow-rig.js" "$fixture/rig.original"
-echo '// cache fixture' >> "$REPO_ROOT/scripts/itachi-crow-rig.js"
-resolve_build_ids
-[[ "$first_furina" != "$FURINA_BUILD_ID" && "$first_release" != "$RELEASE_ID" ]]
-mv "$fixture/rig.original" "$REPO_ROOT/scripts/itachi-crow-rig.js"
-resolve_build_ids
-[[ "$first_furina" = "$FURINA_BUILD_ID" && "$first_release" = "$RELEASE_ID" ]]
+for source_file in itachi-crow-rig.js furina-http.rs; do
+  cp "$REPO_ROOT/scripts/$source_file" "$fixture/source.original"
+  echo '// cache fixture' >> "$REPO_ROOT/scripts/$source_file"
+  resolve_build_ids
+  [[ "$first_furina" != "$FURINA_BUILD_ID" && "$first_release" != "$RELEASE_ID" ]]
+  mv "$fixture/source.original" "$REPO_ROOT/scripts/$source_file"
+  resolve_build_ids
+  [[ "$first_furina" = "$FURINA_BUILD_ID" && "$first_release" = "$RELEASE_ID" ]]
+done
 seed_furina
 mkdir -p "$AGY_STUDIO_RELEASES/$STUDIO_RELEASE_ID"
 printf '{"name":"agy-claude-studio"}\n' > "$AGY_STUDIO_RELEASES/$STUDIO_RELEASE_ID/plugin.json"

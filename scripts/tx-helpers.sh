@@ -201,7 +201,7 @@ EOF
 resolve_build_ids() {
   local digest
   digest="$(cd "$REPO_ROOT" && {
-    sha256sum config/custom-themes.json scripts/patch-furina-no-video.py scripts/itachi-crow-rig.js scripts/liz-stage-rig.js scripts/composer-cues.js &&
+    sha256sum config/custom-themes.json scripts/patch-furina-no-video.py scripts/furina-http.rs scripts/itachi-crow-rig.js scripts/liz-stage-rig.js scripts/composer-cues.js &&
     find assets -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum
   } | sha256sum)"
   digest="${digest%% *}"
@@ -259,11 +259,11 @@ prepare_furina_release() {
     die "Commit Furina không khớp: yêu cầu $commit, thực tế $actual_head"
   fi
 
-  (cd "$stage_src" && cargo build --release --locked)
   python3 "$REPO_ROOT/scripts/patch-furina-no-video.py" \
     --dir "$stage_src" \
     --custom-themes "$REPO_ROOT/config/custom-themes.json" \
     --custom-assets "$REPO_ROOT/assets"
+  (cd "$stage_src" && cargo build --release --locked)
   (cd "$stage_src" && ./target/release/agy-theme --root "$stage_src" build)
 
   [ -x "$stage_src/target/release/agy-theme-daemon" ] || die "Thiếu binary agy-theme-daemon sau build."

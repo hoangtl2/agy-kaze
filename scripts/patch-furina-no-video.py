@@ -473,6 +473,34 @@ def patch_studio_js(furina_dir: str) -> None:
     atomic_write_text(studio_path, src, validate=node_check)
 
 
+def patch_cdp(furina_dir: str) -> None:
+    """Route plain HTTP through the Linux UI check before the legacy substring tests."""
+    directory = os.path.join(furina_dir, "src")
+    path = os.path.join(directory, "cdp.rs")
+    if os.path.islink(directory) or os.path.islink(path):
+        raise RuntimeError("Refusing symlink in src/cdp.rs")
+    with open(path, encoding="utf-8") as f:
+        src = f.read()
+    with open(os.path.join(os.path.dirname(__file__), "furina-http.rs"), encoding="utf-8") as f:
+        helper = f.read()
+    signature = "pub fn filter_antigravity_pages(targets: Vec<CdpTarget>) -> Vec<CdpTarget> {"
+    legacy = '''            t.url.starts_with("https://127.0.0.1:")
+                || t.url.contains("workbench")
+                || t.url.contains("launchpad")'''
+    branch = '''            if t.url.starts_with("http:") {
+                return agy_http::matches(t);
+            }
+'''
+    if src.count(signature) != 1 or src.count(legacy) != 1 or src.index(legacy) < src.index(signature):
+        raise RuntimeError("Unsupported Furina page filter in src/cdp.rs")
+    if "mod agy_http" in src or "agy_http::matches" in src:
+        if helper + "\n" + signature in src and branch + legacy in src:
+            return
+        raise RuntimeError("Inconsistent HTTP patch in src/cdp.rs")
+    src = src.replace(signature, helper + "\n" + signature).replace(legacy, branch + legacy)
+    atomic_write_text(path, src)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Remove video wallpaper support and inject custom presets into Furina")
     parser.add_argument("--dir", required=True, help="Furina directory root")
@@ -486,6 +514,7 @@ def main() -> int:
         return 1
 
     try:
+        patch_cdp(furina_dir)
         added = patch_themes_json(furina_dir, args.custom_themes, args.custom_assets)
         copied = copy_custom_assets(furina_dir, args.custom_assets)
         removed = remove_video_assets(furina_dir)

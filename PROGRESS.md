@@ -98,6 +98,9 @@ NEW_FEATURES_CREATED: 4/4
 ## Audit 5 (sau Vòng 15)
 - [x] DONE **A5.1**: Comprehensive Audit 5 (`inspect-presets.py --strict`, `bench-runtime.mjs --strict`, 10/10 guardrails, CSS guardrails, zero-leak, dead code check, `README.md` & `PROGRESS.md` update)
 
+## Runtime compatibility
+- [x] DONE **CDP.1**: Recognize Antigravity HTTP pages on Linux and rebuild Furina when the selector changes.
+
 ---
 
 ## Execution Log
@@ -149,3 +152,4 @@ NEW_FEATURES_CREATED: 4/4
 - Completed **R15.2**: Added strict blur cancellation, Vietnamese composition and alternating two-frame hold checks with JSON assertions. Both presets passed 200 isolated cycles (195 passed, 0 failed, composer cues and git diff --check passed).
 - Completed **R15.3**: Brightened gold and rose keyboard outlines, enabled long-word wrapping and increased usable bubble width at 320px. Inlined CSS 205,994 -> 206,191 B (+197 B), strict inspection passed (195 passed, 0 failed, composer cues and git diff --check passed).
 - Completed **A5.1**: Audit 5 verified 26 assets (478.97 KiB), 206,191 B inline (1-Liz 47.21 KiB, Itachi 154.15 KiB), no orphans, duplicates, errors or warnings. Peak DOM/timers 26/3 and 72/7, 200 two-frame cycles each, zero leaks and internal traversals. 10/10 guardrails unchanged, 58 transform/opacity keyframes, no forbidden CSS or Python caches. Updated Vietnamese README (195 passed, 0 failed, composer cues and git diff --check passed).
+- Completed **CDP.1**: Patched the shared Furina selector before Cargo builds. Verified the HTTP URL, title, WebSocket ID and port, and both listener owners via /proc. Offline release build passed in an isolated copy. The read-only filter matched exactly one live Antigravity page. No deployment or service restart. 196 passed, 0 failed, composer cues, strict inspector, strict benchmark and git diff --check passed.
