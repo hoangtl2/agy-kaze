@@ -223,7 +223,7 @@ function mountItachiCrowRig(root = document) {
 
   function playSusanoo(host, entry) {
     if (host.isConnected === false || !canAnimate()) return;
-    const restarting = entry.rig.dataset.susanoo || entry.rig.dataset.cast || entry.susanoo;
+    const restarting = entry.susanoo;
     resetCast(host, entry);
     // Commit cleared pose before triggering Susanoo keyframes.
     if (restarting) void entry.rig.offsetWidth;
@@ -244,7 +244,7 @@ function mountItachiCrowRig(root = document) {
 
   function playBunshin(host, entry) {
     if (host.isConnected === false || !canAnimate()) return;
-    const restarting = entry.rig.dataset.bunshin || entry.rig.dataset.cast || entry.burst;
+    const restarting = entry.burst;
     resetCast(host, entry);
     // Commit the old pose and ripple before restarting their keyframes.
     if (restarting) void entry.rig.offsetWidth;

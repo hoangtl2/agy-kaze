@@ -482,6 +482,12 @@
     18% { opacity: .85; }
     to { transform: scale(2.15); opacity: 0; }
   }
+  /* A different name restarts the ripple on cast → Bunshin without a layout read. */
+  @keyframes itachi-bunshin-ripple {
+    0% { transform: scale(.55); opacity: 0; }
+    18% { opacity: .85; }
+    to { transform: scale(2.15); opacity: 0; }
+  }
   @keyframes itachi-pupil-cast {
     0% { transform: translate(-50%, 50%) scale(.15) rotate(-110deg); opacity: 0; }
     15% { transform: translate(-50%, 50%) scale(1.06) rotate(0deg); opacity: 1; }
@@ -523,7 +529,8 @@
     filter: drop-shadow(0 1px 1px #bc4055);
     --size: .8;
     --flight: 700ms;
-    animation: itachi-flight var(--flight) ease-out var(--launch) both;
+    opacity: 0;
+    animation: itachi-flight var(--flight) ease-out var(--launch);
   }
   .bunshin-clone[data-flight="left"] {
     --mid-x: -62%; --mid-y: -18%; --dx: -158%; --dy: -89%; --bank: -27deg;
@@ -620,14 +627,14 @@
     inset: -35%;
     background: repeating-conic-gradient(from 15deg, transparent 0deg 65deg, #ec3658a6 91deg, #290414 113deg, transparent 120deg);
     mask-image: radial-gradient(circle, transparent 27%, black 45%, transparent 71%);
-    animation: itachi-vortex 450ms ease-out both;
+    animation: itachi-vortex 450ms ease-out;
   }
   @keyframes itachi-vortex {
     0% { transform: scale(.55) rotate(-140deg); opacity: 0; }
     22% { opacity: 1; }
     to { transform: scale(1.7) rotate(120deg); opacity: 0; }
   }
-  .itachi-mangekyo[data-bunshin]::after { animation: itachi-ripple 520ms ease-out both; }
+  .itachi-mangekyo[data-bunshin]::after { animation: itachi-bunshin-ripple 520ms ease-out; }
 
   .surface-composer[data-bunshin]::after { animation: itachi-rim-turn 610ms var(--itachi-ease-out) 100ms; }
   @keyframes itachi-rim-turn {
@@ -734,7 +741,7 @@
     animation: itachi-susanoo-avatar 2250ms ease-out both;
   }
   .susanoo-ribs { --s-row: 0%; transform-origin: 50% 92%; animation: itachi-susanoo-ribs 2250ms ease-out both; }
-  .susanoo-slash { --s-row: 60%; transform-origin: 50% 60%; animation: itachi-susanoo-slash 640ms cubic-bezier(.16,1,.3,1) 240ms both; }
+  .susanoo-slash { --s-row: 60%; transform-origin: 50% 60%; opacity: 0; animation: itachi-susanoo-slash 640ms cubic-bezier(.16,1,.3,1) 240ms; }
   .susanoo-magatama { --s-row: 80%; transform-origin: 50% 60%; animation: itachi-susanoo-magatama 2250ms linear both; }
   .susanoo-sparks { --s-row: 100%; --sp-x: -5%; animation: itachi-susanoo-sparks 760ms ease-out infinite; }
   .susanoo-sparks-b { --s-row: 100%; --sp-x: 6%; animation: itachi-susanoo-sparks 890ms ease-out -.38s infinite; }
@@ -744,7 +751,8 @@
     border-radius: 50%;
     border: 1.5px solid #fff4cc;
     box-shadow: 0 0 14px #ff5a26cc, inset 0 0 12px #ff9c4799;
-    animation: itachi-susanoo-shock 380ms cubic-bezier(.16,1,.3,1) both;
+    opacity: 0;
+    animation: itachi-susanoo-shock 380ms cubic-bezier(.16,1,.3,1);
   }
   .susanoo-flames {
     mask-image: radial-gradient(ellipse 48% 45% at 50% 56%, black 42%, rgba(0, 0, 0, .65) 68%, transparent 94%);

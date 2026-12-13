@@ -2883,7 +2883,7 @@ if node "$bench" --strict --json --iterations 50 >"$TMP_ROOT/bench.json" &&
       .stress.isolatedCycles == 50 and
       .leaks.total == 0 and .hiddenTimers == 0 and .resumedTimers > 0 and
       .noise.closestCalls == 0 and .noise.querySelectorAllCalls == 0 and
-      .noise.internalClosestCalls == 0 and .noise.internalQuerySelectorAllCalls == 0 and .thrash.reflowReads > 0))' \
+      .noise.internalClosestCalls == 0 and .noise.internalQuerySelectorAllCalls == 0 and .thrash.reflowReads == 50))' \
     "$TMP_ROOT/bench.json" >/dev/null; then
   ok 'benchmark strict JSON passes noise, visibility, IME, blur, two-frame and teardown checks'
 else

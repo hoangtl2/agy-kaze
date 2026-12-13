@@ -108,7 +108,7 @@ NEW_FEATURES_CREATED: 4/4
 - [x] DONE **R16.4**: Reduce Linux HTTP target verification work without weakening socket checks.
 
 ## Round 17 — Rendering and frame pacing
-- [ ] **R17.1**: Reduce unnecessary Itachi animation and layout work.
+- [x] DONE **R17.1**: Reduce unnecessary Itachi animation and layout work.
 - [ ] **R17.2**: Optimize 1-Liz stage and typing effects.
 - [ ] **R17.3**: Audit CSS repaint, compositing and selector cost.
 - [ ] **R17.4**: Extend runtime benchmark with gesture, allocation and latency metrics.
@@ -172,3 +172,4 @@ NEW_FEATURES_CREATED: 4/4
 - Completed **R16.2**: Weakly reuse detached artwork, one slot per effect. Estimated V8 allocations over 3,000 synchronous cycles: 92.7 -> 73.2 MiB Liz, 144.8 -> 106.3 MiB Itachi. Post-GC heap within 8 KiB. Browser GC may reclaim between gestures (196 passed, 0 failed, composer cues and diff checks passed).
 - Completed **R16.3**: Reuse per-host pose callbacks, skip inactive blink resets and check submit eligibility once. VM pose batches Liz 3.36 -> 2.84 ms, Itachi 4.70 -> 4.29 ms. Itachi peak RSS 82.5 -> 79.3 MiB, estimated allocations 106.4 -> 114.0 MiB (196 passed, 0 failed, composer cues and diff checks passed).
 - Completed **R16.4**: Scan TCP rows once and revalidate cached FD numbers. 1,000 optimized Rust fixture polls (512 background rows, 200 extra FDs per process) 258 -> 55 ms. Duplicate, malformed and reused descriptor checks and isolated offline release build passed (196 passed, 0 failed, composer cues and diff checks passed).
+- Completed **R17.1**: Separate Bunshin ripple and release transparent finished animations. Layout reads 400 -> 200 per 200 cycles. Firefox headless, 480 frames each vs R16: >25 ms 102 -> 71, average 41.6 -> 47.9 fps, below target (196 passed, 0 failed, composer cues and diff checks passed).
