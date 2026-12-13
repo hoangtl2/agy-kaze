@@ -6,23 +6,30 @@ source "$REPO_ROOT/scripts/lib.sh"
 source "$REPO_ROOT/scripts/tx-helpers.sh"
 
 AUTO_YES=0
+DRY_RUN=0
 
 usage() {
   cat <<'EOF'
-Usage: rollback.sh [--yes]
+Usage: rollback.sh [--yes] [--dry-run]
 EOF
 }
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --yes|-y) AUTO_YES=1; shift ;;
+    --dry-run) DRY_RUN=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) die "Tham số không hợp lệ: $1" ;;
   esac
 done
 
-init_paths
-acquire_lock
+if [ "$DRY_RUN" -eq 1 ]; then
+  init_preview_paths
+  log_info "[dry-run] Kiểm tra rollback (không thay đổi file hay dịch vụ)."
+else
+  init_paths
+  acquire_lock
+fi
 
 # Recover interrupted directory swap leftovers first if any exist
 recover_stale_dir_leftovers() {
@@ -61,8 +68,17 @@ recover_pending_tx() {
   op="$(jq -r '.pending.op // ""' "$AGY_STATE_FILE")"
   tx_dir="$AGY_TX_BACKUPS_DIR/$tx_id"
 
-  jq -e --arg tx "$tx_id" --arg op "$op" '.txId == $tx and .op == $op' "$tx_dir/manifest.json" >/dev/null ||
-    die "Không tìm thấy snapshot hợp lệ cho $tx_id. Giữ giao dịch pending để phục hồi."
+  log_info "Kế hoạch phục hồi pending: txId=$tx_id, op=$op"
+  if [[ -z "$tx_id" || "$tx_id" = */* || "$tx_id" = . || "$tx_id" = .. || -z "$op" ]] ||
+     ! jq -e --arg tx "$tx_id" --arg op "$op" '.txId == $tx and .op == $op' "$tx_dir/manifest.json" >/dev/null 2>&1; then
+    log_err "Không tìm thấy snapshot hợp lệ cho $tx_id. Giữ giao dịch pending để phục hồi."
+    log_hint "Khôi phục snapshot gốc tại $tx_dir (gồm manifest.json) rồi chạy lại ./rollback.sh."
+    exit 1
+  fi
+  if [ "$DRY_RUN" -eq 1 ]; then
+    log_ok "Snapshot hợp lệ: $tx_dir"
+    return 0
+  fi
 
   log_warn "Đang phục hồi giao dịch dang dở ($tx_id, op=$op)..."
   check_host_closed
@@ -115,6 +131,7 @@ recover_pending_tx() {
       systemctl --user daemon-reload || true
     fi
   else
+    log_hint "Khôi phục snapshot gốc tại $tx_dir rồi chạy lại ./rollback.sh."
     die "Thiếu snapshot $tx_dir. Giữ giao dịch pending để phục hồi."
   fi
 
@@ -132,23 +149,30 @@ recover_pending_tx() {
 }
 
 if [ ! -f "$AGY_STATE_FILE" ]; then
+  if [ "$DRY_RUN" -eq 1 ]; then
+    log_info "Chưa cài đặt (không có state.json). Chỉ dọn thư mục tạm còn sót nếu có."
+    exit 0
+  fi
   recover_stale_dir_leftovers
   log_info "Chưa có state.json; đã dọn sạch thư mục tạm (nếu có)."
   exit 0
 fi
 
-PENDING_VAL="$(jq -c '.pending // null' "$AGY_STATE_FILE")"
+PENDING_VAL="$(jq -c '.pending' "$AGY_STATE_FILE")"
 if [ "$PENDING_VAL" != "null" ]; then
   recover_pending_tx
   exit 0
 fi
 
-recover_stale_dir_leftovers
+if [ "$DRY_RUN" -eq 0 ]; then
+  recover_stale_dir_leftovers
+fi
 
 # Case 2: Proactive offline rollback from active -> previous
 PREV_OBJ="$(jq -c '.previous // null' "$AGY_STATE_FILE")"
 if [ "$PREV_OBJ" = "null" ]; then
-  log_info "Không có phiên bản previous để quay lui. Nếu muốn gỡ cài đặt, hãy chạy './uninstall.sh'."
+  log_info "Không có phiên bản previous để quay lui."
+  log_hint "Chạy ./uninstall.sh nếu muốn gỡ cài đặt."
   exit 0
 fi
 
@@ -163,13 +187,27 @@ PREV_HASH="$(jq -r '.previous.deployedHash' "$AGY_STATE_FILE")"
 PREV_FURINA_DIR="$AGY_FURINA_RELEASES/$PREV_FC"
 PREV_STUDIO_DIR="$AGY_DATA_DIR/$PREV_SRD"
 
-[ -x "$PREV_FURINA_DIR/target/release/agy-theme-daemon" ] || die "Thiếu artifact Furina cho previous ($PREV_FURINA_DIR)."
-[ -f "$PREV_STUDIO_DIR/plugin.json" ] || die "Thiếu artifact Studio cho previous ($PREV_STUDIO_DIR)."
+previous_error() {
+  log_err "$1"
+  log_hint "Khôi phục artifact gốc của $PREV_ID từ bản sao lưu vào $2 rồi kiểm tra lại bằng ./rollback.sh --dry-run."
+  exit 1
+}
 
-VERIFY_PREV_HASH="$(python3 "$REPO_ROOT/scripts/extract-studio-zip.py" hash --dir "$PREV_STUDIO_DIR")"
-[ "$VERIFY_PREV_HASH" = "$PREV_HASH" ] || die "Artifact Studio của previous bị hỏng checksum ($VERIFY_PREV_HASH != $PREV_HASH)."
+printf 'Quay lui phiên bản: %s -> %s\n' "$CUR_ID" "$PREV_ID"
+daemon="$PREV_FURINA_DIR/target/release/agy-theme-daemon"
+[ -f "$daemon" ] && [ -x "$daemon" ] ||
+  previous_error "Thiếu daemon Furina hoặc không thể thực thi ($daemon)." "$PREV_FURINA_DIR"
+[ -f "$PREV_STUDIO_DIR/plugin.json" ] ||
+  previous_error "Thiếu plugin.json của Studio ($PREV_STUDIO_DIR)." "$PREV_STUDIO_DIR"
+VERIFY_PREV_HASH="$(python3 "$REPO_ROOT/scripts/extract-studio-zip.py" hash --dir "$PREV_STUDIO_DIR")" ||
+  previous_error "Không đọc được checksum Studio." "$PREV_STUDIO_DIR"
+[ "$VERIFY_PREV_HASH" = "$PREV_HASH" ] ||
+  previous_error "Sai checksum deployedHash của Studio ($VERIFY_PREV_HASH != $PREV_HASH)." "$PREV_STUDIO_DIR"
 
-printf 'Quay lui phiên bản: %s  -->  %s\n' "$CUR_ID" "$PREV_ID"
+if [ "$DRY_RUN" -eq 1 ]; then
+  log_ok "Daemon Furina, Studio plugin.json và checksum deployedHash hợp lệ."
+  exit 0
+fi
 if [ "$AUTO_YES" -ne 1 ]; then
   read -r -p "Xác nhận quay lui về phiên bản trước? [y/N] " ans
   case "${ans:-N}" in
@@ -226,7 +264,11 @@ activate_systemd_unit
 # Verify installed layers
 "$REPO_ROOT/scripts/apply-config.sh" --check "$AGY_STUDIO_CONFIG"
 ACTUAL_HASH="$(python3 "$REPO_ROOT/scripts/extract-studio-zip.py" hash --dir "$AGY_PLUGIN_DIR")"
-[ "$ACTUAL_HASH" = "$PREV_HASH" ] || die "deployedHash không khớp sau khi quay lui."
+if [ "$ACTUAL_HASH" != "$PREV_HASH" ]; then
+  log_err "deployedHash không khớp sau khi quay lui."
+  log_hint "Chạy lại ./rollback.sh để phục hồi snapshot của $TX_ID."
+  exit 1
+fi
 
 # Swap active <-> previous cleanly and clear pending
 OLD_ACTIVE="$(jq -c '.active' "$AGY_STATE_FILE")"

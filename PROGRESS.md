@@ -25,7 +25,7 @@ NEW_FEATURES_CREATED: 0/4
 ## Round 3 — Nâng cấp CLI vận hành (`status.sh`, `lib.sh`, `apply-config.sh`, `update.sh`, `rollback.sh`)
 - [x] DONE **R3.1**: Add `--json` machine-readable 4-tier health output to `status.sh` + actionable remediation hints
 - [x] DONE **R3.2**: Enhance diagnostics, drift detection, and actionable recovery hints in `scripts/lib.sh` & `scripts/apply-config.sh`
-- [ ] **R3.3**: Harden safe old-release cleanup (always preserving `active` + `previous`) & drift/rollback diagnostics in `update.sh` and `rollback.sh` + isolated unit tests in `tests/run-tests.sh`
+- [x] DONE **R3.3**: Harden safe old-release cleanup (always preserving `active` + `previous`) & drift/rollback diagnostics in `update.sh` and `rollback.sh` + isolated unit tests in `tests/run-tests.sh`
 
 ## Audit 1 (sau Vòng 3)
 - [ ] **A1.1**: Comprehensive audit (payload budget, 10 guardrails, CSS guardrails, zero-leak, dead code cleanup, `README.md` update)
@@ -49,3 +49,4 @@ NEW_FEATURES_CREATED: 0/4
 - Completed **R2.3**: Hardened multi-pointer tracking, rapid gesture/pose thrashing, and detached/missing-WAAPI edge cases across `itachi-crow-rig.js`, `liz-stage-rig.js`, and `composer-cues.js` + 20-step/10-cycle VM stress tests (`94 passed, 0 failed`). Round 2 complete!
 - Completed **R3.1**: Added `--json` 4-tier health report & actionable Vietnamese remediation hints to `status.sh` + 11 isolated tests (`105 passed, 0 failed`).
 - Completed **R3.2**: Added `log_hint`, traceback-free `check_fail_closed_gate`, safe `prune_old_releases` helper in `scripts/lib.sh`, and `--check --json` + recovery hints in `scripts/apply-config.sh` + 15 new isolated unit tests (`120 passed, 0 failed`).
+- Completed **R3.3**: Hardened `run_gc_cleanup` in `scripts/tx-helpers.sh` (always preserving active/previous/live target & 2 newest tx backups), added read-only drift diagnostics to `update.sh --dry-run` and `--dry-run` preview + recovery hints to `rollback.sh` (`121 passed, 0 failed`). Round 3 complete!

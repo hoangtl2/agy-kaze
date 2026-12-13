@@ -464,6 +464,114 @@ else
   fail "setup.sh --dry-run: unexpectedly created files"
 fi
 
+# Separate installation so these checks cannot affect the lifecycle fixture.
+test_transactions() (
+  local root="$TMP_ROOT/transactions"
+  export HOME="$root/home" XDG_DATA_HOME="$root/data" XDG_CONFIG_HOME="$root/config"
+  export XDG_RUNTIME_DIR="$root/runtime" PATH="$root/bin:$PATH"
+  mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$root/bin"
+  mkdir -m 0700 "$XDG_RUNTIME_DIR"
+  printf '#!/bin/sh\ntouch "$HOME/systemctl-called"\nexit 1\n' > "$root/bin/systemctl"
+  chmod +x "$root/bin/systemctl"
+  source "$REPO_ROOT/scripts/tx-helpers.sh"
+  init_paths
+  local f="$AGY_FURINA_RELEASES" s="$AGY_STUDIO_RELEASES" tx="$AGY_TX_BACKUPS_DIR"
+  mkdir -p "$f"/{a,b,c,d,live,old} "$s"/{active,previous,old} "$tx"/{old,new,newer,.hidden}
+  ln -s releases/live "$AGY_FURINA_CURRENT"
+  ln -s old "$tx/link"
+  touch "$tx/file"
+  touch -d @100 "$tx/old"
+  touch -d @200 "$tx/new"
+  touch -d @300 "$tx/newer"
+  mkdir -p "$AGY_PLUGIN_DIR.agy-old" "$AGY_PLUGIN_ROOT/.agy-stage-test"
+
+  fingerprint() {
+    (cd "$root" && {
+      find . -printf '%p %y %m %i %T@ %C@ %l\n' | LC_ALL=C sort
+      find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum
+    }) | sha256sum
+  }
+
+  preview() {
+    local expected="$1" script="$2" before output rc=0 pattern
+    shift 2
+    before="$(fingerprint)"
+    output="$("$REPO_ROOT/$script" --dry-run --yes 2>&1)" || rc=$?
+    if [ "$rc" != "$expected" ] || [ "$before" != "$(fingerprint)" ]; then
+      printf 'Preview failed or mutated files (%s, rc=%s): %s\n' "$script" "$rc" "$output" >&2
+      return 1
+    fi
+    for pattern in "$@"; do
+      grep -Fq -- "$pattern" <<<"$output" || { echo "Missing $pattern in $output" >&2; return 1; }
+    done
+  }
+
+  preview 0 rollback.sh "Chưa cài đặt" || return 1
+  preview 1 update.sh "./setup.sh" || return 1
+  local invalid before
+  for invalid in '' '{bad' '[]' '{"active":{}}' '{"active":{"releaseId":"a"},"extra":NaN}' \
+    '{"active":{"releaseId":"a"},"pending":{"txId":"old","op":"update"}}'; do
+    if [ -n "$invalid" ]; then printf '%s' "$invalid" > "$AGY_STATE_FILE"; fi
+    before="$(fingerprint)"
+    run_gc_cleanup 2>"$TMP_ROOT/gc.warn" || return 1
+    grep -q WARN "$TMP_ROOT/gc.warn" && [ "$before" = "$(fingerprint)" ] || return 1
+  done
+  preview 1 rollback.sh "txId=old" "snapshot" "Gợi ý" || return 1
+  echo '{"txId":"old","op":"update"}' > "$tx/old/manifest.json"
+  preview 0 rollback.sh "txId=old" "op=update" "Snapshot hợp lệ" || return 1
+  touch -d @100 "$tx/old"
+
+  echo '{"active":{"releaseId":"A"}}' > "$AGY_STATE_FILE"
+  preview 0 rollback.sh "previous" "./uninstall.sh" || return 1
+  mkdir -p "$AGY_PLUGIN_DIR" "$f/b/target/release"
+  echo '{}' > "$s/previous/plugin.json"
+  cp "$s/previous/plugin.json" "$AGY_PLUGIN_DIR/"
+  local hash
+  hash="$(python3 "$EPY" hash --dir "$s/previous")"
+  jq -n --arg hash "$hash" '{
+    active:{releaseId:"A",furinaBuildId:"a",furinaCommit:"c",studioVersion:"old",
+            studioReleaseDir:"studio/releases/active",deployedHash:$hash},
+    previous:{releaseId:"B",furinaBuildId:"b",furinaCommit:"d",
+              studioReleaseDir:"studio/releases/previous",deployedHash:$hash},pending:null
+  }' > "$AGY_STATE_FILE"
+  run_gc_cleanup || return 1
+  local dir
+  for dir in "$f"/{a,b,c,d} "$AGY_FURINA_CURRENT" "$s"/{active,previous} "$tx"/{new,newer,.hidden}; do
+    [ -d "$dir" ] || return 1
+  done
+  [[ ! -e "$f/old" && ! -e "$s/old" && ! -e "$tx/old" && -L "$tx/link" && -f "$tx/file" ]] || return 1
+
+  preview 1 rollback.sh "daemon" "Gợi ý" || return 1
+  touch "$f/b/target/release/agy-theme-daemon"
+  chmod +x "$f/b/target/release/agy-theme-daemon"
+  preview 0 rollback.sh "A -> B" "deployedHash hợp lệ" || return 1
+  echo changed >> "$s/previous/plugin.json"
+  preview 1 rollback.sh "checksum" "Gợi ý" || return 1
+  rm "$s/previous/plugin.json"
+  preview 1 rollback.sh "plugin.json" "Gợi ý" || return 1
+
+  "$ACFG" --init "$AGY_STUDIO_CONFIG" >/dev/null || return 1
+  preview 0 update.sh "Current release : A" "Target release" "Pin drift       : yes" \
+    "Furina commit   : c ->" "Studio version  : old ->" "guardrails: ok" "deployedHash: match" "Update needed   : yes" || return 1
+  resolve_upstream_pins 0 1 || return 1
+  resolve_build_ids || return 1
+  jq --arg id "$RELEASE_ID" --arg fc "$RESOLVED_FURINA_COMMIT" --arg sv "$RESOLVED_EOS_VERSION" \
+    '.active |= (.releaseId = $id | .furinaCommit = $fc | .studioVersion = $sv)' \
+    "$AGY_STATE_FILE" > "$root/current.json" || return 1
+  mv "$root/current.json" "$AGY_STATE_FILE"
+  preview 0 update.sh "Pin drift       : no" "guardrails: ok" "deployedHash: match" "Update needed   : no" || return 1
+  echo '{}' > "$AGY_STUDIO_CONFIG"
+  preview 0 update.sh "guardrails: failed" "glassEffect" "Update needed   : yes" || return 1
+  echo changed >> "$AGY_PLUGIN_DIR/plugin.json"
+  preview 0 update.sh "deployedHash: mismatch" "Gợi ý" || return 1
+)
+
+if test_transactions; then
+  ok "transactions: safe cleanup, pending recovery, artifact verification and read-only previews"
+else
+  fail "transactions: cleanup or dry-run regression"
+fi
+
 # ── 6. Furina No-Video Patch Tests ───────────────────────────────────────────
 printf '\n=== 6. Furina No-Video Patch (patch-furina-no-video.py) ===\n'
 FPATCH="$REPO_ROOT/scripts/patch-furina-no-video.py"
