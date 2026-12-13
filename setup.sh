@@ -25,9 +25,19 @@ while [ "$#" -gt 0 ]; do
     --skip-desktop) SKIP_DESKTOP=1; shift ;;
     --save-pin) SAVE_PIN=1; shift ;;
     -h|--help) usage; exit 0 ;;
-    *) die "Tham số không hợp lệ: $1" ;;
+    *)
+      log_err "Tham số không hợp lệ: $1"
+      usage >&2
+      exit 2
+      ;;
   esac
 done
+
+if [ "$SAVE_PIN" -eq 1 ] && [ "$USE_LATEST" -ne 1 ]; then
+  log_err "--save-pin chỉ dùng cùng --latest."
+  usage >&2
+  exit 2
+fi
 
 if [ "$DRY_RUN" -eq 1 ]; then
   init_preview_paths
@@ -50,9 +60,20 @@ if [ "$DRY_RUN" -eq 1 ]; then
   if [ -f "$AGY_DESKTOP_FILE" ]; then desktop_status=present; fi
   printf '  Desktop launcher: %s (%s)\n' "$desktop_status" "$AGY_DESKTOP_FILE"
   if [ -f "$AGY_STATE_FILE" ]; then
+    if ! jq -es 'length == 1 and (.[0] | type) == "object"' "$AGY_STATE_FILE" >/dev/null 2>&1; then
+      log_err "state.json không hợp lệ ($AGY_STATE_FILE)."
+      log_hint "./rollback.sh"
+      exit 1
+    fi
+    pending_tx="$(jq -r '.pending.txId // empty' "$AGY_STATE_FILE")"
     active_release="$(jq -r '.active.releaseId // "unknown"' "$AGY_STATE_FILE")"
     printf '  Active release: %s\n' "$active_release"
-    log_hint "./update.sh"
+    if [ -n "$pending_tx" ]; then
+      printf '  Pending tx: %s\n' "$pending_tx"
+      log_hint "./rollback.sh"
+    else
+      log_hint "./update.sh"
+    fi
   fi
   exit 0
 fi

@@ -1021,7 +1021,8 @@ test_transactions() (
     if [ "${1:-}" = --purge ]; then args+=(--purge); shift; fi
     before="$(fingerprint)"
     output="$("$REPO_ROOT/$script" --dry-run "${args[@]}" </dev/null 2>&1)" || rc=$?
-    if [ "$rc" != "$expected" ] || [ "$before" != "$(fingerprint)" ]; then
+    if [ "$rc" != "$expected" ] || [ "$before" != "$(fingerprint)" ] ||
+       [[ "$output" == *"jq: "* || "$output" == *"parse error:"* ]]; then
       printf 'Preview failed or mutated files (%s, rc=%s): %s\n' "$script" "$rc" "$output" >&2
       return 1
     fi
@@ -1029,6 +1030,32 @@ test_transactions() (
       grep -Fq -- "$pattern" <<<"$output" || { echo "Missing $pattern in $output" >&2; return 1; }
     done
   }
+
+  local script flag rc before
+  for script in setup.sh update.sh; do
+    for flag in -h --help --bogus --save-pin; do
+      before="$(fingerprint)"
+      rc=0
+      "$REPO_ROOT/$script" "$flag" </dev/null >"$TMP_ROOT/cli.out" 2>"$TMP_ROOT/cli.err" || rc=$?
+      [[ "$before" == "$(fingerprint)" ]] || return 1
+      case "$flag" in
+        -h|--help)
+          [[ $rc == 0 && ! -s "$TMP_ROOT/cli.err" ]] || return 1
+          grep -Fq 'Usage:' "$TMP_ROOT/cli.out" || return 1
+          ;;
+        *)
+          [[ $rc == 2 ]] || return 1
+          grep -Fq 'Usage:' "$TMP_ROOT/cli.err" || return 1
+          if [[ "$flag" == --save-pin ]]; then
+            grep -Fq -- '--save-pin chỉ dùng cùng --latest.' "$TMP_ROOT/cli.err" || return 1
+          else
+            grep -Fq 'Tham số không hợp lệ: --bogus' "$TMP_ROOT/cli.err" || return 1
+          fi
+          ;;
+      esac
+    done
+  done
+  ok "setup and update: help and invalid arguments use correct streams and exit codes"
 
   # Trap fallback runtime resolution before it can create anything in /tmp.
   unset XDG_RUNTIME_DIR
@@ -1073,9 +1100,19 @@ test_transactions() (
     echo '{}' > "$AGY_BASELINE_DIR/manifest.json"
     echo '{"pending":{"txId":"interrupted"}}' > "$AGY_STATE_FILE"
     preview 1 uninstall.sh "pending" "Gợi ý: ./rollback.sh" || exit 1
+    for script in setup.sh update.sh; do
+      preview 0 "$script" "Pending tx: interrupted" "Gợi ý: ./rollback.sh" || exit 1
+    done
+    for invalid_state in '{broken' '' '[]' '{} {}'; do
+      printf '%s' "$invalid_state" > "$AGY_STATE_FILE"
+      for script in setup.sh update.sh; do
+        preview 1 "$script" "state.json không hợp lệ" "Gợi ý: ./rollback.sh" || exit 1
+      done
+    done
     rm "$AGY_STATE_FILE"
     preview 0 uninstall.sh --purge "  - $AGY_DATA_DIR" || exit 1
   ) || return 1
+  ok "setup and update: malformed state and pending recovery previews are read-only"
   ok "uninstall: restore, removal, purge and pending recovery previews are read-only"
 
   init_paths

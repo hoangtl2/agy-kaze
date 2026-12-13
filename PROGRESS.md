@@ -86,7 +86,7 @@ NEW_FEATURES_CREATED: 4/4
 - [x] DONE **R13.3**: Deep-audit `assets/1-liz-composer.css` & `assets/itachi-composer.css` keyframes and duplicate declarations (shrink inlined CSS payload further with 100% visual & reduced-motion parity) + verify via `inspect-presets.py --strict`
 
 ## Round 14 — Gia cố Sâu Lifecycle CLI (`setup.sh`, `update.sh`, `rollback.sh`, `uninstall.sh`) & Desktop Parser
-- [ ] **R14.1**: Harden `setup.sh` & `update.sh` CLI argument validation (`-h`/`--help`, unknown flag exit 2, `--save-pin` validation, actionable hints) + isolated tests in `tests/run-tests.sh`
+- [x] DONE **R14.1**: Harden `setup.sh` & `update.sh` CLI argument validation (`-h`/`--help`, unknown flag exit 2, `--save-pin` validation, actionable hints) + isolated tests in `tests/run-tests.sh`
 - [ ] **R14.2**: Harden `rollback.sh` & `uninstall.sh` edge cases (corrupted `manifest.json`, missing `tx` backup dir, unknown flags exit 2, actionable hints) + isolated tests in `tests/run-tests.sh`
 - [ ] **R14.3**: Harden `scripts/pin-linux-desktop.py` edge cases (multiple `[Desktop Action]` groups, escaped quotes/spaces in `Exec=`, missing trailing newline, strict `--dry-run` immutability) + unit tests in `tests/run-tests.sh`
 
@@ -142,3 +142,4 @@ NEW_FEATURES_CREATED: 4/4
 - Completed **R13.1**: Hardened `scripts/patch-furina-no-video.py` with strict non-finite JSON rejection, symlink guards on themes/assets, fail-closed `removeCustomTheme()` & unterminated rig marker checks, and pre-replace `node --check` validation leaving originals intact on syntax failure + 6 isolated unit tests (`195 passed, 0 failed`).
 - Completed **R13.2**: Added offline `Tương phản cao` (`prefers-contrast: more`) simulator with URL persistence & preset-specific palettes, cached telemetry element + unchanged-text skip, and composition-safe Enter handling in `docs/preview.html` + static checks (`195 passed, 0 failed`).
 - Completed **R13.3**: Deduplicated overlay declarations, consolidated compatible motion blocks, and compacted exact keyframe stops in `assets/1-liz-composer.css` & `assets/itachi-composer.css` (1,329 normalized selector/property entries verified 100% identical, total inlined CSS 206,272 B -> 205,994 B, -278 B; `195 passed, 0 failed`). Round 13 complete!
+- Completed **R14.1**: Standardized CLI argument validation (exit 2 + usage on stderr, `--save-pin` requires `--latest`) and added read-only malformed `state.json` & pending-tx diagnostics with actionable `./rollback.sh` hints to `setup.sh` & `update.sh` + isolated fingerprint-checked tests (`195 passed, 0 failed`).

@@ -25,9 +25,19 @@ while [ "$#" -gt 0 ]; do
     --reset-config) RESET_CONFIG=1; shift ;;
     --save-pin) SAVE_PIN=1; shift ;;
     -h|--help) usage; exit 0 ;;
-    *) die "Tham số không hợp lệ: $1" ;;
+    *)
+      log_err "Tham số không hợp lệ: $1"
+      usage >&2
+      exit 2
+      ;;
   esac
 done
+
+if [ "$SAVE_PIN" -eq 1 ] && [ "$USE_LATEST" -ne 1 ]; then
+  log_err "--save-pin chỉ dùng cùng --latest."
+  usage >&2
+  exit 2
+fi
 
 if [ "$DRY_RUN" -eq 1 ]; then
   init_preview_paths
@@ -44,6 +54,16 @@ resolve_upstream_pins "$USE_LATEST" "$AUTO_YES"
 resolve_build_ids
 
 if [ "$DRY_RUN" -eq 1 ]; then
+  if ! jq -es 'length == 1 and (.[0] | type) == "object"' "$AGY_STATE_FILE" >/dev/null 2>&1; then
+    log_err "state.json không hợp lệ ($AGY_STATE_FILE)."
+    log_hint "./rollback.sh"
+    exit 1
+  fi
+  pending_tx="$(jq -r '.pending.txId // empty' "$AGY_STATE_FILE")"
+  if [ -n "$pending_tx" ]; then
+    printf '  Pending tx: %s\n' "$pending_tx"
+    log_hint "./rollback.sh"
+  fi
   cur_id="$(jq -r '.active.releaseId // "none"' "$AGY_STATE_FILE")"
   skip_d="$(jq -r '.skipDesktop // false' "$AGY_STATE_FILE")"
   log_info "[dry-run] Kiểm tra update (không thay đổi file hay dịch vụ)."
