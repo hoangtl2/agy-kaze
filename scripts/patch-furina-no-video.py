@@ -22,7 +22,13 @@ def atomic_write_text(target: str, text: str) -> None:
     tmp = os.path.join(parent, f".{os.path.basename(target)}.tmp.{os.getpid()}.{secrets.token_hex(4)}")
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, mode)
     try:
-        os.write(fd, text.encode("utf-8"))
+        view = memoryview(text.encode("utf-8"))
+        written = 0
+        while written < len(view):
+            count = os.write(fd, view[written:])
+            if count <= 0:
+                raise OSError("Write made no progress")
+            written += count
         os.fchmod(fd, mode)
         os.fsync(fd)
     except Exception:
@@ -78,6 +84,8 @@ def _compact_svg_bytes(raw: bytes) -> bytes:
         parts = re.split(r"""("[^"]*"|'[^']*')""", match.group())
         for i in range(0, len(parts), 2):
             parts[i] = re.sub(r"\s+", " ", parts[i])
+            parts[i] = re.sub(r"\s*=\s*", "=", parts[i])
+            parts[i] = re.sub(r"\s+>", ">", parts[i])
         parts[-1] = parts[-1].replace(" />", "/>")
         return "".join(parts)
 
@@ -99,6 +107,40 @@ _CSS_STRING = r""""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'"""
 _CSS_LITERAL = rf"""\burl\((?:{_CSS_STRING}|\\.|[^"'\\)])*\)|{_CSS_STRING}"""
 
 
+# Start only at value boundaries so digits in identifiers and hashes stay intact.
+_CSS_NUMBER = re.compile(
+    r"(?<![^ (,/])([+-]?)([0-9]*\.[0-9]+|[0-9]+)([a-zA-Z]+|%)?(?=$|[ ,/)!])"
+)
+_ZERO_LENGTH_UNITS = {"px", "em", "rem", "vh", "vw", "vmin", "vmax", "ch", "ex"}
+
+
+def _compact_css_value(prop: str, value: str) -> str:
+    custom = prop.startswith("--")
+    strip_length = (
+        not custom and prop.lower() not in {"flex", "flex-basis"}
+        and not re.search(r"(?:calc|min|max|clamp)\(", value, re.I)
+    )
+
+    def compact_number(match: re.Match) -> str:
+        sign, number, unit = match.groups("")
+        whole, _, fraction = number.partition(".")
+        whole = whole.lstrip("0")
+        fraction = fraction.rstrip("0")
+        number = (whole + "." + fraction) if fraction else (whole or "0")
+        if number == "0" and strip_length and unit.lower() in _ZERO_LENGTH_UNITS:
+            return sign + "0"
+        if not custom and unit.lower() == "ms" and number != "0":
+            # Shift the decimal point exactly, even for fractional milliseconds.
+            digits = whole.zfill(3)
+            tail = (digits[-3:] + fraction).rstrip("0")
+            seconds = digits[:-3] + ("." + tail if tail else "") + "s"
+            if len(seconds) < len(number + unit):
+                return sign + seconds
+        return sign + number + unit
+
+    return _CSS_NUMBER.sub(compact_number, value)
+
+
 def _minify_css(css: str) -> str:
     # Match literals first so comment delimiters inside them remain data.
     css = re.sub(rf"({_CSS_LITERAL})|/\*.*?\*/", lambda m: m[1] or "", css, flags=re.I | re.S)
@@ -113,7 +155,6 @@ def _minify_css(css: str) -> str:
     chunk = re.sub(r" *([{};,>~]) *", r"\1", chunk)
     chunk = chunk.replace(": ", ":").replace(";}", "}")
     chunk = chunk.replace("( ", "(").replace(" )", ")").replace(" !important", "!important")
-    chunk = re.sub(r"(?<![0-9.])0(\.\d+)", r"\1", chunk)
 
     def shorten_color(match: re.Match) -> str:
         digits = match[1].lower()
@@ -126,16 +167,22 @@ def _minify_css(css: str) -> str:
         if segments[i + 1] == "{":
             continue
         prop, colon, value = segments[i].partition(":")
-        if colon and "#" in value:
-            segments[i] = prop + re.sub(
+        if not colon or prop.lstrip().startswith("@"):
+            continue
+        prop = prop.rstrip()
+        value = _compact_css_value(prop.strip(), value.lstrip())
+        declaration = prop + ":" + value
+        if "#" in value:
+            declaration = re.sub(
                 r"(?<=[:,(/ ])#([a-fA-F0-9]{8}|[a-fA-F0-9]{6})(?![\w-])",
-                shorten_color, colon + value,
+                shorten_color, declaration,
             )
+        segments[i] = declaration
     parts[::2] = "".join(segments).split(marker)
     return "".join(parts).strip()
 
 
-def _load_safe_extra_css(css_path: str) -> str:
+def _load_safe_extra_css(css_path: str, asset_cache: dict | None = None) -> str:
     with open(css_path, "r", encoding="utf-8") as f:
         css = _minify_css(f.read())
     rules = re.sub(_CSS_LITERAL, '""', css, flags=re.I | re.S)
@@ -147,7 +194,7 @@ def _load_safe_extra_css(css_path: str) -> str:
         raise RuntimeError(f"Forbidden filter or unbounded transition in {css_path}")
 
     # Injected styles have no stylesheet URL to resolve sibling assets against.
-    cache = {}
+    cache = {} if asset_cache is None else asset_cache
 
     def inline_image(match):
         local = re.fullmatch(r'url\("([\w.-]+\.(?:webp|svg))"\)', match.group())
@@ -192,6 +239,7 @@ def patch_themes_json(furina_dir: str, custom_themes_path: str = "", custom_asse
         if k not in merged:
             merged[k] = v
 
+    asset_cache = {}
     for _name, cfg in merged.items():
         if isinstance(cfg, dict):
             cfg["wallpaperVideo"] = ""
@@ -203,7 +251,7 @@ def patch_themes_json(furina_dir: str, custom_themes_path: str = "", custom_asse
                     resolved_css = _resolve_extra_css_path(
                         css_file, furina_dir, custom_themes_path, custom_assets_dir
                     )
-                    cfg[field] = _load_safe_extra_css(resolved_css)
+                    cfg[field] = _load_safe_extra_css(resolved_css, asset_cache)
 
     out = json.dumps(merged, separators=(",", ":"), ensure_ascii=False) + "\n"
     # Validate serialized JSON parses cleanly before writing

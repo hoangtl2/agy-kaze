@@ -1031,9 +1031,48 @@ assert patch._minify_css("""
 literal = 'a{content:"( 0.5 > #ffffff !important )";background:url(icon-0.5.svg#aabbcc)}'
 assert patch._minify_css(literal) == literal
 
-raw = b"""<svg>
+assert patch._minify_css("""
+    a:hover { margin : 0px 4px; padding: 0em 0rem 0vh 0vw;
+        inset: 0vmin 0vmax 0ch 0ex; width: calc(0px + 4px);
+        --gap : 0px; flex: 1 1 0px; flex-basis: 0px;
+        left: 0%; transform: rotate(0deg); transition-delay: 0s, 0ms;
+        border-width: 1.00px; opacity: 0.50; line-height: 1.20;
+        animation-delay: 1000ms, 1500ms, 600ms, 150ms, 125ms; }
+""") == (
+    "a:hover{margin:0 4px;padding:0 0 0 0;inset:0 0 0 0;width:calc(0px + 4px);"
+    "--gap:0px;flex:1 1 0px;flex-basis:0px;left:0%;transform:rotate(0deg);"
+    "transition-delay:0s,0ms;border-width:1px;opacity:.5;line-height:1.2;"
+    "animation-delay:1s,1.5s,.6s,.15s,125ms}"
+)
+for value in ("MIN(0px,1em)", "max(0px,1em)", "clamp(0px,1em,2em)"):
+    rule = f"a{{width:{value}}}"
+    assert patch._minify_css(rule) == rule
+literal = 'a{--delay:1500ms;content:"0px 1.00 600ms";background:url("0px 1.00 600ms")}'
+assert patch._minify_css(literal) == literal
+
+from unittest.mock import patch as mock_patch
+
+target = Path(sys.argv[3]) / "short-write.txt"
+write = patch.os.write
+with mock_patch.object(patch.os, "write", lambda fd, data: write(fd, data[:3])):
+    patch.atomic_write_text(str(target), "ab🌊cd")
+assert target.read_text(encoding="utf-8") == "ab🌊cd"
+
+theme_dir = Path(sys.argv[3]) / "cache-test" / "themes"
+theme_dir.mkdir(parents=True)
+(theme_dir / "shared.webp").write_bytes(b"shared")
+for name in ("extra.css", "composer.css"):
+    (theme_dir / name).write_text('a{background:url("shared.webp")}')
+(theme_dir / "themes.json").write_text(json.dumps({
+    "test": {"extraCssFile": "extra.css", "composerCssFile": "composer.css"}
+}))
+with mock_patch.object(patch.base64, "b64encode", wraps=patch.base64.b64encode) as encode:
+    patch.patch_themes_json(str(theme_dir.parent))
+    encode.assert_called_once_with(b"shared")
+
+raw = b"""<svg   >
     <!-- remove -->
-    <path   id="a  b"   d='M0  1' />
+    <path   id = "a  b"   d  = 'M0  1' />
 </svg>"""
 compact = patch._compact_svg_bytes(raw)
 assert len(compact) < len(raw)
