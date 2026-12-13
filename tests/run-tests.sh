@@ -89,7 +89,50 @@ while IFS= read -r svgf; do
   fi
 done < <(find "$REPO_ROOT/assets" -name '*.svg' | sort)
 
-for css_file in "$REPO_ROOT"/assets/*.css; do
+# Extract preview assets so the inline CSS uses the same checks as preset files.
+if python3 - "$REPO_ROOT" "$TMP_ROOT" <<'PY'
+import json
+from pathlib import Path
+import re
+import sys
+
+root, out = map(Path, sys.argv[1:])
+html = (root / "docs/preview.html").read_text(encoding="utf-8")
+if re.search(r"https?://", html, re.I):
+    sys.exit("External URL in preview")
+styles = re.findall(r"<style\b[^>]*>(.*?)</style>", html, re.S | re.I)
+module = re.search(r'<script type="module">(.*?)</script>', html, re.S)
+if not styles or not module:
+    sys.exit("Missing preview style or module")
+for action in ("click", "dblclick", "longpress", "send", "done", "error", "reset"):
+    if f'<button type="button" data-action="{action}"' not in html:
+        sys.exit(f"Missing sandbox button: {action}")
+for hook in ('name="reducedMotion"', 'id="sandbox-telemetry"'):
+    if hook not in html:
+        sys.exit(f"Missing sandbox hook: {hook}")
+snapshot = re.search(r"const offlineThemes\s*=\s*(\{.*?\});", module[1], re.S)
+if not snapshot:
+    sys.exit("Missing offline themes")
+themes = json.loads(snapshot[1])
+config = json.loads((root / "config/custom-themes.json").read_text(encoding="utf-8"))
+for name in ("1-Liz", "Itachi"):
+    if name not in themes or themes[name] != config[name]:
+        sys.exit(f"Missing or stale offline preset: {name}")
+(out / "preview.css").write_text("\n".join(styles), encoding="utf-8")
+(out / "preview.mjs").write_text(module[1], encoding="utf-8")
+PY
+then
+  ok "preview: offline assets, sandbox hooks and preset snapshot"
+  if node --check "$TMP_ROOT/preview.mjs"; then
+    ok "node --check preview module"
+  else
+    fail "node --check preview module"
+  fi
+else
+  fail "preview: offline assets, sandbox hooks and preset snapshot"
+fi
+
+for css_file in "$REPO_ROOT"/assets/*.css "$TMP_ROOT/preview.css"; do
   if python3 - "$css_file" <<'PY'
 from pathlib import Path
 import re

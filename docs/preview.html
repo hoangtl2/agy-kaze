@@ -66,6 +66,20 @@
       .bg-sidebar { display: flex; flex-wrap: wrap; padding: 6px; font-size: .85rem; }
       .workspace { padding: 18px 8px; }
     }
+    .sandbox { display: grid; gap: 8px; padding: 0 20px 12px; font-size: .82rem; }
+    .sandbox-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .sandbox button { padding: 4px 10px; background: #26272d; border: 1px solid #484951; border-radius: 6px; cursor: pointer; }
+    .sandbox [data-pose] { border-radius: 999px; }
+    .sandbox button:hover, .sandbox button[aria-pressed="true"] { border-color: #e4bd93; color: #ffe1be; background: #403333; }
+    #offline { color: #e4bd93; font-size: .8rem; }
+    #sandbox-telemetry { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 8px 12px; border-radius: 6px;
+      background: #0f1014; color: #c7c8d2; font: 12px/1.6 ui-monospace, monospace; overflow-wrap: anywhere; }
+    #metrics { white-space: pre-line; flex: 2 1 510px; }
+    #events { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); flex: 1 1 340px;
+      align-content: start; margin: 0; padding: 0; list-style: none; color: #dfc5af; }
+    [data-reduced-motion="1"] .agy-shell *,
+    [data-reduced-motion="1"] .agy-shell *::before,
+    [data-reduced-motion="1"] .agy-shell *::after { animation: none !important; transition: none !important; }
   </style>
   <link id="main-css" rel="stylesheet">
   <link id="composer-css" rel="stylesheet">
@@ -94,7 +108,32 @@
       <option value="drag">drag</option>
     </select></label>
     <label><input type="checkbox" name="minimal"> Khung nhập tối giản</label>
+    <label><input type="checkbox" name="reducedMotion"> Giảm chuyển động</label>
+    <span id="offline" hidden>Offline · preset có sẵn</span>
   </form>
+  <section class="sandbox" aria-label="Thử hiệu ứng">
+    <div class="sandbox-row">
+      <button type="button" data-action="click">Click: Glint / Mangekyou</button>
+      <button type="button" data-action="dblclick">Double-click: Encore / Bunshin</button>
+      <button type="button" data-action="longpress">Long-press 450ms: Finale / Susanoo</button>
+      <button type="button" data-action="send">Send cue</button>
+      <button type="button" data-action="done">Done cue</button>
+      <button type="button" data-action="error">Error pose</button>
+      <button type="button" data-action="reset">Reset Idle</button>
+    </div>
+    <div class="sandbox-row" role="group" aria-label="Tư thế">
+      <button type="button" data-pose="idle">idle</button>
+      <button type="button" data-pose="typing">typing</button>
+      <button type="button" data-pose="thinking">thinking</button>
+      <button type="button" data-pose="happy">happy</button>
+      <button type="button" data-pose="error">error</button>
+      <button type="button" data-pose="sleeping">sleeping</button>
+    </div>
+    <div id="sandbox-telemetry">
+      <div id="metrics"></div>
+      <ol id="events" aria-label="Thao tác gần đây"></ol>
+    </div>
+  </section>
   <p id="error" role="alert" hidden></p>
   <div class="agy-shell">
     <nav class="bg-sidebar" aria-label="Hội thoại mẫu">
@@ -190,10 +229,207 @@
     window.addEventListener("hashchange", showScene);
     showScene();
 
+    // Keep this snapshot in sync with config/custom-themes.json (checked by run-tests.sh).
+    const offlineThemes = {
+      "1-Liz": {
+        "concept": "Velvet Encore · Ruby & Champagne",
+        "primary": "#f43f5e",
+        "secondary": "#a78bfa",
+        "glow": "rgba(213, 43, 75, 0.36)",
+        "secondaryGlow": "rgba(189, 171, 230, 0.30)",
+        "bg": "linear-gradient(118deg, #4b1f31, #321b2f 46%, #201e36)",
+        "frameBg": "linear-gradient(115deg, #f3cfa0, #d45b74 34%, #7e6ab8 68%, #ecd4b2)",
+        "textColor": "#fdf2f8",
+        "borderColor": "rgba(246, 207, 155, 0.36)",
+        "innerBorder": "1px solid transparent",
+        "clearBackdrop": true,
+        "overlayRgb": "11, 13, 30",
+        "bgPosition": "center 20%",
+        "sidebarBg": "rgba(13, 15, 36, 0.68)",
+        "sidebarBlur": "0px",
+        "sidebarHoverBg": "rgba(213, 43, 75, 0.16)",
+        "sidebarEnhanceText": true,
+        "aiCardBg": "rgba(14, 15, 34, 0.70)",
+        "aiCardBorder": "rgba(167, 139, 250, 0.22)",
+        "headerBg": "rgba(13, 15, 36, 0.68)",
+        "headerBlur": "0px",
+        "headerBorder": "rgba(246, 207, 155, 0.15)",
+        "unifiedGlass": true,
+        "btnBg": "rgba(42, 18, 36, 0.62)",
+        "inputGlassBg": "rgba(16, 15, 36, 0.56)",
+        "inputCardBg": "linear-gradient(145deg, rgba(32, 14, 42, 0.86) 0%, rgba(15, 14, 36, 0.92) 100%)",
+        "modalBg": "rgba(12, 13, 30, 0.96)",
+        "modalHeaderBg": "rgba(30, 16, 40, 0.88)",
+        "cardBg": "rgba(18, 17, 38, 0.82)",
+        "cardSelectedBg": "rgba(76, 22, 48, 0.76)",
+        "pillBg": "rgba(16, 16, 38, 0.78)",
+        "pillHoverBg": "rgba(48, 20, 44, 0.92)",
+        "pillBorder": "rgba(214, 175, 240, 0.28)",
+        "wallpaper": "assets/1-liz.webp",
+        "wallpaperVideo": "",
+        "mediaType": "image",
+        "isOrnament": true,
+        "cornerSvg": "assets/1-liz-corner.svg",
+        "sticker": "assets/1-liz-ornament.svg",
+        "stickerW": 79,
+        "stickerH": 27,
+        "stickerTop": -17,
+        "stickerRight": 9,
+        "extraCssFile": "assets/1-liz-extra.css",
+        "composerCssFile": "assets/1-liz-composer.css"
+      },
+      "Itachi": {
+        "concept": "Tsukuyomi · Trăng máu và đàn quạ",
+        "primary": "#ef5264",
+        "secondary": "#d5c8b7",
+        "glow": "rgba(176, 34, 54, 0.32)",
+        "secondaryGlow": "rgba(218, 202, 180, 0.16)",
+        "bg": "linear-gradient(115deg, #43202c, #291a22 55%, #19171b)",
+        "frameBg": "linear-gradient(112deg, #bd5263, #60313d 56%, #e36c71)",
+        "textColor": "#f7efeb",
+        "borderColor": "#83404d",
+        "innerBorder": "1px solid transparent",
+        "clearBackdrop": true,
+        "overlayRgb": "12, 9, 12",
+        "bgPosition": "center center",
+        "sidebarBg": "rgba(18, 16, 19, 0.76)",
+        "sidebarBlur": "0px",
+        "sidebarHoverBg": "#392229",
+        "sidebarEnhanceText": true,
+        "aiCardBg": "rgba(25, 23, 27, 0.95)",
+        "aiCardBorder": "#51434a",
+        "headerBg": "rgba(19, 16, 19, 0.78)",
+        "headerBlur": "0px",
+        "headerBorder": "#493039",
+        "unifiedGlass": true,
+        "btnBg": "#37232b",
+        "inputGlassBg": "rgba(23, 19, 23, 0.92)",
+        "inputCardBg": "linear-gradient(105deg, #251d24, #171519 76%)",
+        "modalBg": "#19161b",
+        "modalHeaderBg": "#2c2026",
+        "cardBg": "#272228",
+        "cardSelectedBg": "#452630",
+        "pillBg": "#30262d",
+        "pillHoverBg": "#472d35",
+        "pillBorder": "#514048",
+        "wallpaper": "assets/itachi.webp",
+        "wallpaperVideo": "",
+        "mediaType": "image",
+        "isOrnament": true,
+        "cornerSvg": "assets/itachi-corner.svg",
+        "sticker": "assets/itachi-crows.svg",
+        "stickerW": 80,
+        "stickerH": 24,
+        "stickerTop": -15,
+        "stickerRight": 12,
+        "extraCssFile": "assets/itachi-extra.css",
+        "composerCssFile": "assets/itachi-composer.css"
+      }
+    };
+    async function loadThemes() {
+      if (location.protocol !== "file:") {
+        try {
+          const response = await fetch("../config/custom-themes.json");
+          if (response.ok) return await response.json();
+        } catch (error) {
+          console.warn("Dùng preset có sẵn", error);
+        }
+      }
+      document.querySelector("#offline").hidden = false;
+      return offlineThemes;
+    }
+
+    const composer = shell.querySelector(".surface-composer");
+    const sandbox = document.querySelector(".sandbox");
+    const events = document.querySelector("#events");
+    function logAction(action) {
+      const item = document.createElement("li");
+      item.textContent = new Date().toTimeString().slice(0, 8) + " " + action;
+      events.prepend(item);
+      if (events.childElementCount > 5) events.lastElementChild.remove();
+    }
+
+    const query = "(prefers-reduced-motion: no-preference)";
+    const matchNative = window.matchMedia.bind(window);
+    const motion = matchNative(query);
+    const reduced = controls.reducedMotion;
+    reduced.checked = params.get("reduced") === "1";
+    // Shadow only the simulated value, preserving native events and legacy listeners.
+    motion.addEventListener("change", event => {
+      if (event.isTrusted && reduced.checked) event.stopImmediatePropagation();
+      else scheduleMetrics();
+    });
+    window.matchMedia = media => media === query ? motion : matchNative(media);
+    function updateMotion() {
+      if (reduced.checked) {
+        Object.defineProperty(motion, "matches", {value: false, configurable: true});
+        document.documentElement.dataset.reducedMotion = "1";
+      } else {
+        delete motion.matches;
+        delete document.documentElement.dataset.reducedMotion;
+      }
+      motion.dispatchEvent(new MediaQueryListEvent("change", {matches: motion.matches, media: motion.media}));
+    }
+
+    const effects = ".liz-glint, .liz-charge, .liz-encore, .liz-finale, .liz-send, .liz-done, " +
+      ".itachi-bunshin, .itachi-susanoo, .itachi-charge, .itachi-send, .itachi-done, .ash-surge";
+    let metricsFrame;
+    function scheduleMetrics() {
+      if (!document.hidden && !metricsFrame) metricsFrame = requestAnimationFrame(renderMetrics);
+    }
+    function renderMetrics() {
+      metricsFrame = 0;
+      if (document.hidden) return;
+      const rig = crab.querySelector(".liz-cat, .itachi-crow")?.dataset || {};
+      const mode = composer.querySelector(".liz-stage, .itachi-amaterasu")?.dataset || {};
+      const flags = ["send", "encore", "finale", "bunshin", "susanoo"].filter(key => composer.dataset[key]);
+      const state = reduced.checked ? "reduced (sim)" : motion.matches ? "no-preference" : "reduced (OS)";
+      const detail = controls.bubble.value === "Itachi"
+        ? `beat ${rig.beat || "–"} · flame ${mode.flame || "–"} · cast ${rig.cast || 0}`
+        : `effect ${rig.effect || "–"} · stage ${mode.stage || "–"}`;
+      document.querySelector("#metrics").textContent = [
+        `main ${controls.main.value} · bubble ${controls.bubble.value} · ${controls.minimal.checked ? "minimal" : "sync"} · ${state}`,
+        `pose ${rig.pose || crab.dataset.animation} · ${detail} · blink ${rig.blink || 0} · charge ${rig.charge || 0}`,
+        `composer ${composer.querySelectorAll("*").length} · crab ${crab.childElementCount} · transient ${composer.querySelectorAll(effects).length} · flags ${flags.join(", ") || "–"}`
+      ].join("\n");
+    }
+    new MutationObserver(scheduleMetrics).observe(composer, {attributes: true, childList: true, subtree: true});
+    document.addEventListener("visibilitychange", scheduleMetrics);
+    updateMotion();
+
+    let releaseTimer;
+    const pointer = {pointerId: 41, isPrimary: true, bubbles: true};
+    function cancelPress() {
+      if (!releaseTimer) return;
+      clearTimeout(releaseTimer);
+      releaseTimer = 0;
+      crab.querySelector(".liz-cat-hit, .itachi-crow-hit")?.dispatchEvent(new PointerEvent("pointercancel", pointer));
+    }
+    function setPose(pose) {
+      controls.mascot.value = pose;
+      crab.dataset.animation = pose;
+      for (const chip of sandbox.querySelectorAll("[data-pose]")) {
+        chip.setAttribute("aria-pressed", String(chip.dataset.pose === pose));
+      }
+    }
+    function syncUrl() {
+      const url = new URL(location.href);
+      for (const key of ["main", "bubble", "width", "mascot"]) url.searchParams.set(key, controls.namedItem(key).value);
+      for (const [key, checked] of [["minimal", controls.minimal.checked], ["reduced", reduced.checked]]) {
+        if (checked) url.searchParams.set(key, "1");
+        else url.searchParams.delete(key);
+      }
+      if (url.href === location.href) return;
+      try {
+        history.replaceState(null, "", url);
+      } catch (error) {
+        // Some browsers disallow changing a local file's query string.
+        if (location.protocol !== "file:" || error.name !== "SecurityError") throw error;
+      }
+    }
+
     try {
-      const response = await fetch("../config/custom-themes.json");
-      if (!response.ok) throw new Error(response.statusText);
-      const themes = await response.json();
+      const themes = await loadThemes();
       for (const key of ["main", "bubble"]) {
         const select = controls.namedItem(key);
         for (const name of Object.keys(themes)) select.add(new Option(name, name));
@@ -204,14 +440,7 @@
       if (mascotStates.includes(params.get("mascot"))) controls.mascot.value = params.get("mascot");
       controls.minimal.checked = params.get("minimal") === "1";
       const asset = path => 'url("../' + path + '")';
-      function apply(event) {
-        if (event?.target === controls.mascot) {
-          crab.dataset.animation = controls.mascot.value;
-          const url = new URL(location.href);
-          url.searchParams.set("mascot", controls.mascot.value);
-          history.replaceState(null, "", url);
-          return;
-        }
+      function apply() {
         unmountCompanion?.();
         unmountCompanion = undefined;
         const main = themes[controls.main.value];
@@ -222,7 +451,7 @@
         const sheet = document.querySelector("#composer-css");
         sheet.href = minimal ? "../assets/minimal-composer.css" : "../" + bubble.composerCssFile;
         shell.classList.toggle("minimal", minimal);
-        crab.setAttribute("data-animation", mascot);
+        setPose(mascot);
         crab.setAttribute("data-ready", "");
         if (!minimal) unmountCompanion = rigs.get(controls.bubble.value)?.(shell);
         const values = {
@@ -235,14 +464,56 @@
           pane: controls.width.value === "auto" ? "860px" : controls.width.value + "px"
         };
         for (const [name, value] of Object.entries(values)) shell.style.setProperty("--" + name, value);
-        const url = new URL(location.href);
-        for (const key of ["main", "bubble", "width", "mascot"]) url.searchParams.set(key, controls.namedItem(key).value);
-        if (minimal) url.searchParams.set("minimal", "1");
-        else url.searchParams.delete("minimal");
-        history.replaceState(null, "", url);
+        scheduleMetrics();
       }
-      form.addEventListener("change", apply);
+      form.addEventListener("change", ({target}) => {
+        cancelPress();
+        logAction(target.name + " " + (target.type === "checkbox" ? Number(target.checked) : target.value));
+        if (target === controls.mascot) setPose(target.value);
+        else if (target === reduced) {
+          updateMotion();
+          // A Mangekyou cast has its own timeout even under native reduced motion.
+          if (reduced.checked && crab.querySelector("[data-cast]")) apply();
+        } else apply();
+        syncUrl();
+      });
+      sandbox.addEventListener("click", async event => {
+        const button = event.target.closest("button");
+        if (!button) return;
+        cancelPress();
+        const {action, pose} = button.dataset;
+        logAction(action || pose);
+        const hit = crab.querySelector(".liz-cat-hit, .itachi-crow-hit");
+        if (pose) setPose(pose);
+        else if (action === "reset") {
+          controls.mascot.value = "idle";
+          apply();
+        } else if (action === "error") setPose("error");
+        else if (action === "done") {
+          setPose("thinking");
+          // Let the rig's MutationObserver record the intermediate pose.
+          await Promise.resolve();
+          setPose("happy");
+        } else if (action === "send") {
+          if (!editor.value.trim()) editor.value = "Kiểm tra hiệu ứng gửi tin nhắn nhé.";
+          shell.querySelector(".preview-send").click();
+        } else if (hit && motion.matches) {
+          if (action === "longpress") {
+            hit.dispatchEvent(new PointerEvent("pointerdown", pointer));
+            releaseTimer = setTimeout(() => {
+              releaseTimer = 0;
+              hit.dispatchEvent(new PointerEvent("pointerup", pointer));
+              // Clear the rig's post-hold click suppression as a real pointer would.
+              hit.dispatchEvent(new PointerEvent("pointerleave", pointer));
+            }, 470);
+          } else {
+            hit.dispatchEvent(new MouseEvent(action, {bubbles: true, detail: action === "click" ? 1 : 2}));
+          }
+        }
+        syncUrl();
+      });
       apply();
+      syncUrl();
     } catch (error) {
       const notice = document.querySelector("#error");
       notice.hidden = false;
