@@ -49,6 +49,11 @@ while IFS= read -r shf; do
   fi
 done < <(find "$REPO_ROOT" -maxdepth 2 -name '*.sh' | sort)
 
+if node --check "$REPO_ROOT/scripts/bench-runtime.mjs"; then
+  ok "node --check bench-runtime.mjs"
+else
+  fail "node --check bench-runtime.mjs"
+fi
 if node --check "$REPO_ROOT/scripts/composer-cues.js"; then
   ok "node --check composer-cues.js"
 else
@@ -1983,6 +1988,33 @@ printf '{broken' > "$doctor_home/data/agy-kaze/state.json"
 check_doctor 1 'installed status failure' '
   .checks.install.installed and .checks.install.ok == false and .checks.install.overall == "error" and
   .checks.install.exitCode == 1 and any(.hints[]; . == "./setup.sh")'
+
+printf '\n=== 10. Runtime Benchmark ===\n'
+bench="$REPO_ROOT/scripts/bench-runtime.mjs"
+bench_rc=0
+node "$bench" --unknown >"$TMP_ROOT/bench.out" 2>&1 || bench_rc=$?
+assert_eq 2 "$bench_rc" 'benchmark rejects unknown flags'
+
+if node "$bench" --strict --json --iterations 50 >"$TMP_ROOT/bench.json" &&
+  jq -es 'length == 1 and (.[0] |
+    .schemaVersion == 1 and .iterations == 50 and .ok == true and .failures == [] and
+    all(.presets["1-Liz"], .presets.Itachi;
+      .leaks.total == 0 and .hiddenTimers == 0 and .resumedTimers > 0 and
+      .noise.closestCalls == 0 and .noise.querySelectorAllCalls == 0 and
+      .noise.internalQuerySelectorAllCalls == 0 and .thrash.reflowReads > 0))' \
+    "$TMP_ROOT/bench.json" >/dev/null; then
+  ok 'benchmark strict JSON passes noise, visibility and teardown checks'
+else
+  fail 'benchmark strict JSON'
+  cat "$TMP_ROOT/bench.json" >&2
+fi
+
+if node "$bench" --iterations 20 >"$TMP_ROOT/bench.out" &&
+  grep -q '1-Liz' "$TMP_ROOT/bench.out" && grep -q 'Itachi' "$TMP_ROOT/bench.out"; then
+  ok 'benchmark human summary includes both presets'
+else
+  fail 'benchmark human summary'
+fi
 
 printf '\n=== SUMMARY: %d passed, %d failed ===\n' "$PASS_COUNT" "$FAIL_COUNT"
 [ "$FAIL_COUNT" -eq 0 ]

@@ -1,0 +1,298 @@
+#!/usr/bin/env node
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import {performance} from 'node:perf_hooks';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const usage = `Usage: bench-runtime.mjs [--json] [--strict] [--iterations N] [-h|--help]
+  --iterations N  Stress cycles per preset (default 200)
+  --json          Print one JSON report
+  --strict        Exit 1 on a resource or teardown failure`;
+let iterations = 200, json = false, strict = false;
+const args = process.argv.slice(2);
+for (let i = 0; i < args.length; i++) {
+  const arg = args[i];
+  if (arg === '--json') json = true;
+  else if (arg === '--strict') strict = true;
+  else if (arg === '-h' || arg === '--help') {
+    console.log(usage);
+    process.exit(0);
+  } else if (arg === '--iterations' && /^\d+$/.test(args[i+1]) &&
+             Number.isSafeInteger(Number(args[i+1])) && Number(args[i+1]) > 0) {
+    iterations = Number(args[++i]);
+  } else {
+    console.error(`Invalid argument: ${arg}\n${usage}`);
+    process.exit(2);
+  }
+}
+
+const dir = path.dirname(fileURLToPath(import.meta.url));
+const source = file => readFileSync(path.join(dir, file), 'utf8');
+const cues = source('composer-cues.js');
+const elapsed = start => Number((performance.now() - start).toFixed(3));
+
+function harness() {
+  const observers = new Set();
+  const timers = new Map();
+  const listeners = [];
+  const stats = {domNodes:0, peakDomNodes:0, peakTimers:0, closestCalls:0, querySelectorAllCalls:0, reflowReads:0};
+  let now = 0, nextId = 0;
+
+  // Run callbacks in deadline order, including timers scheduled by other callbacks.
+  function tick(ms) {
+    const end = now + ms;
+    for (;;) {
+      let next;
+      for (const timer of timers.values()) {
+        if (timer.at <= end && (!next || timer.at < next.at)) next = timer;
+      }
+      if (!next) break;
+      timers.delete(next.id);
+      now = next.at;
+      next.fn();
+    }
+    now = end;
+  }
+
+  const capture = options => options === true || Boolean(options?.capture);
+  class Target {
+    addEventListener(type, fn, options) {
+      listeners.push({target:this, type, fn, capture:capture(options)});
+    }
+    removeEventListener(type, fn, options) {
+      const i = listeners.findIndex(l => l.target === this && l.type === type &&
+        l.fn === fn && l.capture === capture(options));
+      if (i !== -1) listeners.splice(i, 1);
+    }
+    emit(type, props = {}) {
+      const event = {target:this, button:0, pointerId:1, stopPropagation() {}, ...props};
+      for (const l of listeners) {
+        if (l.type === type && (l.target === this || (l.target === document && l.capture))) l.fn(event);
+      }
+    }
+  }
+
+  class Element extends Target {
+    constructor(tag, className = '') {
+      super();
+      this.tag = tag;
+      this.className = className;
+      this.nodeType = 1;
+      this.dataset = {};
+      this.children = [];
+      this.parentNode = null;
+      this.isConnected = false;
+    }
+    setAttribute() {} // aria-hidden has no effect on the selectors below.
+    get childElementCount() { return this.children.length; }
+    get offsetWidth() { stats.reflowReads++; return 100; }
+    connect(value) {
+      if (this.isConnected === value) return;
+      this.isConnected = value;
+      stats.domNodes += value ? 1 : -1;
+      stats.peakDomNodes = Math.max(stats.peakDomNodes, stats.domNodes);
+      for (const child of this.children) child.connect(value);
+    }
+    append(...nodes) {
+      for (const node of nodes) {
+        node.remove();
+        this.children.push(node);
+        node.parentNode = this;
+        node.connect(this.isConnected);
+      }
+    }
+    remove() {
+      if (!this.parentNode) return;
+      const siblings = this.parentNode.children;
+      siblings.splice(siblings.indexOf(this), 1);
+      this.parentNode = null;
+      this.connect(false);
+    }
+    contains(node) {
+      for (; node; node = node.parentNode) if (node === this) return true;
+      return false;
+    }
+    matches(selector) {
+      return selector.split(',').some(part => {
+        const s = part.trim();
+        return s === this.tag || s === '.' + this.className ||
+          (this.tag === 'button' && s === 'button[type="submit"]');
+      });
+    }
+    closest(selector) {
+      stats.closestCalls++;
+      for (let node = this; node; node = node.parentNode) if (node.matches(selector)) return node;
+      return null;
+    }
+    querySelector(selector) {
+      return this.children.find(child => child.matches(selector.replace(/^:scope > /, '')));
+    }
+    querySelectorAll(selector) {
+      stats.querySelectorAllCalls++;
+      const result = [];
+      function visit(node) {
+        for (const child of node.children) {
+          if (child.matches(selector)) result.push(child);
+          visit(child);
+        }
+      }
+      visit(this);
+      return result;
+    }
+  }
+
+  const document = new Element('#document');
+  document.createElement = tag => new Element(tag);
+  document.hidden = false;
+  document.isConnected = true;
+  const frame = new Element('div', 'surface-composer');
+  const host = new Element('div', 'ag-cs-crab');
+  const editor = new Element('textarea');
+  const button = new Element('button');
+  editor.value = 'Hello';
+  host.dataset.animation = 'idle';
+  document.append(frame);
+  frame.append(host, editor, button);
+  const fixture = [document, frame, host, editor, button];
+  const motion = new Target();
+  motion.matches = true;
+  const context = vm.createContext({
+    document, matchMedia:() => motion,
+    Date:{now:() => now},
+    MutationObserver:class {
+      constructor(fn) { this.notify = fn; }
+      observe() { observers.add(this); }
+      disconnect() { observers.delete(this); }
+    },
+    setTimeout(fn, delay) {
+      const id = ++nextId;
+      timers.set(id, {id, fn, at:now + delay});
+      stats.peakTimers = Math.max(stats.peakTimers, timers.size);
+      return id;
+    },
+    clearTimeout(id) { timers.delete(id); }
+  });
+  vm.runInContext('Math.random = () => 0.5', context);
+  function notify(records) {
+    for (const observer of observers) observer.notify(records);
+  }
+  function pose(value) {
+    host.dataset.animation = value;
+    notify([{type:'attributes', target:host, attributeName:'data-animation'}]);
+  }
+  function residuals() {
+    const leaks = {
+      observers:observers.size, timers:timers.size, listeners:listeners.length,
+      nodes:stats.domNodes - fixture.filter(el => el !== document && el.isConnected).length,
+      datasetKeys:fixture.reduce((n, el) => n + Object.keys(el.dataset)
+        .filter(key => el !== host || key !== 'animation').length, 0)
+    };
+    leaks.total = Object.values(leaks).reduce((a,b) => a+b, 0);
+    return leaks;
+  }
+  return {context, document, frame, host, editor, button, timers, stats, tick, notify, pose, residuals};
+}
+
+const failures = [];
+function benchmark(name, file, mount, hitSelector, prefixes, nodeBudget) {
+  const {context, document, frame, host, editor, button, timers, stats, tick, notify, pose, residuals} = harness();
+  const unmount = vm.runInContext(`${cues}\n${source(file)}\n${mount}()`, context);
+  const hit = host.querySelector(hitSelector);
+  const before = failures.length;
+  function check(condition, message) {
+    if (!condition) failures.push(`${name}: ${message}`);
+  }
+
+  // Each delivery sees the current pose. A single large batch would see only the last one.
+  stats.closestCalls = stats.querySelectorAllCalls = 0;
+  const start = performance.now();
+  for (let i = 0; i < iterations; i++) {
+    for (const value of ['idle','idle','typing','typing','thinking','thinking','happy','happy','error','idle']) pose(value);
+  }
+  const {closestCalls, querySelectorAllCalls} = stats;
+  check(!closestCalls && !querySelectorAllCalls, 'attribute mutations traversed the DOM');
+
+  // Connected, nonempty subtrees would trigger discovery scans without the prefix guard.
+  const addedNodes = Array.from({length:10}, (_, i) => {
+    const node = document.createElement('span');
+    node.className = prefixes[i % prefixes.length] + '-noise';
+    node.append(document.createElement('span'));
+    return node;
+  });
+  for (let i = 0; i < iterations; i++) {
+    host.append(...addedNodes);
+    notify([{type:'childList', target:host, addedNodes}]);
+    for (const node of addedNodes) node.remove();
+  }
+  const noise = {ms:elapsed(start), closestCalls, querySelectorAllCalls,
+    internalClosestCalls:stats.closestCalls - closestCalls,
+    internalQuerySelectorAllCalls:stats.querySelectorAllCalls - querySelectorAllCalls};
+  // One host containment check per childList batch is expected.
+  check(noise.internalClosestCalls <= iterations && !noise.internalQuerySelectorAllCalls,
+    'internal additions triggered discovery');
+
+  stats.peakDomNodes = stats.domNodes;
+  stats.peakTimers = timers.size;
+  stats.reflowReads = 0;
+  const thrashStart = performance.now();
+  for (let i = 0; i < iterations; i++) {
+    if (i) tick(2250); // Let the previous hold expire so both send paths can play.
+    editor.emit('keydown', {key:'Enter', isComposing:true});
+    editor.emit('keydown', {key:'Enter', keyCode:229});
+    editor.emit('keydown', {key:'Enter'});
+    tick(125);
+    button.emit('click');
+    for (const value of ['idle','typing','thinking','happy','error','idle']) pose(value);
+    hit.emit('click');
+    hit.emit('dblclick');
+    hit.emit('pointerdown');
+    tick(110);
+    hit.emit('pointercancel');
+    hit.emit('pointerdown');
+    tick(450);
+    hit.emit('pointerup');
+    hit.emit('click'); // Suppressed after a hold.
+  }
+  const thrash = {ms:elapsed(thrashStart), peakDomNodes:stats.peakDomNodes,
+    peakTimers:stats.peakTimers, reflowReads:stats.reflowReads};
+  check(thrash.peakDomNodes <= nodeBudget, `peak DOM nodes exceeded ${nodeBudget}`);
+
+  document.hidden = true;
+  document.emit('visibilitychange');
+  const hiddenTimers = timers.size;
+  check(hiddenTimers === 0, 'timers remained while hidden');
+  document.hidden = false;
+  document.emit('visibilitychange');
+  const resumedTimers = timers.size;
+  check(resumedTimers > hiddenTimers, 'idle timers did not resume');
+  // Unmount with a live cue and pending hold to exercise synchronous cleanup.
+  editor.emit('keydown', {key:'Enter'});
+  hit.emit('pointerdown');
+  tick(110);
+  unmount();
+  const leaks = residuals();
+  check(leaks.total === 0, `teardown left ${JSON.stringify(leaks)}`);
+  return {ok:before === failures.length, noise, thrash, hiddenTimers, resumedTimers, leaks};
+}
+
+// Budgets include four fixture elements plus the rig, its largest effect and charge ring.
+const presets = {
+  '1-Liz':benchmark('1-Liz', 'liz-stage-rig.js', 'mountLizStageRig', '.liz-cat-hit', ['liz'], 32),
+  Itachi:benchmark('Itachi', 'itachi-crow-rig.js', 'mountItachiCrowRig', '.itachi-crow-hit', ['itachi','crow'], 80)
+};
+const ok = !failures.length;
+if (json) {
+  console.log(JSON.stringify({schemaVersion:1, ok, iterations, presets, failures}));
+} else {
+  const rows = [['Preset','Noise ms','Thrash ms','Peak DOM','Peak timers','Reflows','Hidden timers','Leaks','Status']];
+  for (const [name, {noise, thrash, hiddenTimers, leaks, ok}] of Object.entries(presets)) {
+    rows.push([name, noise.ms.toFixed(3), thrash.ms.toFixed(3), thrash.peakDomNodes,
+      thrash.peakTimers, thrash.reflowReads, hiddenTimers, leaks.total, ok ? 'PASS' : 'FAIL']);
+  }
+  const widths = rows[0].map((_, i) => Math.max(...rows.map(row => String(row[i]).length)));
+  console.log(`Runtime benchmark (${iterations} cycles per preset)`);
+  for (const row of rows) console.log(row.map((v,i) => String(v).padStart(widths[i])).join('  '));
+  for (const failure of failures) console.error(failure);
+}
+if (strict && !ok) process.exitCode = 1;
