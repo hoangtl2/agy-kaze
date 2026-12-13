@@ -121,7 +121,7 @@
 .agy-shell .md-table-scroll:focus-visible,
 .agy-shell :is(.bg-sidebar a, [data-testid="agent-response"] a, .agy-button-custom):focus-visible,
 .surface-composer :is([data-testid="project-selector-trigger"], [data-testid="branch-pill-trigger"], [aria-label="Select Environment"]):focus-visible {
-  outline: 2px solid #ec6773 !important;
+  outline: 2px solid #ff9da6 !important;
   outline-offset: 2px;
 }
 

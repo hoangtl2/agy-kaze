@@ -93,7 +93,7 @@ NEW_FEATURES_CREATED: 4/4
 ## Round 15 — Tối ưu Sâu Runtime Memory/CPU, Benchmark Stress & Accessibility Polish
 - [x] DONE **R15.1**: Optimize `scripts/itachi-crow-rig.js` & `scripts/liz-stage-rig.js` closure/node-creation overhead while preserving exact behavior, 0 leaks, and 0 internal DOM traversals
 - [x] DONE **R15.2**: Expand `scripts/bench-runtime.mjs` to cover `blur` mid-charge, Vietnamese IME `compositionstart`/`compositionend`, and multi-host stress checks in `--strict` mode
-- [ ] **R15.3**: Polish subtle keyboard `:focus-visible` contrast & narrow-pane (320px) readability in `assets/1-liz-*.css` & `assets/itachi-*.css` within strict CSS guardrails & payload budget
+- [x] DONE **R15.3**: Polish subtle keyboard `:focus-visible` contrast & narrow-pane (320px) readability in `assets/1-liz-*.css` & `assets/itachi-*.css` within strict CSS guardrails & payload budget
 
 ## Audit 5 (sau Vòng 15)
 - [ ] **A5.1**: Comprehensive Audit 5 (`inspect-presets.py --strict`, `bench-runtime.mjs --strict`, 10/10 guardrails, CSS guardrails, zero-leak, dead code check, `README.md` & `PROGRESS.md` update)
@@ -147,3 +147,4 @@ NEW_FEATURES_CREATED: 4/4
 - Completed **R14.3**: Preserved Exec line endings and multiple action groups, normalized escaped quotes/spaces and verified immutable apply/restore previews (195 passed, 0 failed, composer cues and git diff --check passed).
 - Completed **R15.1**: Shared rig helpers and listener lists, precomputed layer classes and reduced per-host closures. Strict benchmark recorded zero leaks and zero internal traversals (195 passed, 0 failed, composer cues and git diff --check passed).
 - Completed **R15.2**: Added strict blur cancellation, Vietnamese composition and alternating two-frame hold checks with JSON assertions. Both presets passed 200 isolated cycles (195 passed, 0 failed, composer cues and git diff --check passed).
+- Completed **R15.3**: Brightened gold and rose keyboard outlines, enabled long-word wrapping and increased usable bubble width at 320px. Inlined CSS 205,994 -> 206,191 B (+197 B), strict inspection passed (195 passed, 0 failed, composer cues and git diff --check passed).

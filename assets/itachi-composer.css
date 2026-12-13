@@ -14,6 +14,8 @@
 }
 
 .agy-user-bubble {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
   padding: 8px 16px 8px 35px !important;
   border-radius: 13px 13px 4px !important;
 }
@@ -25,6 +27,11 @@
   border-radius: 18px !important;
   background: linear-gradient(115deg, #38212a, #251920 52%, #1c191e) !important;
   box-shadow: inset 0 0 0 1px #974959, 0 8px 24px #0006 !important;
+}
+
+.surface-composer :is(button, [role="button"]):focus-visible {
+  outline: 2px solid #ff9da6 !important;
+  outline-offset: 2px;
 }
 
 .surface-composer:focus-within {
@@ -261,6 +268,7 @@
 }
 
 @media (max-width: 400px) {
+  .agy-user-bubble { padding-right: 10px !important; }
   .surface-composer { border-radius: 15px !important; }
   .surface-composer-card { border-radius: 10px 10px 14px 14px !important; }
   .surface-composer::after {
