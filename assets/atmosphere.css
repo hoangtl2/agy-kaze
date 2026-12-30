@@ -1,0 +1,119 @@
+/* Furina positions every direct child except its reveal layer at z-index 1.
+   This sibling must stay behind both the glass and every interactive surface. */
+.agy-shell > #agy-atmosphere {
+  position: absolute !important;
+  inset: 0;
+  z-index: 0 !important;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  contain: strict;
+}
+#agy-atmosphere > span {
+  position: absolute;
+  width: min(32%, 480px);
+  height: min(84%, 860px);
+  background-repeat: no-repeat;
+  transition: opacity .55s ease;
+}
+#agy-atmosphere .kaze-left { left: 8%; top: 0; }
+#agy-atmosphere .kaze-right { right: 0; bottom: 0; }
+#agy-atmosphere .kaze-echo { right: 0; top: 0; opacity: 0; }
+#agy-atmosphere[data-paused] > span,
+#agy-atmosphere[data-quiet] > :not(.kaze-echo) {
+  animation-play-state: paused;
+}
+#agy-atmosphere[data-quiet] > :not(.kaze-echo) { opacity: .16; }
+
+/* Feather the edges so a rotated layer never exposes its bounding box. */
+agy-atmosphere[data-preset="1-Liz"] > span {
+  mask-image: radial-gradient(ellipse 50% 100% at 50% 0, black 54%, transparent);
+}
+agy-atmosphere[data-preset="Itachi"] > span {
+  mask-image: radial-gradient(ellipse 50% 50%, black 60%, transparent);
+}
+
+/* Velvet Encore. Two soft cones pivot around the lighting truss. */
+#agy-atmosphere[data-preset="1-Liz"] {
+  --dust: url("1-liz-stardust.svg");
+  background:
+    radial-gradient(ellipse 40% 22% at 72% 0, #ffe0b62b, transparent),
+    linear-gradient(0deg, #0a061752, transparent 34%);
+}
+agy-atmosphere[data-preset="1-Liz"] .kaze-left {
+  background: var(--dust) center / contain no-repeat,
+    conic-gradient(from 150deg at 25% 0, transparent, #ffdfaa30 11deg, #fff0c814 14deg, #ffdaae29 21deg, transparent 29deg);
+  opacity: .72;
+  transform-origin: 25% 0;
+  animation: kaze-spot 13s ease-in-out -6s infinite alternate;
+}
+agy-atmosphere[data-preset="1-Liz"] .kaze-right {
+  top: 0;
+  background: var(--dust) right bottom / 76% auto no-repeat,
+    conic-gradient(from 179deg at 81% 0, transparent, #ffa2bc24 9deg, #ffcad539 13deg, transparent 16deg, #ffcfb327 23deg, transparent 34deg);
+  opacity: .8;
+  transform-origin: 81% 0;
+  animation: kaze-spot 17s ease-in-out -3s infinite alternate-reverse;
+}
+@keyframes kaze-spot {
+  from { transform: rotate(-5deg) }
+  to { transform: rotate(6deg) }
+}
+agy-atmosphere[data-preset="1-Liz"] .kaze-echo {
+  background: var(--dust) center / 92% auto no-repeat,
+    radial-gradient(ellipse 68% 80% at 76% 0, #fff4d396, #ffc88638 42%, transparent);
+  transform-origin: 76% 0;
+}
+
+/* Tsukuyomi. Keep the red moon unobstructed, with drift at two depths. */
+#agy-atmosphere[data-preset="Itachi"] {
+  --plumes: url("itachi-drift.svg");
+  background:
+    radial-gradient(ellipse 36% 48% at 50% 34%, #e3152414, transparent),
+    linear-gradient(0deg, #2505105c, transparent 30%);
+}
+agy-atmosphere[data-preset="Itachi"] .kaze-left {
+  background: var(--plumes) center / 88% auto no-repeat,
+    radial-gradient(ellipse 70% 26% at 35% 72%, #b51e3936, transparent);
+  opacity: .82;
+  animation: kaze-drift 23s ease-in-out -8s infinite alternate;
+}
+agy-atmosphere[data-preset="Itachi"] .kaze-right {
+  background: var(--plumes) center / 78% auto no-repeat,
+    radial-gradient(ellipse 78% 25% at 40% 67%, #ed183f42, transparent);
+  opacity: .9;
+  animation: kaze-drift 19s ease-in-out -13s infinite alternate-reverse;
+  scale: -1 1;
+}
+@keyframes kaze-drift {
+  from { transform: translate(-4%, -9%) rotate(-7deg) }
+  to { transform: translate(5%, 10%) rotate(8deg) }
+}
+agy-atmosphere[data-preset="Itachi"] .kaze-echo {
+  background: var(--plumes) center / contain no-repeat,
+    radial-gradient(ellipse 86% 28% at 71% 44%, #fa264a80, transparent);
+  transform-origin: right center;
+}
+#agy-atmosphere[data-cue="send"] .kaze-echo { animation: kaze-send 1.15s ease-out; }
+#agy-atmosphere[data-cue="done"] .kaze-echo { animation: kaze-done 1.65s ease-in-out; }
+@keyframes kaze-send {
+  0% { opacity: 0; transform: translate(9%, 9%) scale(.84) }
+  28% { opacity: .88 }
+  100% { opacity: 0; transform: translate(-12%, -5%) scale(1.08) }
+}
+@keyframes kaze-done {
+  0% { opacity: 0; transform: translate(-10%, -8%) }
+  36% { opacity: .68 }
+  100% { opacity: 0; transform: translate(5%, 5%) }
+}
+@media (max-width: 650px) {
+  #agy-atmosphere .kaze-left { display: none; }
+  #agy-atmosphere > span { width: 38%; height: 60%; }
+}
+.agy-shell.agy-revealing > #agy-atmosphere,
+body[data-has-browser-hole="true"] #agy-atmosphere,
+[data-reduced-motion="1"] #agy-atmosphere,
+[data-high-contrast="1"] #agy-atmosphere { display: none; }
+@media (prefers-reduced-motion: reduce), (prefers-contrast: more), (forced-colors: active) {
+  #agy-atmosphere { display: none; }
+}

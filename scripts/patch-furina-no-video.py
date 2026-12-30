@@ -380,6 +380,12 @@ def patch_core_js(furina_dir: str) -> None:
     src = re.sub(r"\n      \$\{st\.inputStyle === 'minimal' \? [^\n]+? : ''\}", "", src, count=1)
     src = src.replace(ornament_hook, ornament_hook + "\n      " + minimal_prefix + minimal_css + " : ''}", 1)
 
+    # Keep shared scene styles outside the bubble CSS, including in minimal mode.
+    scene_path = os.path.join(os.path.dirname(__file__), "../assets/atmosphere.css")
+    scene_css = json.dumps(_load_safe_extra_css(scene_path))
+    src = re.sub(r"\n      \$\{/\* agy atmosphere \*/ [^\n]+\}", "", src, count=1)
+    src = src.replace(ornament_hook, ornament_hook + "\n      ${/* agy atmosphere */ " + scene_css + "}", 1)
+
     # Retire both versions of the standalone waveform listener. Its lifetime
     # now belongs to the same controller as the stage.
     src = re.sub(
@@ -412,6 +418,8 @@ def patch_core_js(furina_dir: str) -> None:
         "1-Liz": ("liz-stage-rig.js", "mountLizStageRig"),
     }
     lines = ["    /* agy companion rig start */"]
+    with open(os.path.join(os.path.dirname(__file__), "atmosphere.js"), encoding="utf-8") as scene:
+        lines.append(scene.read())
     with open(os.path.join(os.path.dirname(__file__), "composer-cues.js"), encoding="utf-8") as cues:
         lines.append(cues.read())
     entries = []
@@ -422,9 +430,14 @@ def patch_core_js(furina_dir: str) -> None:
     cleanup = "    window.__agyUnmountCompanion?.();\n    delete window.__agyUnmountCompanion;"
     lines.extend([
         cleanup,
+        "    const unmountAtmosphere = mountAtmosphere(st);",
         "    if (st.inputStyle !== 'minimal') {",
         "      const mount = new Map([" + ", ".join(entries) + "]).get(st.bubbleName);",
         "      if (mount) window.__agyUnmountCompanion = mount();",
+        "    }",
+        "    if (unmountAtmosphere) {",
+        "      const stopRig = window.__agyUnmountCompanion;",
+        "      window.__agyUnmountCompanion = () => { unmountAtmosphere(); stopRig?.(); };",
         "    }",
         "    /* agy companion rig end */",
     ])

@@ -1630,6 +1630,55 @@ grep -q 'id="agy-mode-video" type="button" style="display: none;' "$FTEST/engine
   && grep -q 'accept="image/\*"' "$FTEST/engine/studio.js" \
   && ok "patch-no-video: hides video button and restricts upload in studio.js" || fail "patch-no-video: studio.js"
 
+# Test the generated hook with Furina's hidden reveal sibling, independent of the bubble rig.
+if node - "$FTEST/engine/core.js" <<'JS'
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const document = new EventTarget();
+const shell = new EventTarget();
+shell.ownerDocument = document;
+const scenes = new Set();
+shell.append = node => scenes.add(node);
+document.getElementById = id => id === 'agy-live-bg-layer' ? {parentElement: shell} : null;
+document.createElement = () => Object.assign(new EventTarget(), {
+  dataset: {}, append() {}, setAttribute() {},
+  toggleAttribute(name, value) { this[name] = value; },
+  remove() { scenes.delete(this); }
+});
+const window = {};
+vm.runInNewContext(fs.readFileSync(process.argv[2], 'utf8'), {document, window, syncTitleBarOverlay() {}});
+function apply(overrides) {
+  const state = {wpEnabled:true, themeName:'1-Liz', inputStyle:'minimal', ...overrides};
+  return window.applyFixtureTheme(state, '', {}, {}).styleEl.textContent;
+}
+assert.match(apply(), /--dust:url\("data:image\/svg\+xml;base64,/);
+assert.equal(scenes.size, 1);
+apply({themeName:'Itachi'});
+assert.equal(scenes.size, 1);
+const [scene] = scenes;
+assert.equal(scene.dataset.preset, 'Itachi');
+scene.dataset.cue = 'send';
+document.hidden = true;
+document.dispatchEvent(new Event('visibilitychange'));
+assert.equal(scene['data-paused'], true);
+assert.equal(scene.dataset.cue, undefined);
+window.removeCustomTheme();
+assert.equal(scenes.size, 0);
+document.hidden = false;
+document.dispatchEvent(new Event('visibilitychange'));
+assert.equal(scene['data-paused'], true);
+for (const state of [{customWp:'personal.webp'}, {wpEnabled:false}, {themeName:'other'}]) {
+  apply(state);
+  assert.equal(scenes.size, 0);
+}
+JS
+then
+  ok "atmosphere: generated CSS, main preset, visibility, teardown and wallpaper exclusions"
+else
+  fail "atmosphere: generated theme lifecycle"
+fi
+
 # Exercise the generated applyTheme hook itself, including reapplication mid-wingbeat.
 if node - "$FTEST/engine/core.js" <<'JS'
 const assert = require('node:assert/strict');

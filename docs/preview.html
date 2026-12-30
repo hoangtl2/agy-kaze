@@ -13,8 +13,9 @@
     select { background-color: #26272d; border: 1px solid #62616a; border-radius: 5px; padding: 4px; }
     .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 10px 20px; font-size: .875rem; }
     .controls label { display: inline-flex; align-items: center; gap: 6px; }
-    .agy-shell { display: grid; grid-template-columns: minmax(140px, 16%) minmax(0, 1fr); min-height: calc(100vh - 56px);
+    .agy-shell { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(140px, 16%) minmax(0, 1fr); min-height: calc(100vh - 56px);
       background: linear-gradient(var(--veil), var(--veil)), var(--wallpaper) var(--position) / cover fixed; }
+    .bg-sidebar, .workspace { position: relative; z-index: 1; }
     .bg-sidebar { background: var(--sidebar); padding: 24px 12px; }
     .bg-sidebar a { display: block; color: inherit; text-decoration: none; border-radius: 6px; padding: 8px 12px; }
     .bg-sidebar a:is(:hover, [aria-current="page"]) { background: var(--hover); }
@@ -66,6 +67,18 @@
       .bg-sidebar { display: flex; flex-wrap: wrap; padding: 6px; font-size: .85rem; }
       .workspace { padding: 18px 8px; }
     }
+    /* Inspect the full wallpaper at the installer's default dimming (38). */
+    .cinema .sandbox, .cinema .bg-sidebar, .cinema [data-view] { display: none; }
+    body.cinema { display: flex; flex-direction: column; min-height: 100dvh; }
+    .cinema .agy-shell {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: end;
+      justify-content: center;
+      background-attachment: scroll;
+    }
+    .cinema .workspace { width: 100%; }
     .sandbox { display: grid; gap: 8px; padding: 0 20px 12px; font-size: .82rem; }
     .sandbox-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .sandbox button { padding: 4px 10px; background: #26272d; border: 1px solid #484951; border-radius: 6px; cursor: pointer; }
@@ -100,6 +113,7 @@
       border-color: var(--preview-inset) !important;
     }
   </style>
+  <link rel="stylesheet" href="../assets/atmosphere.css">
   <link id="main-css" rel="stylesheet">
   <link id="composer-css" rel="stylesheet">
 </head>
@@ -126,6 +140,7 @@
       <option value="tickle">tickle</option>
       <option value="drag">drag</option>
     </select></label>
+    <label><input type="checkbox" name="cinema"> Xem nền</label>
     <label><input type="checkbox" name="minimal"> Khung nhập tối giản</label>
     <label><input type="checkbox" name="reducedMotion"> Giảm chuyển động</label>
     <label><input type="checkbox" name="highContrast"> Tương phản cao</label>
@@ -214,6 +229,7 @@
       </main>
     </div>
   </div>
+  <script src="../scripts/atmosphere.js"></script>
   <script src="../scripts/composer-cues.js"></script>
   <script src="../scripts/itachi-crow-rig.js"></script>
   <script src="../scripts/liz-stage-rig.js"></script>
@@ -239,7 +255,7 @@
     const crab = document.querySelector(".ag-cs-crab");
     const params = new URLSearchParams(location.search);
     const rigs = new Map([["Itachi", mountItachiCrowRig], ["1-Liz", mountLizStageRig]]);
-    let unmountCompanion;
+    let unmountCompanion, unmountAtmosphere;
     function showScene() {
       const hash = location.hash.slice(1);
       const scene = ["short", "home"].includes(hash) ? hash : "long";
@@ -467,7 +483,7 @@
     function syncUrl() {
       const url = new URL(location.href);
       for (const key of ["main", "bubble", "width", "mascot"]) url.searchParams.set(key, controls.namedItem(key).value);
-      for (const [key, checked] of [["minimal", controls.minimal.checked], ["reduced", reduced.checked], ["contrast", highContrast.checked]]) {
+      for (const [key, checked] of [["cinema", controls.cinema.checked], ["minimal", controls.minimal.checked], ["reduced", reduced.checked], ["contrast", highContrast.checked]]) {
         if (checked) url.searchParams.set(key, "1");
         else url.searchParams.delete(key);
       }
@@ -490,16 +506,19 @@
       if (["320", "400", "540"].includes(params.get("width"))) controls.width.value = params.get("width");
       const mascotStates = Array.from(controls.mascot.options, opt => opt.value);
       if (mascotStates.includes(params.get("mascot"))) controls.mascot.value = params.get("mascot");
+      controls.cinema.checked = params.get("cinema") === "1";
       controls.minimal.checked = params.get("minimal") === "1";
       const asset = path => 'url("../' + path + '")';
       function apply() {
         ++actionSeq;
+        unmountAtmosphere?.();
         unmountCompanion?.();
         unmountCompanion = undefined;
         shell.dataset.mainPreset = controls.main.value;
         const main = themes[controls.main.value];
         const bubble = themes[controls.bubble.value];
         const minimal = controls.minimal.checked;
+        document.body.classList.toggle("cinema", controls.cinema.checked);
         const mascot = controls.mascot.value;
         document.querySelector("#main-css").href = "../" + main.extraCssFile;
         const sheet = document.querySelector("#composer-css");
@@ -507,9 +526,10 @@
         shell.classList.toggle("minimal", minimal);
         setPose(mascot);
         crab.setAttribute("data-ready", "");
+        unmountAtmosphere = mountAtmosphere({wpEnabled: true, themeName: controls.main.value}, shell);
         if (!minimal) unmountCompanion = rigs.get(controls.bubble.value)?.(shell);
         const values = {
-          wallpaper: asset(main.wallpaper), position: main.bgPosition, veil: 'rgba(' + main.overlayRgb + ', .66)',
+          wallpaper: asset(main.wallpaper), position: main.bgPosition, veil: 'rgba(' + main.overlayRgb + (controls.cinema.checked ? ', .29)' : ', .66)'),
           sidebar: main.sidebarBg, hover: main.sidebarHoverBg, card: main.aiCardBg, border: main.aiCardBorder,
           frame: bubble.frameBg, "bubble-bg": bubble.bg, "bubble-text": bubble.textColor, corner: asset(bubble.cornerSvg),
           sticker: asset(bubble.sticker), "sticker-w": bubble.stickerW + "px", "sticker-h": bubble.stickerH + "px",

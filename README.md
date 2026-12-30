@@ -4,7 +4,7 @@
 
 **Giao diện chat tùy biến cho Antigravity Desktop trên Linux**
 
-Ảnh nền tĩnh nhẹ nhàng, hai bộ preset thiết kế riêng (**1-Liz** & **Itachi**), kết hợp các điểm nhấn chọn lọc từ Claude Studio.
+Ảnh nền tĩnh với hiệu ứng ánh sáng và chuyển động ở hai bên, hai bộ preset thiết kế riêng (**1-Liz** & **Itachi**), kết hợp các điểm nhấn chọn lọc từ Claude Studio.
 
 [![Linux](https://img.shields.io/badge/Linux-systemd--user-242d40?style=for-the-badge&logo=linux&logoColor=f0d28a)](#cài-lần-đầu)
 [![Rust](https://img.shields.io/badge/Rust-daemon-242d40?style=for-the-badge&logo=rust&logoColor=ffab86)](#phát-triển-và-ghi-nhận)
@@ -30,6 +30,17 @@
 | **Itachi** | *Tsukuyomi · Trăng máu và đàn quạ* | Ảnh nền trăng máu tối giản, khung nhập liệu có **đàn quạ**, lông vũ và **Mangekyou Sharingan tự xoay theo nhịp gõ**, thêm **quạ mắt Sharingan** đậu cạnh cua Clawd; thẻ trả lời gắn huy hiệu **Susanoo** và **gia huy quạt Uchiha** ở khung trích dẫn. |
 
 Mở **Custom theme** ngay trong Antigravity để chuyển nhanh giữa `1-Liz`, `Itachi` hoặc ảnh nền cá nhân của bạn.
+
+### Hiệu ứng nền
+
+- **1-Liz** có hai luồng đèn champagne và hồng quét chậm qua sân khấu, xen giữa những đốm sáng nhỏ.
+- **Itachi** có lông quạ, tàn lửa và sương đỏ trôi hai bên trăng máu.
+
+Khi bạn đặt con trỏ vào khung soạn thảo, chuyển động hai bên tạm dừng và dịu xuống. Với khung nhập đồng bộ của hai preset, lúc gửi tin và khi linh vật chuyển từ `thinking` sang `happy`, nền phản hồi ngắn ở mép phải. Hiệu ứng nền theo giao diện chính dù bạn đổi kiểu bong bóng.
+
+Ảnh cá nhân giữ nguyên. Hiệu ứng tự dừng khi cửa sổ bị ẩn và không hiển thị khi bật giảm chuyển động, tương phản cao hoặc chế độ trình duyệt chia đôi có vùng trong suốt. Hai lớp chuyển động dùng CSS, không thêm video, bộ hẹn giờ hay vòng lặp JavaScript.
+
+Để thử trước khi cài, mở [bản xem trước](docs/preview.html), bật **Xem nền** và đổi **Giao diện**. Tắt **Xem nền** để thử các nút **Send cue** và **Done cue** trong hội thoại mẫu.
 
 ### Vì sao dùng agy-kaze?
 
@@ -202,8 +213,9 @@ Mở lại Antigravity **từ menu ứng dụng**, chọn **Custom theme → 1-L
 - Chạy `./scripts/inspect-presets.py --strict` để kiểm tra ngân sách dung lượng CSS/SVG, guardrail và phát hiện asset dư thừa/trùng lặp.
 - Chạy `./scripts/bench-runtime.mjs --strict` để đo hiệu năng VM, số DOM node/timer và xác minh zero-leak cho hai rig và bộ phản hồi khung soạn thảo.
 - Chạy `./tests/run-tests.sh` để chạy bộ kiểm thử tự động trong môi trường cô lập.
+- Chạy `node tests/atmosphere.mjs` với Playwright và Chromium để kiểm tra chuyển động nền, phản hồi, đổi preset và chế độ hỗ trợ tiếp cận.
 
-### Kết quả kiểm tra lần 6
+### Kết quả kiểm tra lần 6 (trước khi thêm hiệu ứng nền)
 
 196/196 kiểm thử đạt. Cả 10 thiết lập bảo vệ giữ nguyên so với `origin/main`. CSS nhúng chiếm 205.566 byte. Không có tệp thừa hoặc trùng lặp trong 26 tệp tài nguyên (478,45 KiB).
 

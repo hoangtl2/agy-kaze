@@ -31,6 +31,9 @@ function mountComposerCues(root, motion, preset, busy, beforeSend) {
       beforeSend?.(parent);
       parent.dataset.send = '1';
     }
+    // Reuse the existing IME-safe cues, even when the bubble and wallpaper differ.
+    const scene = doc.getElementById?.('agy-atmosphere');
+    if (scene && scene.checkVisibility?.() !== false) scene.dataset.cue = name;
     parent.append(node);
     active.set(parent, {node, started:Date.now(), timer:setTimeout(() => clear(active, parent), duration)});
   }

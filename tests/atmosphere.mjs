@@ -1,0 +1,55 @@
+// Standalone browser check. Same Playwright setup as liz-stage-motion.mjs.
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+
+const require = createRequire(import.meta.url);
+const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH});
+try {
+  const page = await browser.newPage({viewport: {width: 1440, height: 900}});
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.setDefaultTimeout(5000);
+  await page.goto(new URL('../docs/preview.html?cinema=1', import.meta.url).href);
+  const scene = page.locator('#agy-atmosphere');
+  const editor = page.locator('textarea');
+  const idle = scene.locator('.kaze-left,.kaze-right');
+  await scene.waitFor();
+  for (const [name, animation] of [['1-Liz', 'kaze-spot'], ['Itachi', 'kaze-drift']]) {
+    // Intentionally keep the Liz bubble when switching the wallpaper.
+    await page.selectOption('[name=main]', name);
+    assert.equal(await scene.count(), 1);
+    assert.equal(await scene.getAttribute('data-preset'), name);
+    assert.deepEqual(await idle.evaluateAll(els => els.map(el => getComputedStyle(el).animationName)),
+      [animation, animation]);
+    assert.equal(await scene.evaluate(el => getComputedStyle(el).pointerEvents), 'none');
+    await editor.fill('Kiểm tra');
+    assert.deepEqual(await idle.evaluateAll(els => els.map(el => getComputedStyle(el).animationPlayState)),
+      ['paused', 'paused']);
+    await editor.press('Shift+Enter');
+    assert.equal(await scene.getAttribute('data-cue'), null);
+    await editor.press('Enter');
+    await page.waitForSelector('#agy-atmosphere[data-cue="send"]');
+    await page.waitForSelector('#agy-atmosphere:not([data-cue])');
+    await editor.blur();
+    assert.deepEqual(await idle.evaluateAll(els => els.map(el => getComputedStyle(el).animationPlayState)),
+      ['running', 'running']);
+  }
+  await page.uncheck('[name=cinema]');
+  await page.click('[data-action=done]');
+  await page.waitForSelector('#agy-atmosphere[data-cue="done"]');
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  await scene.waitFor({state:'hidden'});
+  await page.emulateMedia({reducedMotion: 'no-preference', contrast: 'more'});
+  await scene.waitFor({state:'hidden'});
+  await page.emulateMedia({contrast: 'no-preference'});
+  await scene.waitFor();
+  await page.check('[name=minimal]');
+  await page.setViewportSize({width:390, height:844});
+  assert.equal(await scene.locator('.kaze-left').isVisible(), false);
+  assert.equal(await scene.locator('.kaze-right').isVisible(), true);
+  assert.deepEqual(errors, []);
+  console.log('Atmosphere preview passed');
+} finally {
+  await browser.close();
+}
