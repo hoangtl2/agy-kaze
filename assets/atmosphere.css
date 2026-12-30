@@ -109,7 +109,8 @@ agy-atmosphere[data-preset="1-Liz"] .kaze-right::before { left: 81%; }
 #agy-atmosphere[data-preset="Itachi"] {
   --plumes: url("itachi-drift.svg");
   background:
-    radial-gradient(ellipse 36% 48% at 50% 34%, #e3152414, transparent),
+    radial-gradient(ellipse 36% 48% at 50% 40%, #e3152424, transparent),
+    radial-gradient(ellipse 65% 28% at 50% 68%, #a4152b33, transparent),
     linear-gradient(0deg, #2505105c, transparent 30%);
 }
 agy-atmosphere[data-preset="Itachi"] .kaze-left {
@@ -264,8 +265,9 @@ body[data-has-browser-hole="true"] #agy-atmosphere,
   content: "";
   position: absolute;
   inset: 0 0 auto;
-  height: min(60%, 35cqw);
-  background: url("itachi-maple.svg") center top / 100% 100% no-repeat;
+  height: min(88%, 50cqw);
+  background: url("itachi-maple.svg") center top / 100% min(60cqh, 35cqw) no-repeat,
+    url("itachi-kasumi.svg") center top / 100% 100% no-repeat;
   opacity: .86;
   transition: opacity .65s ease;
 }
