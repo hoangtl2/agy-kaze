@@ -33,7 +33,7 @@ Mở **Custom theme** ngay trong Antigravity để chuyển nhanh giữa `1-Liz`
 
 ### Hiệu ứng nền
 
-**1-Liz** có đèn sân khấu champagne và hồng, những hàng lightstick dưới khán đài và sóng sáng chạy dọc mép dưới. **Itachi** có quầng trăng, sương đỏ và lông quạ trên các lớp núi, rừng thông và cổng torii.
+**1-Liz** có hai vòng đèn cong phía trên sân khấu, ánh champagne và hồng trên khán đài cùng những hàng lightstick ở mép dưới. **Itachi** có cành phong đỏ ở tiền cảnh, lông quạ trôi qua trăng máu và cổng torii trên sườn núi.
 
 Trong **Custom Theme → Hiệu ứng nền**, chọn một trong bốn mức. Ứng dụng ghi nhớ lựa chọn trên máy cho cả hai preset. Nút **Reset** của Custom Theme đưa mức này về **Điện ảnh** cùng các thiết lập khác.
 
@@ -46,9 +46,11 @@ Trong **Custom Theme → Hiệu ứng nền**, chọn một trong bốn mức. �
 
 Với khung nhập đồng bộ của hai preset, nền phản hồi khi gửi tin và khi linh vật chuyển từ `thinking` sang `happy`. Nhấp đúp vào mèo hoặc quạ để tung kim tuyến (Liz) hay gọi đàn quạ (Itachi). Nhấn giữ **450 ms** để xem phiên bản kéo dài. Giao diện chính quyết định hiệu ứng nền, kể cả khi dùng kiểu bong bóng khác. Khung nhập tối giản chỉ giữ phần cảnh nền.
 
-Khi đặt con trỏ vào khung soạn thảo, chuyển động thường trực tạm dừng và dịu xuống. Ảnh cá nhân giữ nguyên. Các hiệu ứng CSS dừng khi cửa sổ bị ẩn và không hiển thị khi bật giảm chuyển động, tương phản cao hoặc chế độ trình duyệt chia đôi có vùng trong suốt.
+Ở mức **Điện ảnh**, hai luồng sáng hoặc hai lớp lông quạ dịch vào trong khi linh vật ở trạng thái suy nghĩ. Nền giữ trạng thái này đến khi khung cuối cùng kết thúc suy nghĩ. Khi gửi và nhận câu trả lời, ánh sáng ở mép trái chuyển động theo hai hướng ngược nhau, phối hợp với hiệu ứng bên phải.
 
-Để thử trước khi cài, mở [bản xem trước](docs/preview.html), bật **Xem nền** rồi chọn **Giao diện** và **Bong bóng**. Tắt **Xem nền** để thử cử chỉ bằng các nút trong hội thoại mẫu. Lựa chọn trên trang xem trước nằm trong URL và không ảnh hưởng thiết lập Antigravity.
+Khi khung soạn thảo, khối mã hoặc vùng cuộn bảng nhận tiêu điểm, chuyển động thường trực tạm dừng và dịu xuống. Ảnh cá nhân giữ nguyên. Các hiệu ứng CSS dừng khi cửa sổ bị ẩn và không hiển thị khi bật giảm chuyển động, tương phản cao hoặc chế độ trình duyệt chia đôi có vùng trong suốt.
+
+Để thử trước khi cài, mở [bản xem trước](docs/preview.html), bật **Xem nền** rồi chọn **Giao diện** và **Bong bóng**. Bấm **Ảnh gốc** để ẩn các lớp trang trí và bấm lần nữa để so sánh. Thử **Đang suy nghĩ → Trả lời xong**, rồi **Nhấp đúp** hoặc **Nhấn giữ**. Chọn **Đặt lại cảnh** để trở về trạng thái nghỉ. Tắt **Xem nền** để kiểm tra độ dễ đọc của mã và bảng trong hội thoại mẫu. Lựa chọn trên trang xem trước nằm trong URL và không ảnh hưởng thiết lập Antigravity.
 
 ### Vì sao dùng agy-kaze?
 
