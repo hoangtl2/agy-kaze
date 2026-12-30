@@ -401,6 +401,7 @@ function mountItachiCrowRig(root = document) {
   }
 
   function detach(host, entry) {
+    cues.detach(host);
     resetCast(host, entry);
     clearTimeout(entry.timer);
     clearTimeout(entry.blinkTimer);

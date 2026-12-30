@@ -259,6 +259,7 @@ function mountLizStageRig(root = document) {
     }
 
     function destroy() {
+      cues.detach(host);
       cues.cancel(host, frame);
       cancelPress();
       clearShow(entry);

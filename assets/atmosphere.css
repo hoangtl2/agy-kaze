@@ -237,3 +237,11 @@ body[data-has-browser-hole="true"] #agy-atmosphere,
 }
 #agy-atmosphere:is([data-mode="soft"], [data-mode="reactive"]) .kaze-accent { display: none; }
 #agy-atmosphere[data-mode="soft"] { --echo-peak: .4; --quiet-alpha: .1; }
+
+/* Pull the light toward the centre while a reply is being prepared. */
+#agy-atmosphere[data-mode="cinematic"] :is(.kaze-left,.kaze-right) {
+  transition: opacity .55s ease, translate 1.6s ease-in-out;
+}
+#agy-atmosphere[data-mode="cinematic"][data-thinking]:not([data-quiet]) .kaze-left { translate: 11% 0; }
+#agy-atmosphere[data-mode="cinematic"][data-thinking]:not([data-quiet]) .kaze-right { translate: -11% 0; }
+#agy-atmosphere[data-mode="cinematic"][data-thinking] .kaze-set { opacity: .5; }
