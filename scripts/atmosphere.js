@@ -15,7 +15,9 @@ function mountAtmosphere(state, shell) {
   }
   scene.dataset.mode = ['soft', 'reactive', 'off'].includes(mode) ? mode : 'cinematic';
   scene.setAttribute('aria-hidden', 'true');
-  for (const part of ['left', 'right', 'echo']) {
+  const layers = ['left', 'right', 'echo'];
+  if (state.themeName === '1-Liz') layers.push('set', 'accent');
+  for (const part of layers) {
     const layer = doc.createElement('span');
     layer.className = 'kaze-' + part;
     scene.append(layer);

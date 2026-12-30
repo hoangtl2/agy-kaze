@@ -9,7 +9,7 @@
   user-select: none;
   contain: strict;
 }
-#agy-atmosphere > span {
+agy-atmosphere > span {
   position: absolute;
   width: min(32%, 480px);
   height: min(84%, 860px);
@@ -23,10 +23,10 @@
 #agy-atmosphere[data-quiet] > :not(.kaze-echo) {
   animation-play-state: paused;
 }
-#agy-atmosphere[data-quiet] > :not(.kaze-echo) { opacity: .16; }
+#agy-atmosphere[data-quiet] > :not(.kaze-echo) { opacity: var(--quiet-alpha, .16) !important; }
 
 /* Feather the edges so a rotated layer never exposes its bounding box. */
-agy-atmosphere[data-preset="1-Liz"] > span {
+agy-atmosphere[data-preset="1-Liz"] > :is(.kaze-left, .kaze-right, .kaze-echo) {
   mask-image: radial-gradient(ellipse 50% 100% at 50% 0, black 54%, transparent);
 }
 agy-atmosphere[data-preset="Itachi"] > span {
@@ -64,6 +64,44 @@ agy-atmosphere[data-preset="1-Liz"] .kaze-echo {
     radial-gradient(ellipse 68% 80% at 76% 0, #fff4d396, #ffc88638 42%, transparent);
   transform-origin: 76% 0;
 }
+
+/* The lower edge of the arena stays anchored while a wave moves across it. */
+agy-atmosphere[data-preset="1-Liz"] .kaze-set {
+  inset: auto 0 0;
+  width: 100%;
+  height: clamp(88px, 19%, 208px);
+  background: url("1-liz-arena.svg") center bottom / auto 100% repeat-x;
+  opacity: .88;
+}
+agy-atmosphere[data-preset="1-Liz"] .kaze-accent {
+  left: 0;
+  bottom: 0;
+  width: 33%;
+  height: min(18%, 180px);
+  background:
+    radial-gradient(ellipse 40% 18% at 50% 58%, #ffd58754, transparent),
+    radial-gradient(ellipse 49% 40% at 50% 62%, #fa437649, transparent);
+  animation: kaze-wave 14s ease-in-out -4s infinite alternate;
+}
+@keyframes kaze-wave {
+  from { transform: translateX(-60%) }
+  to { transform: translateX(265%) }
+}
+/* Lens flares at the two suspension points, aligned with the cone pivots. */
+agy-atmosphere[data-preset="1-Liz"] :is(.kaze-left, .kaze-right)::before {
+  content: "";
+  position: absolute;
+  top: -25px;
+  width: 52%;
+  height: 66px;
+  left: 25%;
+  transform: translateX(-50%);
+  background:
+    radial-gradient(ellipse 10% 22% at 50% 42%, #fffee9, #ffc491aa 32%, transparent),
+    radial-gradient(ellipse 50% 3% at 50% 42%, #ffecbcba, transparent),
+    radial-gradient(ellipse 42% 48% at 50% 42%, #ff9c5e5c, transparent);
+}
+agy-atmosphere[data-preset="1-Liz"] .kaze-right::before { left: 81%; }
 
 /* Tsukuyomi. Keep the red moon unobstructed, with drift at two depths. */
 #agy-atmosphere[data-preset="Itachi"] {
@@ -108,7 +146,8 @@ agy-atmosphere[data-preset="Itachi"] .kaze-echo {
 }
 @media (max-width: 650px) {
   #agy-atmosphere .kaze-left { display: none; }
-  #agy-atmosphere > span { width: 38%; height: 60%; }
+  #agy-atmosphere > :is(.kaze-right, .kaze-echo) { width: 38%; height: 60%; }
+  #agy-atmosphere .kaze-accent { display: none; }
 }
 .agy-shell.agy-revealing > #agy-atmosphere,
 body[data-has-browser-hole="true"] #agy-atmosphere,
@@ -126,5 +165,5 @@ body[data-has-browser-hole="true"] #agy-atmosphere,
   opacity: .36;
   animation-duration: 32s;
 }
-#agy-atmosphere[data-mode="soft"][data-quiet] > :not(.kaze-echo) { opacity: .1; }
-#agy-atmosphere[data-mode="soft"] { --echo-peak: .4; }
+#agy-atmosphere:is([data-mode="soft"], [data-mode="reactive"]) .kaze-accent { display: none; }
+#agy-atmosphere[data-mode="soft"] { --echo-peak: .4; --quiet-alpha: .1; }
