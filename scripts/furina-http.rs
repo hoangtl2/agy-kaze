@@ -7,13 +7,30 @@ mod agy_http {
     use std::path::Path;
 
     pub(super) fn matches(t: &CdpTarget) -> bool {
-        if t.title != "Antigravity" || t.id.is_empty() || !t.id.bytes().all(|c| c.is_ascii_hexdigit()) {
+        let valid_title = t.title == "Antigravity" || t.title.ends_with(" - Antigravity");
+        if !valid_title || t.id.is_empty() || !t.id.bytes().all(|c| c.is_ascii_hexdigit()) {
             return false;
         }
-        let Some(port) = t.url.strip_prefix("http://127.0.0.1:")
-            .and_then(|s| s.strip_suffix('/'))
-            .and_then(|s| s.parse::<u16>().ok()) else { return false };
-        if port == 0 || t.url != format!("http://127.0.0.1:{port}/") {
+        let Some(rest) = t.url.strip_prefix("http://127.0.0.1:") else { return false };
+        let Some((port_str, tail)) = rest.split_once('/') else { return false };
+        let Ok(port) = port_str.parse::<u16>() else { return false };
+        if port == 0 || port_str != port.to_string() {
+            return false;
+        }
+        let valid_tail = if tail.is_empty() {
+            true
+        } else if let Some(rest_c) = tail.strip_prefix("c/") {
+            let (conv_id, query) = rest_c.split_once('?').unwrap_or((rest_c, ""));
+            !conv_id.is_empty()
+                && conv_id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-')
+                && (query.is_empty()
+                    || (!query.contains('#') && query.bytes().all(|b| b.is_ascii_graphic())))
+        } else {
+            tail.starts_with("?project=")
+                && !tail.contains('#')
+                && tail.bytes().all(|b| b.is_ascii_graphic())
+        };
+        if !valid_tail {
             return false;
         }
         let Some(info) = super::read_port_info() else { return false };
@@ -81,7 +98,8 @@ mod agy_http {
             let Some(parent) = status.lines().find_map(|s| s.strip_prefix("PPid:"))
                 .and_then(|s| s.trim().parse::<u32>().ok()) else { return false };
             let app = proc.join(parent.to_string());
-            fs::read_to_string(app.join("comm")).ok().as_deref() == Some("antigravity\n")
+            let app_comm = fs::read_to_string(app.join("comm")).ok();
+            matches!(app_comm.as_deref(), Some("antigravity\n") | Some("antigravity-app\n"))
                 && UI_FD.with(|hint| owns(&child, Path::new(&ui_fd), hint))
                 && CDP_FD.with(|hint| owns(&app, Path::new(&cdp_fd), hint))
         };

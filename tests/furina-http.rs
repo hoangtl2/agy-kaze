@@ -66,10 +66,21 @@ fn http_ui_requires_both_live_listeners() {
 
     let ui = page("http://127.0.0.1:8080/");
     assert!(accepted(ui.clone()));
+    assert!(accepted(page("http://127.0.0.1:8080/?project=outside-of-project")));
+    // Also accept the renamed Antigravity App 2.43.1+ executable comm name and chat route URL/title.
+    fs::write("proc/123/comm", "antigravity-app\n").unwrap();
+    assert!(accepted(page("http://127.0.0.1:8080/?project=outside-of-project")));
+    assert!(accepted(CdpTarget {
+        title: "My Chat - Outside of Project - Antigravity".into(),
+        ..page("http://127.0.0.1:8080/c/5437bfbc-944a-4041-9993-1974575b6662?project=outside-of-project")
+    }));
+    fs::write("proc/123/comm", "antigravity\n").unwrap();
     for url in [
         "data:text/html,Antigravity", "http://localhost:8080/", "http://127.0.0.1:8080@other/",
         "http://127.0.0.1:0/", "http://127.0.0.1:65536/", "http://127.0.0.1:8787/",
         "http://127.0.0.1:8080/workbench", "http://127.0.0.1:8080/?launchpad",
+        "http://127.0.0.1:8080/?project=foo#bar", "http://127.0.0.1:08080/",
+        "http://127.0.0.1:8080/c/not-a-uuid!", "http://127.0.0.1:8080/c/abc#frag",
     ] {
         assert!(!accepted(page(url)), "{url}");
     }
