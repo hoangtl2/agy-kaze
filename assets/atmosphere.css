@@ -133,13 +133,16 @@ agy-atmosphere[data-preset="Itachi"] .kaze-set {
   inset: auto 0 0;
   width: 100%;
   height: min(36%, 25cqw);
-  background: url("itachi-ridge.svg") right bottom / 100% 100% no-repeat;
+  --shore-width: 100%;
+  background: url("itachi-ridge.svg") right bottom / var(--shore-width) 100% no-repeat;
   opacity: .92;
 }
 @container (aspect-ratio < 1/1) {
   agy-atmosphere[data-preset="Itachi"] .kaze-set {
-    height: 22%;
-    background-size: auto 100%;
+    /* Both SVGs stretch to their box. Supply the same explicit width
+       even when the intrinsic aspect ratio is absent. */
+    height: min(24cqh, 41cqw);
+    --shore-width: max(100%, min(96cqh, 164cqw));
   }
 }
 /* The moon sits 3.4% of the original 16:9 image width above the centre.
@@ -334,12 +337,10 @@ agy-atmosphere[data-preset="Itachi"] .kaze-set::after {
   content: "";
   position: absolute;
   inset: 56.667% 0 0;
-  background: url("itachi-reflection.svg") right bottom / 100% 100% no-repeat;
+  background: url("itachi-reflection.svg") right bottom / var(--shore-width) 100% no-repeat;
   opacity: .68;
   transition: opacity .4s;
-}
-@container (aspect-ratio < 1/1) {
-  agy-atmosphere[data-preset="Itachi"] .kaze-set::after { background-size: auto 100%; }
+  transform-origin: center top;
 }
 #agy-atmosphere[data-preset="Itachi"][data-mode="cinematic"] .kaze-set::after {
   animation: itachi-tide 6s ease-in-out infinite alternate;

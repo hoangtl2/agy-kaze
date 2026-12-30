@@ -79,6 +79,17 @@
       background-attachment: scroll;
     }
     .cinema .workspace { width: 100%; }
+    /* Reserve a foreground strip for the composer on narrow lake previews. */
+    @media (max-width: 650px) {
+      .cinema .agy-shell[data-main-preset="Itachi"] {
+        min-height: 660px;
+        background-position: center, center top;
+        background-size: cover, auto calc(100% - 163px);
+        background-repeat: no-repeat;
+        background-color: #06050a;
+      }
+      .cinema .agy-shell[data-main-preset="Itachi"] > #agy-atmosphere { bottom: 163px; }
+    }
     .screening { display: none; }
     .cinema .screening {
       display: flex; gap: 4px; flex-wrap: wrap; justify-content: center;
