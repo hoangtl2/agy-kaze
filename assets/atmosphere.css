@@ -187,6 +187,32 @@ agy-atmosphere[data-preset="Itachi"] .kaze-echo {
   36% { opacity: var(--echo-peak, .68) }
   100% { opacity: 0; transform: translate(5%, 5%) }
 }
+/* Reuse the send layer for deliberate mascot gestures. Keep the centre clear. */
+agy-atmosphere[data-preset="1-Liz"]:is([data-cue="burst"], [data-cue="finale"]) .kaze-echo {
+  --lift: -12%;
+  --land: 22%;
+  background: url("1-liz-encore.svg") center / contain no-repeat,
+    radial-gradient(ellipse at 60% 30%, #ffc76d50, transparent 68%);
+}
+agy-atmosphere[data-preset="Itachi"]:is([data-cue="burst"], [data-cue="finale"]) .kaze-echo {
+  --lift: 26%;
+  --land: -14%;
+  background: url("itachi-flight.svg") center / contain no-repeat,
+    radial-gradient(ellipse at center, #f1294494, transparent 70%);
+}
+#agy-atmosphere[data-cue="burst"] .kaze-echo { animation: kaze-burst 1.5s ease-out; }
+#agy-atmosphere[data-cue="finale"] .kaze-echo { animation: kaze-finale 2.25s ease-in-out; }
+@keyframes kaze-burst {
+  from { opacity: 0; transform: translate(12%, var(--lift)) scale(.68) }
+  24%, 52% { opacity: var(--echo-peak, .9) }
+  to { opacity: 0; transform: translate(-14%, var(--land)) scale(1.1) }
+}
+@keyframes kaze-finale {
+  from { opacity: 0; transform: translate(16%, var(--lift)) rotate(8deg) scale(.6) }
+  22% { opacity: var(--echo-peak, .82) }
+  58% { opacity: var(--echo-peak, 1); transform: translate(-8%, 0) scale(1.15) }
+  to { opacity: 0; transform: translate(-18%, var(--land)) rotate(-12deg) scale(1.26) }
+}
 @media (max-width: 650px) {
   #agy-atmosphere .kaze-left { display: none; }
   #agy-atmosphere > :is(.kaze-right, .kaze-echo) { width: 38%; height: 60%; }

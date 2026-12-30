@@ -44,6 +44,17 @@ try {
       ['running', 'running']);
   }
   await page.uncheck('[name=cinema]');
+  for (const [name, art] of [['1-Liz', '1-liz-encore.svg'], ['Itachi', 'itachi-flight.svg']]) {
+    await page.selectOption('[name=main]', name);
+    await page.selectOption('[name=bubble]', name);
+    await page.click('[data-action=dblclick]');
+    await page.waitForSelector('#agy-atmosphere[data-cue="burst"]');
+    const echo = scene.locator('.kaze-echo');
+    assert.ok(await echo.evaluate((el, art) => getComputedStyle(el).backgroundImage.includes(art), art));
+    await page.click('[data-action=longpress]');
+    await page.waitForSelector('#agy-atmosphere[data-cue="finale"]');
+    await page.waitForSelector('#agy-atmosphere:not([data-cue])');
+  }
   await page.click('[data-action=done]');
   await page.waitForSelector('#agy-atmosphere[data-cue="done"]');
   await page.emulateMedia({reducedMotion: 'reduce'});

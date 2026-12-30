@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 520">
+  <defs>
+    <linearGradient id="foil" x2=".7" y2=".45">
+      <stop stop-color="#c26535"/><stop offset=".42" stop-color="#ffde83"/>
+      <stop offset=".55" stop-color="#fff5d0"/><stop offset="1" stop-color="#cb794a"/>
+    </linearGradient>
+    <g id="ribbon">
+      <path fill="#a34933" d="M2 0c-13 14 9 16 6 24l6-6C16 12-5 11 8 0Z"/>
+      <path fill="url(#foil)" d="M0 9Q-5 1 13-4l4 5Q-2 5 0 9Zm14 8q0 7-16 10l2 6q19-7 14-16Z"/>
+    </g>
+    <g id="shards">
+      <path fill="url(#foil)" d="m-19 7 6-8 3 3-4 8zm39 47 5 4 10-13-6-4zm43-51 6 1 2-14-6 2Z"/>
+      <path fill="#ff8d9d" d="m12 0 9 3-1 3-9 2Zm41 76 7 4-3 7-7-6Z"/>
+      <path fill="#fff5d5" d="m3 29 1 6 5 2-5 1-2 6-1-6-4-1 4-2Zm53 5 3-5 2 4-3 4Z"/>
+    </g>
+  </defs>
+  <use href="#ribbon" transform="translate(94 174) rotate(-24)"/>
+  <use href="#ribbon" transform="translate(247 86) rotate(22) scale(1.32)"/>
+  <use href="#ribbon" transform="translate(211 316) rotate(-52)"/>
+  <use href="#ribbon" transform="translate(108 395) rotate(20) scale(.68)"/>
+  <use href="#shards" transform="translate(166 67) rotate(49)"/>
+  <use href="#shards" transform="translate(139 232) rotate(7) scale(.7)"/>
+  <use href="#shards" transform="translate(259 144) rotate(34)"/>
+  <use href="#shards" transform="translate(230 242) rotate(-14) scale(.82)"/>
+  <use href="#shards" transform="translate(183 351) rotate(100)"/>
+  <use href="#shards" transform="translate(128 425) rotate(-35) scale(.7)"/>
+</svg>

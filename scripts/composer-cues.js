@@ -21,6 +21,20 @@ function mountComposerCues(root, motion, preset, busy, beforeSend) {
     active.delete(parent);
   }
 
+  // Keep a single transient layer even when multiple composers share a shell.
+  function atmosphere(name) {
+    if (!active()) return;
+    const scene = doc.getElementById?.('agy-atmosphere');
+    if (!scene || scene.checkVisibility?.() === false) return;
+    if (scene.dataset.cue === name) {
+      for (const anim of scene.querySelector('.kaze-echo').getAnimations()) {
+        if (anim.animationName === 'kaze-' + name) anim.currentTime = 0;
+      }
+    } else {
+      scene.dataset.cue = name;
+    }
+  }
+
   function play(active, parent, name, duration) {
     if (!parent || parent.isConnected === false) return;
     if (active === completions) clear(active, parent);
@@ -31,9 +45,7 @@ function mountComposerCues(root, motion, preset, busy, beforeSend) {
       beforeSend?.(parent);
       parent.dataset.send = '1';
     }
-    // Reuse the existing IME-safe cues, even when the bubble and wallpaper differ.
-    const scene = doc.getElementById?.('agy-atmosphere');
-    if (scene && scene.checkVisibility?.() !== false) scene.dataset.cue = name;
+    atmosphere(name);
     parent.append(node);
     active.set(parent, {node, started:Date.now(), timer:setTimeout(() => clear(active, parent), duration)});
   }
@@ -103,7 +115,7 @@ function mountComposerCues(root, motion, preset, busy, beforeSend) {
         play(completions, host, 'done', 950);
       }
     },
-    cancel, reset,
+    atmosphere, cancel, reset,
     destroy() {
       root.removeEventListener('compositionstart', compositionStart, true);
       root.removeEventListener('compositionend', compositionEnd, true);
