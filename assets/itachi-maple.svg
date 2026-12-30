@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 500" preserveAspectRatio="none">
+  <defs>
+    <radialGradient id="haze">
+      <stop stop-color="#ab182f" stop-opacity=".52"/>
+      <stop offset="1" stop-color="#730e22" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="red" x2=".25" y2="1">
+      <stop stop-color="#410518"/><stop offset="1" stop-color="#ec4736"/>
+    </linearGradient>
+    <path id="leaf" fill="url(#red)" d="M0 0-17-1l5-4-13-11 14 2-2-14 10 13L1-36l5 21 8-12-1 13 13-3-13 13 6 4L1 1 0 9Z"/>
+    <g id="sprig">
+      <use href="#leaf" transform="rotate(-127) scale(.56)"/>
+      <use href="#leaf" transform="translate(15 6) rotate(146) scale(.79)"/>
+      <use href="#leaf" transform="translate(27 -5) rotate(90) scale(.48)"/>
+      <use href="#leaf" transform="translate(-1 -11) rotate(36) scale(.35)"/>
+    </g>
+    <g id="bough">
+      <path fill="#08050b" stroke="#b128366b" stroke-width=".8" d="M-8 10 77 90l58 17 47 43 105 21 52-21 105 6-98-1-59 24-106-17-45-30-51-11-45 12-51-7Z"/>
+      <path fill="none" stroke="#11070e" stroke-width="5" d="m46 99 61 47 32 69 77 39 42-1m-78-96 34-34 36-6 44-48 38-4m-50 109 22 29 69 18m-259-40-37 29-10 48"/>
+      <path fill="none" stroke="#10070e" stroke-width="2" d="m370 155 36-29 47 1m-31 0 10-19M223 118l11-47 38-41M140 214l8 35 46 66m-3-74 64-18m69-14 23 31 58 15M78 205 34 228"/>
+      <use href="#sprig" x="194" y="308"/>
+      <use href="#sprig" x="209" y="252"/>
+      <use href="#sprig" x="247" y="224"/>
+      <use href="#sprig" x="67" y="259"/>
+      <use href="#sprig" x="298" y="67"/>
+      <use href="#sprig" x="407" y="125"/>
+      <use href="#sprig" x="358" y="217"/>
+      <use href="#sprig" x="401" y="254"/>
+      <use href="#sprig" x="151" y="143"/>
+      <use href="#sprig" x="234" y="78"/>
+    </g>
+  </defs>
+  <ellipse cx="95" cy="155" rx="460" ry="340" fill="url(#haze)"/>
+  <ellipse cx="1410" cy="102" rx="410" ry="320" fill="url(#haze)"/>
+  <use href="#bough" transform="translate(-38 -44) rotate(4)"/>
+  <use href="#bough" transform="translate(1495 -20) scale(-.83 .77) rotate(-9)"/>
+  <use href="#leaf" transform="translate(270 372) rotate(151) scale(.32)"/>
+  <use href="#leaf" transform="translate(1274 233) rotate(-78) scale(.46)"/>
+</svg>

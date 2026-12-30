@@ -258,3 +258,15 @@ body[data-has-browser-hole="true"] #agy-atmosphere,
   transition: opacity .65s ease;
 }
 #agy-atmosphere[data-preset="1-Liz"]:is([data-mode="soft"],[data-quiet],[data-thinking])::before { opacity: .22; }
+
+/* Ink branches close the foreground above the distant mountain pass. */
+#agy-atmosphere[data-preset="Itachi"]:not([data-mode="reactive"])::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: min(60%, 35cqw);
+  background: url("itachi-maple.svg") center top / 100% 100% no-repeat;
+  opacity: .86;
+  transition: opacity .65s ease;
+}
+#agy-atmosphere[data-preset="Itachi"]:is([data-mode="soft"],[data-quiet])::before { opacity: .29; }
