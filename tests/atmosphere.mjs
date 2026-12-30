@@ -1,9 +1,12 @@
 // Standalone browser check. Same Playwright setup as liz-stage-motion.mjs.
 import assert from 'node:assert/strict';
+import {mkdir} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 
 const require = createRequire(import.meta.url);
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const out = process.argv[2];
+if (out) await mkdir(out, {recursive:true});
 const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH});
 try {
   const page = await browser.newPage({viewport: {width: 1440, height: 900}});
@@ -42,6 +45,19 @@ try {
     await editor.blur();
     assert.deepEqual(await idle.evaluateAll(els => els.map(el => getComputedStyle(el).animationPlayState)),
       ['running', 'running']);
+  }
+  if (out) {
+    for (const name of ['1-Liz','Itachi']) {
+      await page.selectOption('[name=main]', name);
+      await page.selectOption('[name=bubble]', name);
+      await page.waitForFunction(() => document.querySelector('.liz-cat-hit, .itachi-crow-hit'));
+      await page.waitForTimeout(550);
+      await page.locator('.agy-shell').screenshot({path:out + '/' + name + '.png'});
+      await page.locator('.liz-cat-hit, .itachi-crow-hit').dblclick();
+      await page.waitForSelector('#agy-atmosphere[data-cue="burst"]');
+      await page.waitForTimeout(480);
+      await page.locator('.agy-shell').screenshot({path:out + '/' + name + '-burst.png'});
+    }
   }
   await page.uncheck('[name=cinema]');
   for (const [name, art] of [['1-Liz', '1-liz-encore.svg'], ['Itachi', 'itachi-flight.svg']]) {

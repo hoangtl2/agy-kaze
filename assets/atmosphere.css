@@ -27,7 +27,7 @@ agy-atmosphere > span {
 #agy-atmosphere[data-quiet] > :not(.kaze-echo) { opacity: var(--quiet-alpha, .16) !important; }
 
 /* Feather the edges so a rotated layer never exposes its bounding box. */
-agy-atmosphere[data-preset="1-Liz"] > :is(.kaze-left, .kaze-right, .kaze-echo) {
+agy-atmosphere[data-preset="1-Liz"] > :is(.kaze-left, .kaze-right) {
   mask-image: radial-gradient(ellipse 50% 100% at 50% 0, black 54%, transparent);
 }
 agy-atmosphere[data-preset="Itachi"] > :is(.kaze-left, .kaze-right, .kaze-echo) {
@@ -61,8 +61,9 @@ agy-atmosphere[data-preset="1-Liz"] .kaze-right {
   to { transform: rotate(6deg) }
 }
 agy-atmosphere[data-preset="1-Liz"] .kaze-echo {
+  mask-image: radial-gradient(ellipse 50% 50%, black 60%, transparent);
   background: var(--dust) center / 92% auto no-repeat,
-    radial-gradient(ellipse 68% 80% at 76% 0, #fff4d396, #ffc88638 42%, transparent);
+    radial-gradient(ellipse 68% 80% at 64% 24%, #fff4d396, #ffc88638 42%, transparent);
   transform-origin: 76% 0;
 }
 
