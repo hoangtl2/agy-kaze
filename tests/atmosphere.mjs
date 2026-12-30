@@ -33,6 +33,15 @@ try {
     const accent = scene.locator('.kaze-accent');
     assert.equal(await accent.evaluate(el => getComputedStyle(el).animationName),
       name === '1-Liz' ? 'kaze-wave' : 'kaze-corona');
+    await page.click('#original');
+    assert.equal(await scene.isVisible(), false);
+    await page.click('#original');
+    await page.click('[data-demo=thinking]');
+    await page.waitForSelector('#agy-atmosphere[data-thinking]');
+    await page.click('[data-demo=done]');
+    await page.waitForSelector('#agy-atmosphere[data-cue="done"]:not([data-thinking])');
+    assert.equal(await scene.evaluate(el => getComputedStyle(el, '::after').animationName), 'kaze-incoming');
+    await page.click('[data-demo=reset]');
     await editor.fill('Kiểm tra');
     assert.equal(await accent.evaluate(el => getComputedStyle(el).animationPlayState), 'paused');
     assert.deepEqual(await idle.evaluateAll(els => els.map(el => getComputedStyle(el).animationPlayState)),
@@ -60,6 +69,12 @@ try {
     }
   }
   await page.uncheck('[name=cinema]');
+  for (const selector of ['pre', '.md-table-scroll']) {
+    await page.locator(selector).first().focus();
+    await page.waitForSelector('#agy-atmosphere[data-quiet]');
+  }
+  await page.locator('select[name=main]').focus();
+  await page.waitForSelector('#agy-atmosphere:not([data-quiet])');
   for (const [name, art] of [['1-Liz', '1-liz-encore.svg'], ['Itachi', 'itachi-flight.svg']]) {
     await page.selectOption('[name=main]', name);
     await page.selectOption('[name=bubble]', name);
