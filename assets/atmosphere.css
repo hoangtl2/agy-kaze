@@ -108,6 +108,7 @@ agy-atmosphere[data-preset="1-Liz"] .kaze-right::before { left: 81%; }
 /* Tsukuyomi. Keep the red moon unobstructed, with drift at two depths. */
 #agy-atmosphere[data-preset="Itachi"] {
   --plumes: url("itachi-drift.svg");
+  --flight: url("itachi-flight.svg");
   background:
     radial-gradient(ellipse 36% 48% at 50% 40%, #e3152424, transparent),
     radial-gradient(ellipse 65% 28% at 50% 68%, #a4152b33, transparent),
@@ -199,7 +200,7 @@ agy-atmosphere[data-preset="1-Liz"]:is([data-cue="burst"], [data-cue="finale"]) 
 agy-atmosphere[data-preset="Itachi"]:is([data-cue="burst"], [data-cue="finale"]) .kaze-echo {
   --lift: 26%;
   --land: -14%;
-  background: url("itachi-flight.svg") center / contain no-repeat,
+  background: var(--flight) center / contain no-repeat,
     radial-gradient(ellipse at center, #f1294494, transparent 70%);
 }
 #agy-atmosphere[data-cue="burst"] .kaze-echo { animation: kaze-burst 1.5s ease-out; }
@@ -374,4 +375,28 @@ agy-atmosphere[data-preset="Itachi"] .kaze-accent::after {
   0% { transform: scale(.92); opacity: .45 }
   42% { transform: rotate(65deg) scale(1.09); opacity: 1 }
   100% { transform: rotate(90deg) }
+}
+
+/* The second flock launches from the opposite shore, behind the first. */
+#agy-atmosphere[data-preset="Itachi"]:is([data-cue="burst"], [data-cue="finale"])::after {
+  background:
+    var(--flight) center / contain no-repeat,
+    radial-gradient(ellipse 45% 46% at 48% 50%, #eb273d85, transparent);
+  scale: -1 1;
+  animation-name: itachi-far-flight;
+  animation-delay: .12s;
+  animation-duration: 1.32s;
+}
+#agy-atmosphere[data-preset="Itachi"][data-cue="finale"]::after {
+  animation-delay: .24s;
+  animation-duration: 1.96s;
+}
+@keyframes itachi-far-flight {
+  0% { transform: translate(-28%, 31%) scale(.32) }
+  25% { opacity: .82 }
+  60% { transform: translate(-6%, -27%) scale(.75); opacity: .94 }
+  100% { transform: translate(8%, -68%) scale(.95) }
+}
+@media (max-width: 680px) {
+  #agy-atmosphere[data-preset="Itachi"][data-cue]::after { content: none; }
 }
