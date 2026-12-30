@@ -245,3 +245,16 @@ body[data-has-browser-hole="true"] #agy-atmosphere,
 #agy-atmosphere[data-mode="cinematic"][data-thinking]:not([data-quiet]) .kaze-left { translate: 11% 0; }
 #agy-atmosphere[data-mode="cinematic"][data-thinking]:not([data-quiet]) .kaze-right { translate: -11% 0; }
 #agy-atmosphere[data-mode="cinematic"][data-thinking] .kaze-set { opacity: .5; }
+
+/* Two curving lighting galleries follow the perspective of the audience. */
+#agy-atmosphere[data-preset="1-Liz"]:not([data-mode="reactive"])::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: min(35%, 22cqw);
+  background: url("1-liz-balcony.svg") center top / 100% 100% no-repeat,
+    linear-gradient(180deg, #0a061c75, transparent 85%);
+  opacity: .84;
+  transition: opacity .65s ease;
+}
+#agy-atmosphere[data-preset="1-Liz"]:is([data-mode="soft"],[data-quiet],[data-thinking])::before { opacity: .22; }

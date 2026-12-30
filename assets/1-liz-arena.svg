@@ -7,9 +7,9 @@
     </linearGradient>
     <radialGradient id="halo">
       <stop stop-color="#fff" stop-opacity=".9"/>
-      <stop offset=".18" stop-color="currentColor" stop-opacity=".78"/>
-      <stop offset=".55" stop-color="currentColor" stop-opacity=".22"/>
-      <stop offset="1" stop-color="currentColor" stop-opacity="0"/>
+      <stop offset=".18" stop-color="#ffba9b" stop-opacity=".78"/>
+      <stop offset=".55" stop-color="#ffba9b" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#ffba9b" stop-opacity="0"/>
     </radialGradient>
     <g id="lamp">
       <circle r="17" fill="url(#halo)"/>

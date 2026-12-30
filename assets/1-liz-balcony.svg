@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320" preserveAspectRatio="none">
+  <defs>
+    <radialGradient id="beam">
+      <stop stop-color="#fffef4"/>
+      <stop offset=".055" stop-color="#fff3bd"/>
+      <stop offset=".14" stop-color="#ffd694" stop-opacity=".72"/>
+      <stop offset=".42" stop-color="#ffa45c" stop-opacity=".24"/>
+      <stop offset="1" stop-color="#ff607e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim">
+      <stop stop-color="#f5a6b5" stop-opacity=".28"/>
+      <stop offset=".5" stop-color="#ffd599"/>
+      <stop offset="1" stop-color="#ff82a9" stop-opacity="0"/>
+    </linearGradient>
+    <g id="lamp">
+      <circle r="56" fill="url(#beam)"/>
+      <ellipse rx="75" ry="1.6" fill="url(#beam)"/>
+      <path fill="#fff8db" d="M-7 0Q0 7 7 0 0-9-7 0"/>
+    </g>
+    <g id="balcony">
+      <g fill="none" stroke="url(#rim)">
+        <path d="M-10 139Q350 62 517-60" stroke-width="2"/>
+        <path d="M-10 151Q350 74 517-48" stroke-dasharray="2 8" stroke-width="3"/>
+        <path d="M-10 169Q350 92 517-30" stroke-width=".8"/>
+        <path d="M0 270Q223 185 374 57" stroke-dasharray="1 11" stroke-width="3"/>
+      </g>
+      <use href="#lamp" transform="translate(24 145) scale(1.4)"/>
+      <use href="#lamp" transform="translate(100 127) scale(1.14)"/>
+      <use href="#lamp" transform="translate(165 109) scale(.92)"/>
+      <use href="#lamp" transform="translate(223 91) scale(.81)"/>
+      <use href="#lamp" transform="translate(274 73) scale(.65)"/>
+      <use href="#lamp" transform="translate(320 56) scale(.54)"/>
+      <use href="#lamp" transform="translate(360 38) scale(.45)"/>
+      <use href="#lamp" transform="translate(396 21) scale(.36)"/>
+      <use href="#lamp" transform="translate(427 5) scale(.29)"/>
+    </g>
+  </defs>
+  <use href="#balcony"/>
+  <use href="#balcony" transform="translate(1440 0) scale(-1 1)"/>
+</svg>
