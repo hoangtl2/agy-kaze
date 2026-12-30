@@ -14,6 +14,9 @@
   border-radius: 18px 18px 18px 7px !important;
   color: #f3ece4 !important;
   background:
+    radial-gradient(ellipse 32% 30px at 50% 0, #ffbe762b, transparent) padding-box,
+    linear-gradient(90deg, transparent, #daa476 32%, transparent 41% 59%, #daa476 68%, transparent)
+      center 15px / min(220px, 80%) 1px no-repeat padding-box,
     url("1-liz-mic.svg") center top 4px / 22px auto no-repeat padding-box,
     url("1-liz-satin.svg") right bottom / min(154px, 36%) auto no-repeat padding-box,
     linear-gradient(var(--liz-surface, 128deg, #302940, #222034 54%, #252439)) padding-box,
@@ -240,3 +243,8 @@
 }
 @keyframes liz-horizon { from { opacity: 0; transform: translateY(5px) scaleX(.8) } }
 @keyframes liz-reply { from { opacity: 0; transform: translateY(4px) } }
+
+.agy-shell [data-testid="agent-response"] :is(pre, .md-table-scroll, .agy-table-scroll-wrap):focus-within {
+  outline: 2px solid #f9ca99 !important;
+  outline-offset: 3px;
+}

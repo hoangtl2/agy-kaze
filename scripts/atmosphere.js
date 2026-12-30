@@ -31,7 +31,7 @@ function mountAtmosphere(state, shell) {
     if (doc.hidden) clearCue();
   }
   function focus(target) {
-    scene.toggleAttribute('data-quiet', !!target?.closest?.('.surface-composer'));
+    scene.toggleAttribute('data-quiet', !!target?.closest?.('.surface-composer, pre, .md-table-scroll, .agy-table-scroll-wrap'));
   }
   function onFocus(event) { focus(event.target); }
   function onBlur(event) { focus(event.relatedTarget); }

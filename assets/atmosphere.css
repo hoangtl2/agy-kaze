@@ -271,6 +271,11 @@ body[data-has-browser-hole="true"] #agy-atmosphere,
 }
 #agy-atmosphere[data-preset="Itachi"]:is([data-mode="soft"],[data-quiet])::before { opacity: .29; }
 
+/* Stop the inward transition as soon as reading or typing gets focus. */
+#agy-atmosphere[data-mode="cinematic"][data-quiet] :is(.kaze-left,.kaze-right) {
+  transition: opacity .45s ease;
+}
+
 /* Light travels out on send, then back from the opposite wing on completion.
    The echo on the right still owns the cue lifetime. */
 #agy-atmosphere[data-preset="1-Liz"] { --wash: #ffcd85; --spill: #ff517a; }

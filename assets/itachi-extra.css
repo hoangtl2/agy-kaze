@@ -13,6 +13,7 @@
   color: #f7efeb !important;
   padding: 30px 16px 18px !important;
   background:
+    radial-gradient(ellipse 25% 34px at 50% 0, #cd213842, transparent),
     url("itachi-susanoo.webp") center top 4px / var(--crest-width) auto no-repeat,
     linear-gradient(90deg, transparent, #653e39 30%, transparent 38% 62%, #653e39 70%, transparent)
       center calc(var(--crest-width) * .56) / min(144px, 88%) 1px no-repeat,
@@ -207,3 +208,8 @@
 }
 @keyframes itachi-horizon { from { opacity: 0; transform: translateY(5px) scaleX(.8) } }
 @keyframes itachi-reply { from { opacity: 0; transform: translateY(4px) } }
+
+.agy-shell [data-testid="agent-response"] :is(pre, .md-table-scroll, .agy-table-scroll-wrap):focus-within {
+  outline: 2px solid #ff796f !important;
+  outline-offset: 3px;
+}
