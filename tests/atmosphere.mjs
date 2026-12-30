@@ -42,6 +42,14 @@ try {
     await page.waitForSelector('#agy-atmosphere[data-cue="done"]:not([data-thinking])');
     assert.equal(await scene.evaluate(el => getComputedStyle(el, '::after').animationName), 'kaze-incoming');
     await page.click('[data-demo=reset]');
+    if (name === 'Itachi') {
+      const tide = () => scene.locator('.kaze-set').evaluate(el =>
+        getComputedStyle(el, '::after').animationPlayState);
+      assert.equal(await tide(), 'running');
+      await editor.focus();
+      assert.equal(await tide(), 'paused');
+      await editor.blur();
+    }
     await editor.fill('Kiểm tra');
     assert.equal(await accent.evaluate(el => getComputedStyle(el).animationPlayState), 'paused');
     assert.deepEqual(await idle.evaluateAll(els => els.map(el => getComputedStyle(el).animationPlayState)),
@@ -82,6 +90,11 @@ try {
     await page.waitForSelector('#agy-atmosphere[data-cue="burst"]');
     const echo = scene.locator('.kaze-echo');
     assert.ok(await echo.evaluate((el, art) => getComputedStyle(el).backgroundImage.includes(art), art));
+    if (name === 'Itachi') {
+      assert.equal(await scene.evaluate(el => getComputedStyle(el, '::after').animationName), 'itachi-far-flight');
+      assert.equal(await scene.locator('.kaze-accent').evaluate(el =>
+        getComputedStyle(el, '::after').animationName), 'itachi-orbit');
+    }
     await page.click('[data-action=longpress]');
     await page.waitForSelector('#agy-atmosphere[data-cue="finale"]');
     await page.waitForSelector('#agy-atmosphere:not([data-cue])');
@@ -111,6 +124,18 @@ try {
   await page.setViewportSize({width:390, height:844});
   assert.equal(await scene.locator('.kaze-left').isVisible(), false);
   assert.equal(await scene.locator('.kaze-right').isVisible(), true);
+  await page.check('[name=cinema]');
+  for (const width of [320, 390, 768, 1024]) {
+    await page.setViewportSize({width, height:900});
+    const sizes = await scene.locator('.kaze-set').evaluate(el => [
+      getComputedStyle(el).backgroundSize, getComputedStyle(el, '::after').backgroundSize
+    ]);
+    assert.equal(sizes[0], sizes[1], 'shore and reflection share crop at ' + width);
+    if (width <= 390) assert.notEqual(sizes[0], '100% 100%');
+    if (out && width === 390) {
+      await page.locator('.agy-shell').screenshot({path:out + '/Itachi-portrait.png'});
+    }
+  }
   assert.deepEqual(errors, []);
   console.log('Atmosphere preview passed');
 } finally {

@@ -33,7 +33,11 @@ Mở **Custom theme** ngay trong Antigravity để chuyển nhanh giữa `1-Liz`
 
 ### Hiệu ứng nền
 
-**1-Liz** có hai vòng đèn cong phía trên sân khấu, ánh champagne và hồng trên khán đài cùng những hàng lightstick ở mép dưới. **Itachi** có cành phong đỏ ở tiền cảnh, lông quạ trôi qua trăng máu và cổng torii trên sườn núi.
+**1-Liz** có hai vòng đèn cong phía trên sân khấu, ánh champagne và hồng trên khán đài cùng những hàng lightstick ở mép dưới.
+
+**Itachi** mở ra mặt hồ dưới trăng máu. Qua cành phong là những dải mây mỏng, ngôi chùa bên trái và cổng torii bên phải. Ánh đèn dọc bờ hồ phản chiếu trên nước. Lời chào đầu cuộc trò chuyện cũng có hình cổng torii.
+
+Để xem trọn cảnh, chọn **Itachi** cho cả giao diện lẫn bong bóng và bật **Điện ảnh**. Vòng sáng quanh trăng xoay khi AI suy nghĩ. Lúc gửi tin hay nhận phản hồi, mặt nước sáng lên trong chốc lát. Nhấp đúp vào quạ để hai đàn bay lệch nhịp từ hai bờ, hoặc nhấn giữ để kéo dài hiệu ứng. Trên cửa sổ rộng tối đa 680 px chỉ còn đàn quạ bên phải. Khi khung nhập, mã hay bảng nhận tiêu điểm, mặt nước ngừng chuyển động.
 
 Trong **Custom Theme → Hiệu ứng nền**, chọn một trong bốn mức. Ứng dụng ghi nhớ lựa chọn trên máy cho cả hai preset. Nút **Reset** của Custom Theme đưa mức này về **Điện ảnh** cùng các thiết lập khác.
 
