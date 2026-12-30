@@ -8,6 +8,7 @@
   pointer-events: none;
   user-select: none;
   contain: strict;
+  container-type: size;
 }
 agy-atmosphere > span {
   position: absolute;
@@ -29,8 +30,8 @@ agy-atmosphere > span {
 agy-atmosphere[data-preset="1-Liz"] > :is(.kaze-left, .kaze-right, .kaze-echo) {
   mask-image: radial-gradient(ellipse 50% 100% at 50% 0, black 54%, transparent);
 }
-agy-atmosphere[data-preset="Itachi"] > span {
-  mask-image: radial-gradient(ellipse 50% 50%, black 60%, transparent);
+agy-atmosphere[data-preset="Itachi"] > :is(.kaze-left, .kaze-right, .kaze-echo) {
+  mask-image: radial-gradient(ellipse 38% 50%, black 52%, transparent);
 }
 
 /* Velvet Encore. Two soft cones pivot around the lighting truss. */
@@ -122,6 +123,48 @@ agy-atmosphere[data-preset="Itachi"] .kaze-right {
   opacity: .9;
   animation: kaze-drift 19s ease-in-out -13s infinite alternate-reverse;
   scale: -1 1;
+}
+/* Keep the ridge below the reading area. Crop the far left on portrait
+   screens so the gate keeps its proportions. */
+agy-atmosphere[data-preset="Itachi"] .kaze-set {
+  inset: auto 0 0;
+  width: 100%;
+  height: min(36%, 25cqw);
+  background: url("itachi-ridge.svg") right bottom / 100% 100% no-repeat;
+  opacity: .92;
+}
+@container (aspect-ratio < 1/1) {
+  agy-atmosphere[data-preset="Itachi"] .kaze-set {
+    height: 22%;
+    background-size: auto 100%;
+  }
+}
+/* The moon sits 3.4% of the original 16:9 image width above the centre.
+   Match background-size:cover in both portrait and landscape windows. */
+agy-atmosphere[data-preset="Itachi"] .kaze-accent {
+  --diameter: max(26cqw, 46.22cqh);
+  width: var(--diameter);
+  height: var(--diameter);
+  left: 50%;
+  top: calc(50% - max(3.4cqw, 6.04cqh));
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, transparent 66%, #e41a233d 74%, #ed402713 82%, transparent);
+  mask-image: linear-gradient(black 45%, transparent 79%);
+  animation: kaze-corona 8s ease-in-out infinite alternate;
+}
+agy-atmosphere[data-preset="Itachi"] .kaze-accent::before {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  border: 1px solid #f43b3640;
+  background: repeating-conic-gradient(#ff77576e 0 .35deg, transparent .45deg 5deg);
+  mask-image: radial-gradient(closest-side, transparent 96%, black 97%, transparent 100%);
+}
+@keyframes kaze-corona {
+  from { transform: scale(.98) }
+  to { transform: scale(1.055) }
 }
 @keyframes kaze-drift {
   from { transform: translate(-4%, -9%) rotate(-7deg) }

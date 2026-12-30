@@ -6,7 +6,7 @@
     </linearGradient>
     <linearGradient id="mist" x2=".12" y2="1">
       <stop stop-color="#f54254" stop-opacity="0"/>
-      <stop offset=".68" stop-color="#e5223c" stop-opacity=".17"/>
+      <stop offset=".68" stop-color="#e5223c" stop-opacity=".115"/>
       <stop offset="1" stop-color="#ff5a41" stop-opacity="0"/>
     </linearGradient>
     <g id="feather">

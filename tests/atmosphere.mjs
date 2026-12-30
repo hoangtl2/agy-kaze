@@ -23,7 +23,15 @@ try {
     assert.deepEqual(await idle.evaluateAll(els => els.map(el => getComputedStyle(el).animationName)),
       [animation, animation]);
     assert.equal(await scene.evaluate(el => getComputedStyle(el).pointerEvents), 'none');
+    const set = await scene.locator('.kaze-set').boundingBox();
+    const bounds = await scene.boundingBox();
+    assert.equal(set.width, bounds.width);
+    assert.ok(Math.abs(set.y + set.height - bounds.y - bounds.height) < 1);
+    const accent = scene.locator('.kaze-accent');
+    assert.equal(await accent.evaluate(el => getComputedStyle(el).animationName),
+      name === '1-Liz' ? 'kaze-wave' : 'kaze-corona');
     await editor.fill('Kiểm tra');
+    assert.equal(await accent.evaluate(el => getComputedStyle(el).animationPlayState), 'paused');
     assert.deepEqual(await idle.evaluateAll(els => els.map(el => getComputedStyle(el).animationPlayState)),
       ['paused', 'paused']);
     await editor.press('Shift+Enter');
