@@ -27,20 +27,28 @@
 | Preset | Concept | Điểm nhấn giao diện |
 | --- | --- | --- |
 | **1-Liz** *(mặc định)* | *Velvet Encore · Ruby & Champagne* | Ảnh nền sân khấu bokeh tím, khung nhập liệu viền ánh champagne–tím có **vương miện ruby** và **sóng âm sáng theo nhịp gõ**, thêm **mèo hoàng gia sân khấu** đậu cạnh cua Clawd; thẻ trả lời gắn **micro sân khấu** và họa tiết **lụa satin**. |
-| **Itachi** | *Tsukuyomi · Trăng máu và đàn quạ* | Ảnh nền trăng máu tối giản, khung nhập liệu có **đàn quạ**, lông vũ và **Mangekyou Sharingan tự xoay theo nhịp gõ**, thêm **quạ mắt Sharingan** đậu cạnh cua Clawd; thẻ trả lời gắn huy hiệu **Susanoo** và **gia huy quạt Uchiha** ở khung trích dẫn. |
+| **Itachi** | *Tsukuyomi · Trăng máu và đàn quạ* | Ảnh nền trăng máu trên núi, khung nhập liệu có **đàn quạ**, lông vũ và **Mangekyou Sharingan tự xoay theo nhịp gõ**, thêm **quạ mắt Sharingan** đậu cạnh cua Clawd; thẻ trả lời gắn huy hiệu **Susanoo** và **gia huy quạt Uchiha** ở khung trích dẫn. |
 
 Mở **Custom theme** ngay trong Antigravity để chuyển nhanh giữa `1-Liz`, `Itachi` hoặc ảnh nền cá nhân của bạn.
 
 ### Hiệu ứng nền
 
-- **1-Liz** có hai luồng đèn champagne và hồng quét chậm qua sân khấu, xen giữa những đốm sáng nhỏ.
-- **Itachi** có lông quạ, tàn lửa và sương đỏ trôi hai bên trăng máu.
+**1-Liz** có đèn sân khấu champagne và hồng, những hàng lightstick dưới khán đài và sóng sáng chạy dọc mép dưới. **Itachi** có quầng trăng, sương đỏ và lông quạ trên các lớp núi, rừng thông và cổng torii.
 
-Khi bạn đặt con trỏ vào khung soạn thảo, chuyển động hai bên tạm dừng và dịu xuống. Với khung nhập đồng bộ của hai preset, lúc gửi tin và khi linh vật chuyển từ `thinking` sang `happy`, nền phản hồi ngắn ở mép phải. Hiệu ứng nền theo giao diện chính dù bạn đổi kiểu bong bóng.
+Trong **Custom Theme → Hiệu ứng nền**, chọn một trong bốn mức. Ứng dụng ghi nhớ lựa chọn trên máy cho cả hai preset. Nút **Reset** của Custom Theme đưa mức này về **Điện ảnh** cùng các thiết lập khác.
 
-Ảnh cá nhân giữ nguyên. Hiệu ứng tự dừng khi cửa sổ bị ẩn và không hiển thị khi bật giảm chuyển động, tương phản cao hoặc chế độ trình duyệt chia đôi có vùng trong suốt. Hai lớp chuyển động dùng CSS, không thêm video, bộ hẹn giờ hay vòng lặp JavaScript.
+| Chế độ | Khi không thao tác | Khi tương tác |
+| --- | --- | --- |
+| Điện ảnh | Đầy đủ cảnh và chuyển động | Hiệu ứng ở mép phải |
+| Dịu nhẹ | Ánh sáng mờ, chuyển động chậm, ẩn sóng sáng và quầng trăng | Giảm độ sáng |
+| Chỉ phản hồi | Ảnh gốc | Hiệu ứng ở mép phải |
+| Tắt | Ảnh gốc | Không có hiệu ứng nền |
 
-Để thử trước khi cài, mở [bản xem trước](docs/preview.html), bật **Xem nền** và đổi **Giao diện**. Tắt **Xem nền** để thử các nút **Send cue** và **Done cue** trong hội thoại mẫu.
+Với khung nhập đồng bộ của hai preset, nền phản hồi khi gửi tin và khi linh vật chuyển từ `thinking` sang `happy`. Nhấp đúp vào mèo hoặc quạ để tung kim tuyến (Liz) hay gọi đàn quạ (Itachi). Nhấn giữ **450 ms** để xem phiên bản kéo dài. Giao diện chính quyết định hiệu ứng nền, kể cả khi dùng kiểu bong bóng khác. Khung nhập tối giản chỉ giữ phần cảnh nền.
+
+Khi đặt con trỏ vào khung soạn thảo, chuyển động thường trực tạm dừng và dịu xuống. Ảnh cá nhân giữ nguyên. Các hiệu ứng CSS dừng khi cửa sổ bị ẩn và không hiển thị khi bật giảm chuyển động, tương phản cao hoặc chế độ trình duyệt chia đôi có vùng trong suốt.
+
+Để thử trước khi cài, mở [bản xem trước](docs/preview.html), bật **Xem nền** rồi chọn **Giao diện** và **Bong bóng**. Tắt **Xem nền** để thử cử chỉ bằng các nút trong hội thoại mẫu. Lựa chọn trên trang xem trước nằm trong URL và không ảnh hưởng thiết lập Antigravity.
 
 ### Vì sao dùng agy-kaze?
 
@@ -213,7 +221,7 @@ Mở lại Antigravity **từ menu ứng dụng**, chọn **Custom theme → 1-L
 - Chạy `./scripts/inspect-presets.py --strict` để kiểm tra ngân sách dung lượng CSS/SVG, guardrail và phát hiện asset dư thừa/trùng lặp.
 - Chạy `./scripts/bench-runtime.mjs --strict` để đo hiệu năng VM, số DOM node/timer và xác minh zero-leak cho hai rig và bộ phản hồi khung soạn thảo.
 - Chạy `./tests/run-tests.sh` để chạy bộ kiểm thử tự động trong môi trường cô lập.
-- Chạy `node tests/atmosphere.mjs` với Playwright và Chromium để kiểm tra chuyển động nền, phản hồi, đổi preset và chế độ hỗ trợ tiếp cận.
+- Chạy `node tests/atmosphere.mjs` với Playwright và Chromium để kiểm tra chuyển động nền, phản hồi, đổi preset và chế độ hỗ trợ tiếp cận. Thêm đường dẫn thư mục đầu ra sau tên script để chụp ảnh trước và sau khi nhấp đúp.
 
 ### Kết quả kiểm tra lần 6 (trước khi thêm hiệu ứng nền)
 

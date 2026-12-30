@@ -1328,8 +1328,9 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     function reset() {
       localStorage.removeItem(STORAGE_DIMMING);
     }
+    return reset;
   }
-  return html;
+  return renderThemePanels;
 };
 EOF
 
@@ -1638,18 +1639,22 @@ grep -q 'id="agy-mode-video" type="button" style="display: none;' "$FTEST/engine
   && ok "patch-no-video: hides video button and restricts upload in studio.js" || fail "patch-no-video: studio.js"
 
 # Test the generated hook with Furina's hidden reveal sibling, independent of the bubble rig.
-if node - "$FTEST/engine/core.js" <<'JS'
+if node - "$FTEST/engine/core.js" "$FTEST/engine/studio.js" <<'JS'
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const document = new EventTarget();
+const store = new Map();
+const localStorage = {getItem:key => store.get(key), setItem:(key,value) => store.set(key,value),
+  removeItem:key => store.delete(key)};
+document.defaultView = {localStorage};
 const shell = new EventTarget();
 shell.ownerDocument = document;
 const scenes = new Set();
 shell.append = node => scenes.add(node);
-document.getElementById = id => id === 'agy-live-bg-layer' ? {parentElement: shell} : null;
+document.getElementById = id => id === 'agy-live-bg-layer' ? {parentElement: shell} : [...scenes][0];
 document.createElement = () => Object.assign(new EventTarget(), {
-  dataset: {}, append() {}, setAttribute() {},
+  dataset: {}, style: {}, add() {}, append(child) { this.child = child; }, setAttribute() {},
   toggleAttribute(name, value) { this[name] = value; },
   remove() { scenes.delete(this); }
 });
@@ -1665,6 +1670,7 @@ apply({themeName:'Itachi'});
 assert.equal(scenes.size, 1);
 const [scene] = scenes;
 assert.equal(scene.dataset.preset, 'Itachi');
+assert.equal(scene.dataset.mode, 'cinematic');
 scene.dataset.cue = 'send';
 document.hidden = true;
 document.dispatchEvent(new Event('visibilitychange'));
@@ -1675,6 +1681,28 @@ assert.equal(scenes.size, 0);
 document.hidden = false;
 document.dispatchEvent(new Event('visibilitychange'));
 assert.equal(scene['data-paused'], true);
+// The panel and core run in separate scopes, sharing only desktop storage.
+let select;
+const panel = {querySelector:() => ({closest:() => ({after(label) { select = label.child; }})})};
+function Option(title,value) { Object.assign(this,{title,value}); }
+vm.runInNewContext(fs.readFileSync(process.argv[3], 'utf8'),
+  {window, document, localStorage, Option, STORAGE_DIMMING:'dim'});
+const render = window.__AGY_LAZY_STUDIO__();
+apply();
+render(panel);
+for (const value of ['off','reactive','soft']) {
+  select.value = value;
+  select.dispatchEvent(new Event('change'));
+  assert.equal([...scenes][0].dataset.mode, value);
+  apply({themeName:'Itachi'});
+  assert.equal([...scenes][0].dataset.mode, value);
+}
+const reset = render(panel);
+assert.equal(select.value, 'soft');
+reset();
+apply();
+assert.equal(select.value, 'cinematic');
+assert.equal([...scenes][0].dataset.mode, 'cinematic');
 for (const state of [{customWp:'personal.webp'}, {wpEnabled:false}, {themeName:'other'}]) {
   apply(state);
   assert.equal(scenes.size, 0);
