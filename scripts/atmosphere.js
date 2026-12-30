@@ -24,7 +24,7 @@ function mountAtmosphere(state, shell) {
   function clearCue() { delete scene.dataset.cue; }
   function onAnimationStop(event) {
     // A new cue may already have replaced the animation that was cancelled.
-    if (event.animationName === 'kaze-' + scene.dataset.cue) clearCue();
+    if (!event.pseudoElement && event.animationName === 'kaze-' + scene.dataset.cue) clearCue();
   }
   function visibility() {
     scene.toggleAttribute('data-paused', doc.hidden);

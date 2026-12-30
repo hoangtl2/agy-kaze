@@ -270,3 +270,53 @@ body[data-has-browser-hole="true"] #agy-atmosphere,
   transition: opacity .65s ease;
 }
 #agy-atmosphere[data-preset="Itachi"]:is([data-mode="soft"],[data-quiet])::before { opacity: .29; }
+
+/* Light travels out on send, then back from the opposite wing on completion.
+   The echo on the right still owns the cue lifetime. */
+#agy-atmosphere[data-preset="1-Liz"] { --wash: #ffcd85; --spill: #ff517a; }
+#agy-atmosphere[data-preset="Itachi"] { --wash: #ff5131; --spill: #ae0f2d; }
+#agy-atmosphere[data-cue]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: min(36%, 480px);
+  height: min(66%, 640px);
+  bottom: 0;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse 48% 15% at 48% 78%, var(--wash), transparent),
+    radial-gradient(ellipse 50% 48% at 50% 52%, var(--spill), transparent);
+}
+#agy-atmosphere[data-cue="send"]::after { animation: kaze-outgoing 1s ease-out; }
+#agy-atmosphere[data-cue="done"]::after { animation: kaze-incoming 1.45s ease-in-out; }
+#agy-atmosphere[data-cue="burst"]::after { animation: kaze-incoming 1.35s ease-out; }
+#agy-atmosphere[data-cue="finale"]::after { animation: kaze-flood 2.15s ease-in-out; }
+@keyframes kaze-outgoing {
+  from { transform: translate(45%, 14%) scale(.45) }
+  35% { opacity: .23 }
+  to { transform: translate(-20%, -12%) }
+}
+@keyframes kaze-incoming {
+  from { transform: translate(-40%, -28%) }
+  52% { opacity: .29 }
+  to { transform: translate(24%, 4%) scale(.7) }
+}
+@keyframes kaze-flood {
+  from { transform: translateY(24%) scale(.6) }
+  28% { opacity: .38 }
+  58% { transform: translateY(-9%); opacity: .15 }
+  72% { opacity: .32 }
+  to { transform: translateY(-25%) scale(1.35) }
+}
+#agy-atmosphere[data-mode="cinematic"]:is([data-cue="burst"],[data-cue="finale"])::before {
+  animation: kaze-rim 1.35s ease-in-out;
+}
+@keyframes kaze-rim {
+  24% { opacity: .38 }
+  60% { opacity: 1 }
+}
+#agy-atmosphere[data-mode="soft"]::after,
+#agy-atmosphere[data-paused]::before { animation: none; }
+@container (width < 680px) {
+  #agy-atmosphere[data-cue]::after { content: none; }
+}
