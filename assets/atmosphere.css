@@ -325,3 +325,25 @@ body[data-has-browser-hole="true"] #agy-atmosphere,
 @container (width < 680px) {
   #agy-atmosphere[data-cue]::after { content: none; }
 }
+
+/* Water starts at y=204 of the 360-unit ridge. The two share a crop. */
+agy-atmosphere[data-preset="Itachi"] .kaze-set::after {
+  content: "";
+  position: absolute;
+  inset: 56.667% 0 0;
+  background: url("itachi-reflection.svg") right bottom / 100% 100% no-repeat;
+  opacity: .68;
+  transition: opacity .4s;
+}
+@container (aspect-ratio < 1/1) {
+  agy-atmosphere[data-preset="Itachi"] .kaze-set::after { background-size: auto 100%; }
+}
+#agy-atmosphere[data-preset="Itachi"][data-mode="cinematic"] .kaze-set::after {
+  animation: itachi-tide 6s ease-in-out infinite alternate;
+  animation-play-state: inherit;
+}
+#agy-atmosphere[data-preset="Itachi"][data-cue] .kaze-set::after { opacity: 1; }
+@keyframes itachi-tide {
+  from { transform: translateX(-3px) scaleY(.97) }
+  to { transform: translateX(3px) scaleY(1.03) }
+}

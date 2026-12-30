@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 156" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="fall" x2="0" y2="1">
+      <stop stop-color="#ffd899"/><stop offset=".4" stop-color="#ff7852"/><stop offset="1" stop-color="#ab152c" stop-opacity="0"/>
+    </linearGradient>
+    <g id="trail" fill="url(#fall)">
+      <path d="M-10 1H11L2 3ZM-7 6H16L1 8ZM-19 10H8L-3 12ZM-11 15H17L3 18ZM-24 21H16L-5 23ZM-9 26H13L4 28ZM-21 33H27L3 35ZM-7 42H19L-6 45ZM-25 51H11L-6 55ZM-11 64H31L0 67ZM-41 76H22L-11 79ZM-13 95H17L0 98Z"/>
+    </g>
+    <g id="tide" fill="#ff9187" opacity=".45">
+      <path d="M5 4H118L39 5ZM54 9H149L67 10ZM4 17H89L42 18ZM96 23H202L123 24ZM58 38H129L82 39ZM36 48H153L110 49ZM90 62H212L143 64ZM10 75H131L30 76Z"/>
+    </g>
+  </defs>
+  <use href="#trail" transform="translate(201 3) scale(.93 .53)"/>
+  <use href="#trail" transform="translate(1236 10) scale(.74 .32)"/>
+  <use href="#trail" transform="translate(1280 15) scale(1.05 .26)"/>
+  <use href="#trail" transform="translate(720 0) scale(5 1.57)" opacity=".62"/>
+  <use href="#tide" transform="translate(209 0)"/>
+  <use href="#tide" transform="translate(413 7) scale(1.5 1.3)"/>
+  <use href="#tide" transform="translate(1116 2) scale(-2 1.52)"/>
+  <use href="#tide" transform="translate(1104 0) scale(.62 .46)"/>
+</svg>
