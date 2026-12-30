@@ -1323,6 +1323,12 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     <button id="agy-mode-video" type="button" style="padding: 4px 10px;">Video động</button>
     <label>Chọn Ảnh / Video<input id="agy-wp-upload" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,video/*" /></label>
   `;
+  function renderThemePanels(container) {
+    const slider = container.querySelector('#agy-dim-slider');
+    function reset() {
+      localStorage.removeItem(STORAGE_DIMMING);
+    }
+  }
   return html;
 };
 EOF
@@ -1628,6 +1634,7 @@ grep -q '\${mainTheme\.extraCss' "$FTEST/engine/core.js" \
   && ok "patch-no-video: injects extraCss hook in core.js" || fail "patch-no-video: extraCss hook"
 grep -q 'id="agy-mode-video" type="button" style="display: none;' "$FTEST/engine/studio.js" \
   && grep -q 'accept="image/\*"' "$FTEST/engine/studio.js" \
+  && grep -q "atmosphereMode.id = 'agy-atmosphere-mode'" "$FTEST/engine/studio.js" \
   && ok "patch-no-video: hides video button and restricts upload in studio.js" || fail "patch-no-video: studio.js"
 
 # Test the generated hook with Furina's hidden reveal sibling, independent of the bubble rig.

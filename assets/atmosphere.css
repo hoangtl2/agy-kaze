@@ -98,12 +98,12 @@ agy-atmosphere[data-preset="Itachi"] .kaze-echo {
 #agy-atmosphere[data-cue="done"] .kaze-echo { animation: kaze-done 1.65s ease-in-out; }
 @keyframes kaze-send {
   0% { opacity: 0; transform: translate(9%, 9%) scale(.84) }
-  28% { opacity: .88 }
+  28% { opacity: var(--echo-peak, .88) }
   100% { opacity: 0; transform: translate(-12%, -5%) scale(1.08) }
 }
 @keyframes kaze-done {
   0% { opacity: 0; transform: translate(-10%, -8%) }
-  36% { opacity: .68 }
+  36% { opacity: var(--echo-peak, .68) }
   100% { opacity: 0; transform: translate(5%, 5%) }
 }
 @media (max-width: 650px) {
@@ -117,3 +117,14 @@ body[data-has-browser-hole="true"] #agy-atmosphere,
 @media (prefers-reduced-motion: reduce), (prefers-contrast: more), (forced-colors: active) {
   #agy-atmosphere { display: none; }
 }
+
+/* The user's choice only narrows the system motion/contrast preferences. */
+#agy-atmosphere[data-mode="off"],
+#agy-atmosphere[data-mode="reactive"] > :not(.kaze-echo) { display: none; }
+#agy-atmosphere[data-mode="reactive"] { background: none; }
+#agy-atmosphere[data-mode="soft"] > :not(.kaze-echo) {
+  opacity: .36;
+  animation-duration: 32s;
+}
+#agy-atmosphere[data-mode="soft"][data-quiet] > :not(.kaze-echo) { opacity: .1; }
+#agy-atmosphere[data-mode="soft"] { --echo-peak: .4; }

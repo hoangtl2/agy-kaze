@@ -483,6 +483,43 @@ def patch_studio_js(furina_dir: str) -> None:
     elif 'id="agy-wp-upload" type="file" accept="image/*"' not in src:
         raise RuntimeError("Could not locate #agy-wp-upload accept attribute in engine/studio.js")
 
+    # Keep the preference local to this desktop. Changing intensity does not
+    # need to remount the wallpaper, composer, or mascot.
+    dim = "    const slider = container.querySelector('#agy-dim-slider');"
+    reset = "      localStorage.removeItem(STORAGE_DIMMING);"
+    if "/* agy atmosphere controls */" not in src:
+        if src.count(dim) != 1 or src.count(reset) != 1:
+            raise RuntimeError("Missing wallpaper controls in engine/studio.js")
+        controls = """
+    /* agy atmosphere controls */
+    const atmosphereLabel = document.createElement('label');
+    atmosphereLabel.style.cssText = 'display:flex;align-items:center;gap:8px;font-size:12px;color:#f4f4f5';
+    atmosphereLabel.textContent = 'Hiệu ứng nền';
+    const atmosphereMode = document.createElement('select');
+    atmosphereMode.id = 'agy-atmosphere-mode';
+    atmosphereMode.style.cssText = 'padding:6px 8px;color:#fafafa;background:#24242b;border:1px solid #757580;border-radius:7px;cursor:pointer';
+    for (const [value, title] of [['cinematic','Điện ảnh'], ['soft','Dịu nhẹ'], ['reactive','Chỉ phản hồi'], ['off','Tắt']]) {
+      atmosphereMode.add(new Option(title, value));
+    }
+    const motionKey = 'agy_kaze_motion_v1';
+    atmosphereMode.value = localStorage.getItem(motionKey) || 'cinematic';
+    if (!atmosphereMode.value) atmosphereMode.value = 'cinematic';
+    atmosphereMode.addEventListener('change', () => {
+      const scene = document.getElementById('agy-atmosphere');
+      if (scene) {
+        delete scene.dataset.cue;
+        scene.dataset.mode = atmosphereMode.value;
+      }
+      localStorage.setItem(motionKey, atmosphereMode.value);
+    });
+    atmosphereLabel.append(atmosphereMode);
+    slider.closest('label').after(atmosphereLabel);
+"""
+        src = src.replace(dim, dim + controls, 1)
+        src = src.replace(reset, reset + """
+      localStorage.removeItem(motionKey);
+      atmosphereMode.value = 'cinematic';""", 1)
+
     atomic_write_text(studio_path, src, validate=node_check)
 
 

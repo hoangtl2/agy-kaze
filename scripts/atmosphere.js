@@ -8,6 +8,12 @@ function mountAtmosphere(state, shell) {
   const scene = doc.createElement('agy-atmosphere');
   scene.id = 'agy-atmosphere';
   scene.dataset.preset = state.themeName;
+  let mode = state.atmosphereMode;
+  if (!mode) {
+    try { mode = doc.defaultView?.localStorage.getItem('agy_kaze_motion_v1'); }
+    catch { /* Storage may be disabled by the host. */ }
+  }
+  scene.dataset.mode = ['soft', 'reactive', 'off'].includes(mode) ? mode : 'cinematic';
   scene.setAttribute('aria-hidden', 'true');
   for (const part of ['left', 'right', 'echo']) {
     const layer = doc.createElement('span');

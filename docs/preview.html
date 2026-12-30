@@ -140,6 +140,12 @@
       <option value="tickle">tickle</option>
       <option value="drag">drag</option>
     </select></label>
+    <label>Hiệu ứng nền <select name="atmosphere">
+      <option value="cinematic">Điện ảnh</option>
+      <option value="soft">Dịu nhẹ</option>
+      <option value="reactive">Chỉ phản hồi</option>
+      <option value="off">Tắt</option>
+    </select></label>
     <label><input type="checkbox" name="cinema"> Xem nền</label>
     <label><input type="checkbox" name="minimal"> Khung nhập tối giản</label>
     <label><input type="checkbox" name="reducedMotion"> Giảm chuyển động</label>
@@ -482,7 +488,7 @@
     }
     function syncUrl() {
       const url = new URL(location.href);
-      for (const key of ["main", "bubble", "width", "mascot"]) url.searchParams.set(key, controls.namedItem(key).value);
+      for (const key of ["main", "bubble", "width", "mascot", "atmosphere"]) url.searchParams.set(key, controls.namedItem(key).value);
       for (const [key, checked] of [["cinema", controls.cinema.checked], ["minimal", controls.minimal.checked], ["reduced", reduced.checked], ["contrast", highContrast.checked]]) {
         if (checked) url.searchParams.set(key, "1");
         else url.searchParams.delete(key);
@@ -506,6 +512,9 @@
       if (["320", "400", "540"].includes(params.get("width"))) controls.width.value = params.get("width");
       const mascotStates = Array.from(controls.mascot.options, opt => opt.value);
       if (mascotStates.includes(params.get("mascot"))) controls.mascot.value = params.get("mascot");
+      if (["soft", "reactive", "off"].includes(params.get("atmosphere"))) {
+        controls.atmosphere.value = params.get("atmosphere");
+      }
       controls.cinema.checked = params.get("cinema") === "1";
       controls.minimal.checked = params.get("minimal") === "1";
       const asset = path => 'url("../' + path + '")';
@@ -526,7 +535,9 @@
         shell.classList.toggle("minimal", minimal);
         setPose(mascot);
         crab.setAttribute("data-ready", "");
-        unmountAtmosphere = mountAtmosphere({wpEnabled: true, themeName: controls.main.value}, shell);
+        unmountAtmosphere = mountAtmosphere({
+          wpEnabled: true, themeName: controls.main.value, atmosphereMode: controls.atmosphere.value
+        }, shell);
         if (!minimal) unmountCompanion = rigs.get(controls.bubble.value)?.(shell);
         const values = {
           wallpaper: asset(main.wallpaper), position: main.bgPosition, veil: 'rgba(' + main.overlayRgb + (controls.cinema.checked ? ', .29)' : ', .66)'),
