@@ -14,7 +14,7 @@
     .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 10px 20px; font-size: .875rem; }
     .controls label { display: inline-flex; align-items: center; gap: 6px; }
     .agy-shell { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(140px, 16%) minmax(0, 1fr); min-height: calc(100vh - 56px);
-      background: linear-gradient(var(--veil), var(--veil)), var(--wallpaper) var(--position) / cover fixed; }
+      background: linear-gradient(var(--veil), var(--veil)), var(--wallpaper) var(--position) / cover scroll; }
     .bg-sidebar, .workspace { position: relative; z-index: 1; }
     .bg-sidebar { background: var(--sidebar); padding: 24px 12px; }
     .bg-sidebar a { display: block; color: inherit; text-decoration: none; border-radius: 6px; padding: 8px 12px; }
@@ -79,6 +79,20 @@
       background-attachment: scroll;
     }
     .cinema .workspace { width: 100%; }
+    .screening { display: none; }
+    .cinema .screening {
+      display: flex; gap: 4px; flex-wrap: wrap; justify-content: center;
+      padding: 6px 12px; background: #101015; border-block: 1px solid #ffffff19;
+    }
+    .screening button {
+      border: 1px solid transparent; background: transparent; padding: 6px 14px;
+      border-radius: 6px; font-size: 14px; min-height: 40px; cursor: pointer;
+    }
+    .screening button:disabled { opacity: .45; cursor: default; }
+    .screening button:enabled:hover, .screening [aria-pressed="true"] {
+      background: #352b2c; border-color: #986f56; color: #ffe0bc;
+    }
+    .original #agy-atmosphere { display: none; }
     .sandbox { display: grid; gap: 8px; padding: 0 20px 12px; font-size: .82rem; }
     .sandbox-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .sandbox button { padding: 4px 10px; background: #26272d; border: 1px solid #484951; border-radius: 6px; cursor: pointer; }
@@ -152,6 +166,14 @@
     <label><input type="checkbox" name="highContrast"> Tương phản cao</label>
     <span id="offline" hidden>Offline · preset có sẵn</span>
   </form>
+  <div class="screening" role="group" aria-label="Dùng thử hiệu ứng nền">
+    <button type="button" id="original" aria-pressed="false">Ảnh gốc</button>
+    <button type="button" data-demo="thinking">Đang suy nghĩ</button>
+    <button type="button" data-demo="done">Trả lời xong</button>
+    <button type="button" data-demo="dblclick">Nhấp đúp</button>
+    <button type="button" data-demo="longpress">Nhấn giữ</button>
+    <button type="button" data-demo="reset">Đặt lại cảnh</button>
+  </div>
   <section class="sandbox" aria-label="Thử hiệu ứng">
     <div class="sandbox-row">
       <button type="button" data-action="click">Click: Glint / Mangekyou</button>
@@ -518,7 +540,24 @@
       controls.cinema.checked = params.get("cinema") === "1";
       controls.minimal.checked = params.get("minimal") === "1";
       const asset = path => 'url("../' + path + '")';
+      const original = document.querySelector("#original");
+      function compare(show) {
+        document.body.classList.toggle("original", show);
+        original.setAttribute("aria-pressed", String(show));
+        for (const button of document.querySelectorAll("[data-demo]")) {
+          button.disabled = show || controls.minimal.checked;
+        }
+      }
+      original.addEventListener("click", () => compare(!document.body.classList.contains("original")));
+      for (const button of document.querySelectorAll("[data-demo]")) {
+        button.addEventListener("click", () => {
+          const action = button.dataset.demo;
+          const key = action === "thinking" ? "pose" : "action";
+          sandbox.querySelector('[data-' + key + '="' + action + '"]').click();
+        });
+      }
       function apply() {
+        compare(false);
         ++actionSeq;
         unmountAtmosphere?.();
         unmountCompanion?.();
