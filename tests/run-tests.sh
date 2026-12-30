@@ -172,7 +172,16 @@ cues.cancel(b.host, b.frame);
 check(2);
 assert.equal(b.frame.dataset.send, undefined);
 assert.equal(c.frame.dataset.send, '1');
+const scene = {toggleAttribute(key, value) { this[key] = value; }};
+root.getElementById = id => id === 'agy-atmosphere' ? scene : null;
+for (const item of [b, c]) cues.pose(item.host, item.frame, 'idle', 'thinking');
+cues.pose(b.host, b.frame, 'thinking', 'idle');
+assert.equal(scene['data-thinking'], true, 'second pane is still thinking');
+cues.detach(c.host);
+assert.equal(scene['data-thinking'], false);
+cues.pose(b.host, b.frame, 'idle', 'thinking');
 cues.destroy();
+assert.equal(scene['data-thinking'], false);
 check(0);
 assert.equal(c.frame.dataset.send, undefined);
 assert.equal(listeners.size, 0);
@@ -1323,7 +1332,14 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     <button id="agy-mode-video" type="button" style="padding: 4px 10px;">Video động</button>
     <label>Chọn Ảnh / Video<input id="agy-wp-upload" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,video/*" /></label>
   `;
-  return html;
+  function renderThemePanels(container) {
+    const slider = container.querySelector('#agy-dim-slider');
+    function reset() {
+      localStorage.removeItem(STORAGE_DIMMING);
+    }
+    return reset;
+  }
+  return renderThemePanels;
 };
 EOF
 
@@ -1628,7 +1644,84 @@ grep -q '\${mainTheme\.extraCss' "$FTEST/engine/core.js" \
   && ok "patch-no-video: injects extraCss hook in core.js" || fail "patch-no-video: extraCss hook"
 grep -q 'id="agy-mode-video" type="button" style="display: none;' "$FTEST/engine/studio.js" \
   && grep -q 'accept="image/\*"' "$FTEST/engine/studio.js" \
+  && grep -q "atmosphereMode.id = 'agy-atmosphere-mode'" "$FTEST/engine/studio.js" \
   && ok "patch-no-video: hides video button and restricts upload in studio.js" || fail "patch-no-video: studio.js"
+
+# Test the generated hook with Furina's hidden reveal sibling, independent of the bubble rig.
+if node - "$FTEST/engine/core.js" "$FTEST/engine/studio.js" <<'JS'
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const document = new EventTarget();
+const store = new Map();
+const localStorage = {getItem:key => store.get(key), setItem:(key,value) => store.set(key,value),
+  removeItem:key => store.delete(key)};
+document.defaultView = {localStorage};
+const shell = new EventTarget();
+shell.ownerDocument = document;
+const scenes = new Set();
+shell.append = node => scenes.add(node);
+document.getElementById = id => id === 'agy-live-bg-layer' ? {parentElement: shell} : [...scenes][0];
+document.createElement = () => Object.assign(new EventTarget(), {
+  dataset: {}, style: {}, add() {}, append(child) { this.child = child; }, setAttribute() {},
+  toggleAttribute(name, value) { this[name] = value; },
+  remove() { scenes.delete(this); }
+});
+const window = {};
+vm.runInNewContext(fs.readFileSync(process.argv[2], 'utf8'), {document, window, syncTitleBarOverlay() {}});
+function apply(overrides) {
+  const state = {wpEnabled:true, themeName:'1-Liz', inputStyle:'minimal', ...overrides};
+  return window.applyFixtureTheme(state, '', {}, {}).styleEl.textContent;
+}
+assert.match(apply(), /--dust:url\("data:image\/svg\+xml;base64,/);
+assert.equal(scenes.size, 1);
+apply({themeName:'Itachi'});
+assert.equal(scenes.size, 1);
+const [scene] = scenes;
+assert.equal(scene.dataset.preset, 'Itachi');
+assert.equal(scene.dataset.mode, 'cinematic');
+scene.dataset.cue = 'send';
+document.hidden = true;
+document.dispatchEvent(new Event('visibilitychange'));
+assert.equal(scene['data-paused'], true);
+assert.equal(scene.dataset.cue, undefined);
+window.removeCustomTheme();
+assert.equal(scenes.size, 0);
+document.hidden = false;
+document.dispatchEvent(new Event('visibilitychange'));
+assert.equal(scene['data-paused'], true);
+// The panel and core run in separate scopes, sharing only desktop storage.
+let select;
+const panel = {querySelector:() => ({closest:() => ({after(label) { select = label.child; }})})};
+function Option(title,value) { Object.assign(this,{title,value}); }
+vm.runInNewContext(fs.readFileSync(process.argv[3], 'utf8'),
+  {window, document, localStorage, Option, STORAGE_DIMMING:'dim'});
+const render = window.__AGY_LAZY_STUDIO__();
+apply();
+render(panel);
+for (const value of ['off','reactive','soft']) {
+  select.value = value;
+  select.dispatchEvent(new Event('change'));
+  assert.equal([...scenes][0].dataset.mode, value);
+  apply({themeName:'Itachi'});
+  assert.equal([...scenes][0].dataset.mode, value);
+}
+const reset = render(panel);
+assert.equal(select.value, 'soft');
+reset();
+apply();
+assert.equal(select.value, 'cinematic');
+assert.equal([...scenes][0].dataset.mode, 'cinematic');
+for (const state of [{customWp:'personal.webp'}, {wpEnabled:false}, {themeName:'other'}]) {
+  apply(state);
+  assert.equal(scenes.size, 0);
+}
+JS
+then
+  ok "atmosphere: generated CSS, main preset, visibility, teardown and wallpaper exclusions"
+else
+  fail "atmosphere: generated theme lifecycle"
+fi
 
 # Exercise the generated applyTheme hook itself, including reapplication mid-wingbeat.
 if node - "$FTEST/engine/core.js" <<'JS'

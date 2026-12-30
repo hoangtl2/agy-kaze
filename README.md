@@ -4,7 +4,7 @@
 
 **Giao diện chat tùy biến cho Antigravity Desktop trên Linux**
 
-Ảnh nền tĩnh nhẹ nhàng, hai bộ preset thiết kế riêng (**1-Liz** & **Itachi**), kết hợp các điểm nhấn chọn lọc từ Claude Studio.
+Ảnh nền tĩnh với hiệu ứng ánh sáng và chuyển động ở hai bên, hai bộ preset thiết kế riêng (**1-Liz** & **Itachi**), kết hợp các điểm nhấn chọn lọc từ Claude Studio.
 
 [![Linux](https://img.shields.io/badge/Linux-systemd--user-242d40?style=for-the-badge&logo=linux&logoColor=f0d28a)](#cài-lần-đầu)
 [![Rust](https://img.shields.io/badge/Rust-daemon-242d40?style=for-the-badge&logo=rust&logoColor=ffab86)](#phát-triển-và-ghi-nhận)
@@ -27,9 +27,34 @@
 | Preset | Concept | Điểm nhấn giao diện |
 | --- | --- | --- |
 | **1-Liz** *(mặc định)* | *Velvet Encore · Ruby & Champagne* | Ảnh nền sân khấu bokeh tím, khung nhập liệu viền ánh champagne–tím có **vương miện ruby** và **sóng âm sáng theo nhịp gõ**, thêm **mèo hoàng gia sân khấu** đậu cạnh cua Clawd; thẻ trả lời gắn **micro sân khấu** và họa tiết **lụa satin**. |
-| **Itachi** | *Tsukuyomi · Trăng máu và đàn quạ* | Ảnh nền trăng máu tối giản, khung nhập liệu có **đàn quạ**, lông vũ và **Mangekyou Sharingan tự xoay theo nhịp gõ**, thêm **quạ mắt Sharingan** đậu cạnh cua Clawd; thẻ trả lời gắn huy hiệu **Susanoo** và **gia huy quạt Uchiha** ở khung trích dẫn. |
+| **Itachi** | *Tsukuyomi · Trăng máu và đàn quạ* | Ảnh nền trăng máu trên núi, khung nhập liệu có **đàn quạ**, lông vũ và **Mangekyou Sharingan tự xoay theo nhịp gõ**, thêm **quạ mắt Sharingan** đậu cạnh cua Clawd; thẻ trả lời gắn huy hiệu **Susanoo** và **gia huy quạt Uchiha** ở khung trích dẫn. |
 
 Mở **Custom theme** ngay trong Antigravity để chuyển nhanh giữa `1-Liz`, `Itachi` hoặc ảnh nền cá nhân của bạn.
+
+### Hiệu ứng nền
+
+**1-Liz** có hai vòng đèn cong phía trên sân khấu, ánh champagne và hồng trên khán đài cùng những hàng lightstick ở mép dưới.
+
+**Itachi** mở ra mặt hồ dưới trăng máu. Qua cành phong là những dải mây mỏng, ngôi chùa bên trái và cổng torii bên phải. Ánh đèn dọc bờ hồ phản chiếu trên nước. Lời chào đầu cuộc trò chuyện cũng có hình cổng torii.
+
+Để xem trọn cảnh, chọn **Itachi** cho cả giao diện lẫn bong bóng và bật **Điện ảnh**. Vòng sáng quanh trăng xoay khi AI suy nghĩ. Lúc gửi tin hay nhận phản hồi, mặt nước sáng lên trong chốc lát. Nhấp đúp vào quạ để hai đàn bay lệch nhịp từ hai bờ, hoặc nhấn giữ để kéo dài hiệu ứng. Trên cửa sổ rộng tối đa 680 px chỉ còn đàn quạ bên phải. Khi khung nhập, mã hay bảng nhận tiêu điểm, mặt nước ngừng chuyển động.
+
+Trong **Custom Theme → Hiệu ứng nền**, chọn một trong bốn mức. Ứng dụng ghi nhớ lựa chọn trên máy cho cả hai preset. Nút **Reset** của Custom Theme đưa mức này về **Điện ảnh** cùng các thiết lập khác.
+
+| Chế độ | Khi không thao tác | Khi tương tác |
+| --- | --- | --- |
+| Điện ảnh | Đầy đủ cảnh và chuyển động | Hiệu ứng ở mép phải |
+| Dịu nhẹ | Ánh sáng mờ, chuyển động chậm, ẩn sóng sáng và quầng trăng | Giảm độ sáng |
+| Chỉ phản hồi | Ảnh gốc | Hiệu ứng ở mép phải |
+| Tắt | Ảnh gốc | Không có hiệu ứng nền |
+
+Với khung nhập đồng bộ của hai preset, nền phản hồi khi gửi tin và khi linh vật chuyển từ `thinking` sang `happy`. Nhấp đúp vào mèo hoặc quạ để tung kim tuyến (Liz) hay gọi đàn quạ (Itachi). Nhấn giữ **450 ms** để xem phiên bản kéo dài. Giao diện chính quyết định hiệu ứng nền, kể cả khi dùng kiểu bong bóng khác. Khung nhập tối giản chỉ giữ phần cảnh nền.
+
+Ở mức **Điện ảnh**, hai luồng sáng hoặc hai lớp lông quạ dịch vào trong khi linh vật ở trạng thái suy nghĩ. Nền giữ trạng thái này đến khi khung cuối cùng kết thúc suy nghĩ. Khi gửi và nhận câu trả lời, ánh sáng ở mép trái chuyển động theo hai hướng ngược nhau, phối hợp với hiệu ứng bên phải.
+
+Khi khung soạn thảo, khối mã hoặc vùng cuộn bảng nhận tiêu điểm, chuyển động thường trực tạm dừng và dịu xuống. Ảnh cá nhân giữ nguyên. Các hiệu ứng CSS dừng khi cửa sổ bị ẩn và không hiển thị khi bật giảm chuyển động, tương phản cao hoặc chế độ trình duyệt chia đôi có vùng trong suốt.
+
+Để thử trước khi cài, mở [bản xem trước](docs/preview.html), bật **Xem nền** rồi chọn **Giao diện** và **Bong bóng**. Bấm **Ảnh gốc** để ẩn các lớp trang trí và bấm lần nữa để so sánh. Thử **Đang suy nghĩ → Trả lời xong**, rồi **Nhấp đúp** hoặc **Nhấn giữ**. Chọn **Đặt lại cảnh** để trở về trạng thái nghỉ. Tắt **Xem nền** để kiểm tra độ dễ đọc của mã và bảng trong hội thoại mẫu. Lựa chọn trên trang xem trước nằm trong URL và không ảnh hưởng thiết lập Antigravity.
 
 ### Vì sao dùng agy-kaze?
 
@@ -202,8 +227,9 @@ Mở lại Antigravity **từ menu ứng dụng**, chọn **Custom theme → 1-L
 - Chạy `./scripts/inspect-presets.py --strict` để kiểm tra ngân sách dung lượng CSS/SVG, guardrail và phát hiện asset dư thừa/trùng lặp.
 - Chạy `./scripts/bench-runtime.mjs --strict` để đo hiệu năng VM, số DOM node/timer và xác minh zero-leak cho hai rig và bộ phản hồi khung soạn thảo.
 - Chạy `./tests/run-tests.sh` để chạy bộ kiểm thử tự động trong môi trường cô lập.
+- Chạy `node tests/atmosphere.mjs` với Playwright và Chromium để kiểm tra chuyển động nền, phản hồi, đổi preset và chế độ hỗ trợ tiếp cận. Thêm đường dẫn thư mục đầu ra sau tên script để chụp ảnh trước và sau khi nhấp đúp.
 
-### Kết quả kiểm tra lần 6
+### Kết quả kiểm tra lần 6 (trước khi thêm hiệu ứng nền)
 
 196/196 kiểm thử đạt. Cả 10 thiết lập bảo vệ giữ nguyên so với `origin/main`. CSS nhúng chiếm 205.566 byte. Không có tệp thừa hoặc trùng lặp trong 26 tệp tài nguyên (478,45 KiB).
 

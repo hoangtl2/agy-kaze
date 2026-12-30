@@ -227,6 +227,7 @@ function mountItachiCrowRig(root = document) {
     resetCast(host, entry);
     // Commit cleared pose before triggering Susanoo keyframes.
     if (restarting) void entry.rig.offsetWidth;
+    cues.atmosphere('finale');
     entry.rig.dataset.susanoo = '1';
     entry.mangekyo.dataset.susanoo = '1';
     if (entry.composer?.dataset) {
@@ -248,6 +249,7 @@ function mountItachiCrowRig(root = document) {
     resetCast(host, entry);
     // Commit the old pose and ripple before restarting their keyframes.
     if (restarting) void entry.rig.offsetWidth;
+    cues.atmosphere('burst');
     entry.rig.dataset.bunshin = '1';
     entry.mangekyo.dataset.bunshin = '1';
     if (entry.composer?.dataset) {
@@ -399,6 +401,7 @@ function mountItachiCrowRig(root = document) {
   }
 
   function detach(host, entry) {
+    cues.detach(host);
     resetCast(host, entry);
     clearTimeout(entry.timer);
     clearTimeout(entry.blinkTimer);

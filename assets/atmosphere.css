@@ -1,0 +1,403 @@
+/* Furina positions every direct child except its reveal layer at z-index 1.
+   This sibling must stay behind both the glass and every interactive surface. */
+.agy-shell > #agy-atmosphere {
+  position: absolute !important;
+  inset: 0;
+  z-index: 0 !important;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  contain: strict;
+  container-type: size;
+}
+agy-atmosphere > span {
+  position: absolute;
+  width: min(32%, 480px);
+  height: min(84%, 860px);
+  background-repeat: no-repeat;
+  transition: opacity .55s ease;
+}
+#agy-atmosphere .kaze-left { left: 8%; top: 0; }
+#agy-atmosphere .kaze-right { right: 0; bottom: 0; }
+#agy-atmosphere .kaze-echo { right: 0; top: 0; opacity: 0; }
+#agy-atmosphere[data-paused] > span,
+#agy-atmosphere[data-quiet] > :not(.kaze-echo) {
+  animation-play-state: paused;
+}
+#agy-atmosphere[data-quiet] > :not(.kaze-echo) { opacity: var(--quiet-alpha, .16) !important; }
+
+/* Feather the edges so a rotated layer never exposes its bounding box. */
+agy-atmosphere[data-preset="1-Liz"] > :is(.kaze-left, .kaze-right) {
+  mask-image: radial-gradient(ellipse 50% 100% at 50% 0, black 54%, transparent);
+}
+agy-atmosphere[data-preset="Itachi"] > :is(.kaze-left, .kaze-right, .kaze-echo) {
+  mask-image: radial-gradient(ellipse 38% 50%, black 52%, transparent);
+}
+
+/* Velvet Encore. Two soft cones pivot around the lighting truss. */
+#agy-atmosphere[data-preset="1-Liz"] {
+  --dust: url("1-liz-stardust.svg");
+  background:
+    radial-gradient(ellipse 40% 22% at 72% 0, #ffe0b62b, transparent),
+    linear-gradient(0deg, #0a061752, transparent 34%);
+}
+agy-atmosphere[data-preset="1-Liz"] .kaze-left {
+  background: var(--dust) center / contain no-repeat,
+    conic-gradient(from 150deg at 25% 0, transparent, #ffdfaa30 11deg, #fff0c814 14deg, #ffdaae29 21deg, transparent 29deg);
+  opacity: .72;
+  transform-origin: 25% 0;
+  animation: kaze-spot 13s ease-in-out -6s infinite alternate;
+}
+agy-atmosphere[data-preset="1-Liz"] .kaze-right {
+  top: 0;
+  background: var(--dust) right bottom / 76% auto no-repeat,
+    conic-gradient(from 179deg at 81% 0, transparent, #ffa2bc24 9deg, #ffcad539 13deg, transparent 16deg, #ffcfb327 23deg, transparent 34deg);
+  opacity: .8;
+  transform-origin: 81% 0;
+  animation: kaze-spot 17s ease-in-out -3s infinite alternate-reverse;
+}
+@keyframes kaze-spot {
+  from { transform: rotate(-5deg) }
+  to { transform: rotate(6deg) }
+}
+agy-atmosphere[data-preset="1-Liz"] .kaze-echo {
+  mask-image: radial-gradient(ellipse 50% 50%, black 60%, transparent);
+  background: var(--dust) center / 92% auto no-repeat,
+    radial-gradient(ellipse 68% 80% at 64% 24%, #fff4d396, #ffc88638 42%, transparent);
+  transform-origin: 76% 0;
+}
+
+/* The lower edge of the arena stays anchored while a wave moves across it. */
+agy-atmosphere[data-preset="1-Liz"] .kaze-set {
+  inset: auto 0 0;
+  width: 100%;
+  height: clamp(88px, 19%, 208px);
+  background: url("1-liz-arena.svg") center bottom / auto 100% repeat-x;
+  opacity: .88;
+}
+agy-atmosphere[data-preset="1-Liz"] .kaze-accent {
+  left: 0;
+  bottom: 0;
+  width: 33%;
+  height: min(18%, 180px);
+  background:
+    radial-gradient(ellipse 40% 18% at 50% 58%, #ffd58754, transparent),
+    radial-gradient(ellipse 49% 40% at 50% 62%, #fa437649, transparent);
+  animation: kaze-wave 14s ease-in-out -4s infinite alternate;
+}
+@keyframes kaze-wave {
+  from { transform: translateX(-60%) }
+  to { transform: translateX(265%) }
+}
+/* Lens flares at the two suspension points, aligned with the cone pivots. */
+agy-atmosphere[data-preset="1-Liz"] :is(.kaze-left, .kaze-right)::before {
+  content: "";
+  position: absolute;
+  top: -25px;
+  width: 52%;
+  height: 66px;
+  left: 25%;
+  transform: translateX(-50%);
+  background:
+    radial-gradient(ellipse 10% 22% at 50% 42%, #fffee9, #ffc491aa 32%, transparent),
+    radial-gradient(ellipse 50% 3% at 50% 42%, #ffecbcba, transparent),
+    radial-gradient(ellipse 42% 48% at 50% 42%, #ff9c5e5c, transparent);
+}
+agy-atmosphere[data-preset="1-Liz"] .kaze-right::before { left: 81%; }
+
+/* Tsukuyomi. Keep the red moon unobstructed, with drift at two depths. */
+#agy-atmosphere[data-preset="Itachi"] {
+  --plumes: url("itachi-drift.svg");
+  --flight: url("itachi-flight.svg");
+  background:
+    radial-gradient(ellipse 36% 48% at 50% 40%, #e3152424, transparent),
+    radial-gradient(ellipse 65% 28% at 50% 68%, #a4152b33, transparent),
+    linear-gradient(0deg, #2505105c, transparent 30%);
+}
+agy-atmosphere[data-preset="Itachi"] .kaze-left {
+  background: var(--plumes) center / 88% auto no-repeat,
+    radial-gradient(ellipse 70% 26% at 35% 72%, #b51e3936, transparent);
+  opacity: .82;
+  animation: kaze-drift 23s ease-in-out -8s infinite alternate;
+}
+agy-atmosphere[data-preset="Itachi"] .kaze-right {
+  background: var(--plumes) center / 78% auto no-repeat,
+    radial-gradient(ellipse 78% 25% at 40% 67%, #ed183f42, transparent);
+  opacity: .9;
+  animation: kaze-drift 19s ease-in-out -13s infinite alternate-reverse;
+  scale: -1 1;
+}
+/* Keep the ridge below the reading area. Crop the far left on portrait
+   screens so the gate keeps its proportions. */
+agy-atmosphere[data-preset="Itachi"] .kaze-set {
+  inset: auto 0 0;
+  width: 100%;
+  height: min(36%, 25cqw);
+  --shore-width: 100%;
+  background: url("itachi-ridge.svg") right bottom / var(--shore-width) 100% no-repeat;
+  opacity: .92;
+}
+@container (aspect-ratio < 1/1) {
+  agy-atmosphere[data-preset="Itachi"] .kaze-set {
+    /* Both SVGs stretch to their box. Supply the same explicit width
+       even when the intrinsic aspect ratio is absent. */
+    height: min(24cqh, 41cqw);
+    --shore-width: max(100%, min(96cqh, 164cqw));
+  }
+}
+/* The moon sits 3.4% of the original 16:9 image width above the centre.
+   Match background-size:cover in both portrait and landscape windows. */
+agy-atmosphere[data-preset="Itachi"] .kaze-accent {
+  --diameter: max(26cqw, 46.22cqh);
+  width: var(--diameter);
+  height: var(--diameter);
+  left: 50%;
+  top: calc(50% - max(3.4cqw, 6.04cqh));
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, transparent 66%, #e41a233d 74%, #ed402713 82%, transparent);
+  mask-image: linear-gradient(black 45%, transparent 79%);
+  animation: kaze-corona 8s ease-in-out infinite alternate;
+}
+agy-atmosphere[data-preset="Itachi"] .kaze-accent::before {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  border: 1px solid #f43b3640;
+  background: repeating-conic-gradient(#ff77576e 0 .35deg, transparent .45deg 5deg);
+  mask-image: radial-gradient(closest-side, transparent 96%, black 97%, transparent 100%);
+}
+@keyframes kaze-corona {
+  from { transform: scale(.98) }
+  to { transform: scale(1.055) }
+}
+@keyframes kaze-drift {
+  from { transform: translate(-4%, -9%) rotate(-7deg) }
+  to { transform: translate(5%, 10%) rotate(8deg) }
+}
+agy-atmosphere[data-preset="Itachi"] .kaze-echo {
+  background: var(--plumes) center / contain no-repeat,
+    radial-gradient(ellipse 86% 28% at 71% 44%, #fa264a80, transparent);
+  transform-origin: right center;
+}
+#agy-atmosphere[data-cue="send"] .kaze-echo { animation: kaze-send 1.15s ease-out; }
+#agy-atmosphere[data-cue="done"] .kaze-echo { animation: kaze-done 1.65s ease-in-out; }
+@keyframes kaze-send {
+  0% { opacity: 0; transform: translate(9%, 9%) scale(.84) }
+  28% { opacity: var(--echo-peak, .88) }
+  100% { opacity: 0; transform: translate(-12%, -5%) scale(1.08) }
+}
+@keyframes kaze-done {
+  0% { opacity: 0; transform: translate(-10%, -8%) }
+  36% { opacity: var(--echo-peak, .68) }
+  100% { opacity: 0; transform: translate(5%, 5%) }
+}
+/* Reuse the send layer for deliberate mascot gestures. Keep the centre clear. */
+agy-atmosphere[data-preset="1-Liz"]:is([data-cue="burst"], [data-cue="finale"]) .kaze-echo {
+  --lift: -12%;
+  --land: 22%;
+  background: url("1-liz-encore.svg") center / contain no-repeat,
+    radial-gradient(ellipse at 60% 30%, #ffc76d50, transparent 68%);
+}
+agy-atmosphere[data-preset="Itachi"]:is([data-cue="burst"], [data-cue="finale"]) .kaze-echo {
+  --lift: 26%;
+  --land: -14%;
+  background: var(--flight) center / contain no-repeat,
+    radial-gradient(ellipse at center, #f1294494, transparent 70%);
+}
+#agy-atmosphere[data-cue="burst"] .kaze-echo { animation: kaze-burst 1.5s ease-out; }
+#agy-atmosphere[data-cue="finale"] .kaze-echo { animation: kaze-finale 2.25s ease-in-out; }
+@keyframes kaze-burst {
+  from { opacity: 0; transform: translate(12%, var(--lift)) scale(.68) }
+  24%, 52% { opacity: var(--echo-peak, .9) }
+  to { opacity: 0; transform: translate(-14%, var(--land)) scale(1.1) }
+}
+@keyframes kaze-finale {
+  from { opacity: 0; transform: translate(16%, var(--lift)) rotate(8deg) scale(.6) }
+  22% { opacity: var(--echo-peak, .82) }
+  58% { opacity: var(--echo-peak, 1); transform: translate(-8%, 0) scale(1.15) }
+  to { opacity: 0; transform: translate(-18%, var(--land)) rotate(-12deg) scale(1.26) }
+}
+@media (max-width: 650px) {
+  #agy-atmosphere .kaze-left { display: none; }
+  #agy-atmosphere > :is(.kaze-right, .kaze-echo) { width: 38%; height: 60%; }
+  #agy-atmosphere .kaze-accent { display: none; }
+}
+.agy-shell.agy-revealing > #agy-atmosphere,
+body[data-has-browser-hole="true"] #agy-atmosphere,
+[data-reduced-motion="1"] #agy-atmosphere,
+[data-high-contrast="1"] #agy-atmosphere { display: none; }
+@media (prefers-reduced-motion: reduce), (prefers-contrast: more), (forced-colors: active) {
+  #agy-atmosphere { display: none; }
+}
+
+/* The user's choice only narrows the system motion/contrast preferences. */
+#agy-atmosphere[data-mode="off"],
+#agy-atmosphere[data-mode="reactive"] > :not(.kaze-echo) { display: none; }
+#agy-atmosphere[data-mode="reactive"] { background: none; }
+#agy-atmosphere[data-mode="soft"] > :not(.kaze-echo) {
+  opacity: .36;
+  animation-duration: 32s;
+}
+#agy-atmosphere:is([data-mode="soft"], [data-mode="reactive"]) .kaze-accent { display: none; }
+#agy-atmosphere[data-mode="soft"] { --echo-peak: .4; --quiet-alpha: .1; }
+
+/* Pull the light toward the centre while a reply is being prepared. */
+#agy-atmosphere[data-mode="cinematic"] :is(.kaze-left,.kaze-right) {
+  transition: opacity .55s ease, translate 1.6s ease-in-out;
+}
+#agy-atmosphere[data-mode="cinematic"][data-thinking]:not([data-quiet]) .kaze-left { translate: 11% 0; }
+#agy-atmosphere[data-mode="cinematic"][data-thinking]:not([data-quiet]) .kaze-right { translate: -11% 0; }
+#agy-atmosphere[data-mode="cinematic"][data-thinking] .kaze-set { opacity: .5; }
+
+/* Two curving lighting galleries follow the perspective of the audience. */
+#agy-atmosphere[data-preset="1-Liz"]:not([data-mode="reactive"])::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: min(35%, 22cqw);
+  background: url("1-liz-balcony.svg") center top / 100% 100% no-repeat,
+    linear-gradient(180deg, #0a061c75, transparent 85%);
+  opacity: .84;
+  transition: opacity .65s ease;
+}
+#agy-atmosphere[data-preset="1-Liz"]:is([data-mode="soft"],[data-quiet],[data-thinking])::before { opacity: .22; }
+
+/* Ink branches close the foreground above the distant mountain pass. */
+#agy-atmosphere[data-preset="Itachi"]:not([data-mode="reactive"])::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: min(88%, 50cqw);
+  background: url("itachi-maple.svg") center top / 100% min(60cqh, 35cqw) no-repeat,
+    url("itachi-kasumi.svg") center top / 100% 100% no-repeat;
+  opacity: .86;
+  transition: opacity .65s ease;
+}
+#agy-atmosphere[data-preset="Itachi"]:is([data-mode="soft"],[data-quiet])::before { opacity: .29; }
+
+/* Stop the inward transition as soon as reading or typing gets focus. */
+#agy-atmosphere[data-mode="cinematic"][data-quiet] :is(.kaze-left,.kaze-right) {
+  transition: opacity .45s ease;
+}
+
+/* Light travels out on send, then back from the opposite wing on completion.
+   The echo on the right still owns the cue lifetime. */
+#agy-atmosphere[data-preset="1-Liz"] { --wash: #ffcd85; --spill: #ff517a; }
+#agy-atmosphere[data-preset="Itachi"] { --wash: #ff5131; --spill: #ae0f2d; }
+#agy-atmosphere[data-cue]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: min(36%, 480px);
+  height: min(66%, 640px);
+  bottom: 0;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse 48% 15% at 48% 78%, var(--wash), transparent),
+    radial-gradient(ellipse 50% 48% at 50% 52%, var(--spill), transparent);
+}
+#agy-atmosphere[data-cue="send"]::after { animation: kaze-outgoing 1s ease-out; }
+#agy-atmosphere[data-cue="done"]::after { animation: kaze-incoming 1.45s ease-in-out; }
+#agy-atmosphere[data-cue="burst"]::after { animation: kaze-incoming 1.35s ease-out; }
+#agy-atmosphere[data-cue="finale"]::after { animation: kaze-flood 2.15s ease-in-out; }
+@keyframes kaze-outgoing {
+  from { transform: translate(45%, 14%) scale(.45) }
+  35% { opacity: .23 }
+  to { transform: translate(-20%, -12%) }
+}
+@keyframes kaze-incoming {
+  from { transform: translate(-40%, -28%) }
+  52% { opacity: .29 }
+  to { transform: translate(24%, 4%) scale(.7) }
+}
+@keyframes kaze-flood {
+  from { transform: translateY(24%) scale(.6) }
+  28% { opacity: .38 }
+  58% { transform: translateY(-9%); opacity: .15 }
+  72% { opacity: .32 }
+  to { transform: translateY(-25%) scale(1.35) }
+}
+#agy-atmosphere[data-mode="cinematic"]:is([data-cue="burst"],[data-cue="finale"])::before {
+  animation: kaze-rim 1.35s ease-in-out;
+}
+@keyframes kaze-rim {
+  24% { opacity: .38 }
+  60% { opacity: 1 }
+}
+#agy-atmosphere[data-mode="soft"]::after,
+#agy-atmosphere[data-paused]::before { animation: none; }
+@container (width < 680px) {
+  #agy-atmosphere[data-cue]::after { content: none; }
+}
+
+/* Water starts at y=204 of the 360-unit ridge. The two share a crop. */
+agy-atmosphere[data-preset="Itachi"] .kaze-set::after {
+  content: "";
+  position: absolute;
+  inset: 56.667% 0 0;
+  background: url("itachi-reflection.svg") right bottom / var(--shore-width) 100% no-repeat;
+  opacity: .68;
+  transition: opacity .4s;
+  transform-origin: center top;
+}
+#agy-atmosphere[data-preset="Itachi"][data-mode="cinematic"] .kaze-set::after {
+  animation: itachi-tide 6s ease-in-out infinite alternate;
+  animation-play-state: inherit;
+}
+#agy-atmosphere[data-preset="Itachi"][data-cue] .kaze-set::after { opacity: 1; }
+@keyframes itachi-tide {
+  from { transform: translateX(-3px) scaleY(.97) }
+  to { transform: translateX(3px) scaleY(1.03) }
+}
+
+/* A single orbital dial follows the existing moon, not the viewport. */
+agy-atmosphere[data-preset="Itachi"] .kaze-accent::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("itachi-orbit.svg") center / contain no-repeat;
+  opacity: .62;
+  transition: opacity .6s ease, transform 1.2s ease-in-out;
+}
+#agy-atmosphere[data-preset="Itachi"][data-thinking]:not([data-quiet]) .kaze-accent::after {
+  opacity: 1;
+  transform: rotate(45deg) scale(1.07);
+}
+#agy-atmosphere[data-preset="Itachi"][data-cue]:not([data-quiet]) .kaze-accent::after {
+  animation: itachi-orbit 1.1s cubic-bezier(.22,.66,.3,1);
+  animation-play-state: inherit;
+}
+#agy-atmosphere[data-preset="Itachi"][data-cue="finale"] .kaze-accent::after {
+  animation-duration: 2.2s;
+}
+@keyframes itachi-orbit {
+  0% { transform: scale(.92); opacity: .45 }
+  42% { transform: rotate(65deg) scale(1.09); opacity: 1 }
+  100% { transform: rotate(90deg) }
+}
+
+/* The second flock launches from the opposite shore, behind the first. */
+#agy-atmosphere[data-preset="Itachi"]:is([data-cue="burst"], [data-cue="finale"])::after {
+  background:
+    var(--flight) center / contain no-repeat,
+    radial-gradient(ellipse 45% 46% at 48% 50%, #eb273d85, transparent);
+  scale: -1 1;
+  animation-name: itachi-far-flight;
+  animation-delay: .12s;
+  animation-duration: 1.32s;
+}
+#agy-atmosphere[data-preset="Itachi"][data-cue="finale"]::after {
+  animation-delay: .24s;
+  animation-duration: 1.96s;
+}
+@keyframes itachi-far-flight {
+  0% { transform: translate(-28%, 31%) scale(.32) }
+  25% { opacity: .82 }
+  60% { transform: translate(-6%, -27%) scale(.75); opacity: .94 }
+  100% { transform: translate(8%, -68%) scale(.95) }
+}
+@media (max-width: 680px) {
+  #agy-atmosphere[data-preset="Itachi"][data-cue]::after { content: none; }
+}

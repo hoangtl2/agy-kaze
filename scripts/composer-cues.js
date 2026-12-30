@@ -7,6 +7,16 @@ function mountComposerCues(root, motion, preset, busy, beforeSend) {
   const sends = new Map();
   const completions = new Map();
 
+  // Split panes can finish independently. Gestures cancel transient cues
+  // without ending a host's thinking pose.
+  const thinking = new Set();
+  function trackThinking(host, enabled) {
+    if (thinking.has(host) === enabled) return;
+    if (enabled) thinking.add(host);
+    else thinking.delete(host);
+    doc.getElementById?.('agy-atmosphere')?.toggleAttribute('data-thinking', thinking.size > 0);
+  }
+
   let composing = false;
 
   function compositionStart() { composing = true; }
@@ -21,6 +31,20 @@ function mountComposerCues(root, motion, preset, busy, beforeSend) {
     active.delete(parent);
   }
 
+  // Keep a single transient layer even when multiple composers share a shell.
+  function atmosphere(name) {
+    if (!active()) return;
+    const scene = doc.getElementById?.('agy-atmosphere');
+    if (!scene || scene.checkVisibility?.() === false) return;
+    if (scene.dataset.cue === name) {
+      for (const anim of scene.querySelector('.kaze-echo').getAnimations()) {
+        if (anim.animationName === 'kaze-' + name) anim.currentTime = 0;
+      }
+    } else {
+      scene.dataset.cue = name;
+    }
+  }
+
   function play(active, parent, name, duration) {
     if (!parent || parent.isConnected === false) return;
     if (active === completions) clear(active, parent);
@@ -31,6 +55,7 @@ function mountComposerCues(root, motion, preset, busy, beforeSend) {
       beforeSend?.(parent);
       parent.dataset.send = '1';
     }
+    atmosphere(name);
     parent.append(node);
     active.set(parent, {node, started:Date.now(), timer:setTimeout(() => clear(active, parent), duration)});
   }
@@ -95,13 +120,16 @@ function mountComposerCues(root, motion, preset, busy, beforeSend) {
   return {
     pose(host, frame, previous, current) {
       if (!host || host.isConnected === false || frame?.isConnected === false) return;
+      trackThinking(host, current === 'thinking');
       if (current === 'thinking' || current === 'error') clear(completions, host);
       if (active() && previous === 'thinking' && current === 'happy' && frame && !busy(frame)) {
         play(completions, host, 'done', 950);
       }
     },
-    cancel, reset,
+    detach(host) { trackThinking(host, false); },
+    atmosphere, cancel, reset,
     destroy() {
+      for (const host of thinking) trackThinking(host, false);
       root.removeEventListener('compositionstart', compositionStart, true);
       root.removeEventListener('compositionend', compositionEnd, true);
       root.removeEventListener('keydown', keydown, true);

@@ -167,7 +167,10 @@ function mountLizStageRig(root = document) {
     function play(name) {
       cancelPress();
       if (detached(host, frame)) return;
-      if (name !== 'glint') cues.cancel(host, frame);
+      if (name !== 'glint') {
+        cues.cancel(host, frame);
+        cues.atmosphere(name === 'finale' ? 'finale' : 'burst');
+      }
       const replay = entry.effect === name;
       clearShow(entry);
       if (replay) {
@@ -256,6 +259,7 @@ function mountLizStageRig(root = document) {
     }
 
     function destroy() {
+      cues.detach(host);
       cues.cancel(host, frame);
       cancelPress();
       clearShow(entry);

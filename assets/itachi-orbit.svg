@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" fill="none">
+  <defs>
+    <linearGradient id="arc">
+      <stop stop-color="#b60c2a" stop-opacity="0"/><stop offset=".51" stop-color="#ff7146"/>
+      <stop offset="1" stop-color="#ff5044" stop-opacity=".05"/>
+    </linearGradient>
+    <g id="phase">
+      <path stroke="url(#arc)" d="M73 73A180 180 0 0 1 327 73"/>
+      <path stroke="#e5343f" stroke-opacity=".54" d="M148 32A176 176 0 0 1 252 32"/>
+      <path fill="#ff9b66" d="m200 10 3 9-3 10-3-10Z"/>
+      <circle cx="200" cy="19" r="7" stroke="#cf3543" stroke-width=".8"/>
+      <circle cx="140" cy="30.3" r="1.8" fill="#ef563a"/>
+      <circle cx="260" cy="30.3" r="1.8" fill="#ef563a"/>
+    </g>
+  </defs>
+  <use href="#phase"/><use href="#phase" transform="rotate(90 200 200)"/>
+  <use href="#phase" transform="rotate(180 200 200)"/><use href="#phase" transform="rotate(270 200 200)"/>
+</svg>

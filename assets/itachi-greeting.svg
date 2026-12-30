@@ -1,11 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 48">
   <defs>
-    <linearGradient id="a" x2="0" y2="1"><stop stop-color="#ff796d"/><stop offset=".56" stop-color="#ca243e"/><stop offset="1" stop-color="#5a162a"/></linearGradient>
+    <linearGradient id="moon" x2="0" y2="1">
+      <stop stop-color="#ffaf76"/><stop offset=".56" stop-color="#ed393c"/><stop offset="1" stop-color="#800c29"/>
+    </linearGradient>
+    <linearGradient id="lake">
+      <stop stop-color="#fe3029" stop-opacity="0"/><stop offset=".5" stop-color="#ffae73"/>
+      <stop offset="1" stop-color="#fe3029" stop-opacity="0"/>
+    </linearGradient>
+    <path id="tree" d="m0 0 1-4-4 2 3-6-2 1 4-11 4 10-2-1 3 6-3-1 1 4Z"/>
   </defs>
-  <path d="M132 33a28 28 0 0 1 56 0Z" fill="url(#a)"/>
-  <path d="M126 33a34 32 0 0 1 68 0" fill="none" stroke="#ee5b59" stroke-opacity=".6"/>
-  <path fill="#20161f" d="m100 23 62-3-8 3 17 1-53 2zm48 6 62-4-13 5-41 1z"/>
-  <path fill="#ff8779" d="m0 34 134-2 186 2-184 1z"/>
-  <path fill="#a13c4e" d="m36 39 132-2 116 2-116 1z"/>
-  <path fill="#ea5262" d="m143 43 36-1-18 4z"/>
+  <path d="M131 34a29 29 0 0 1 58 0Z" fill="url(#moon)"/>
+  <path d="M127 34a33 33 0 0 1 66 0" fill="none" stroke="#fb6957" stroke-opacity=".7" stroke-dasharray="1 3"/>
+  <path fill="#85313b" d="m39 35 42-9 12 1 28-12 33 20zm121 0 49-17 15 6 9-2 55 13Z"/>
+  <g fill="#160d17">
+    <path d="M139 11q21 4 42 0l-3 4q-18 3-36 0zm3 7h36v2h-36zm7-3h3l-1 20h-4zm19 0h3l2 20h-4zM159 15h2v4h-2z"/>
+    <path d="m52 35 55-8 13 2 9-3 22 9zm117 0 28-10 19 5 12-2 42 7Z"/>
+    <use href="#tree" x="114" y="33"/><use href="#tree" x="126" y="31"/>
+    <use href="#tree" x="193" y="31"/><use href="#tree" x="205" y="34"/>
+  </g>
+  <path fill="url(#lake)" d="M0 35l160-1 160 1-160 2zm55 4h211l-103 2zm57 4h90l-44 2z"/>
+  <path fill="#ff8662" d="M151 38h18l-11 1zm-3 4h24l-13 1zm7 4h12l-7 2z"/>
 </svg>

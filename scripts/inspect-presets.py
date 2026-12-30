@@ -206,10 +206,10 @@ class Inspector:
             self.errors.append(f"{themes}: {exc}")
             data = {}
         presets = {name: self.preset(name, cfg) for name, cfg in data.items()}
-        shared = Path("minimal-composer.css")
-        if shared.name in self.files:
-            self.used.add(shared.name)
-            self.stylesheet(shared, self.used, self.errors)
+        for shared in (Path("minimal-composer.css"), Path("atmosphere.css")):
+            if shared.name in self.files:
+                self.used.add(shared.name)
+                self.stylesheet(shared, self.used, self.errors)
 
         files = list(self.files.values())
         orphans = [{"file": f["file"], "bytes": f["bytes"]} for f in files if f["file"] not in self.used]

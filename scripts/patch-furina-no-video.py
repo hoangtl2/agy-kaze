@@ -380,6 +380,12 @@ def patch_core_js(furina_dir: str) -> None:
     src = re.sub(r"\n      \$\{st\.inputStyle === 'minimal' \? [^\n]+? : ''\}", "", src, count=1)
     src = src.replace(ornament_hook, ornament_hook + "\n      " + minimal_prefix + minimal_css + " : ''}", 1)
 
+    # Keep shared scene styles outside the bubble CSS, including in minimal mode.
+    scene_path = os.path.join(os.path.dirname(__file__), "../assets/atmosphere.css")
+    scene_css = json.dumps(_load_safe_extra_css(scene_path))
+    src = re.sub(r"\n      \$\{/\* agy atmosphere \*/ [^\n]+\}", "", src, count=1)
+    src = src.replace(ornament_hook, ornament_hook + "\n      ${/* agy atmosphere */ " + scene_css + "}", 1)
+
     # Retire both versions of the standalone waveform listener. Its lifetime
     # now belongs to the same controller as the stage.
     src = re.sub(
@@ -412,6 +418,8 @@ def patch_core_js(furina_dir: str) -> None:
         "1-Liz": ("liz-stage-rig.js", "mountLizStageRig"),
     }
     lines = ["    /* agy companion rig start */"]
+    with open(os.path.join(os.path.dirname(__file__), "atmosphere.js"), encoding="utf-8") as scene:
+        lines.append(scene.read())
     with open(os.path.join(os.path.dirname(__file__), "composer-cues.js"), encoding="utf-8") as cues:
         lines.append(cues.read())
     entries = []
@@ -422,9 +430,14 @@ def patch_core_js(furina_dir: str) -> None:
     cleanup = "    window.__agyUnmountCompanion?.();\n    delete window.__agyUnmountCompanion;"
     lines.extend([
         cleanup,
+        "    const unmountAtmosphere = mountAtmosphere(st);",
         "    if (st.inputStyle !== 'minimal') {",
         "      const mount = new Map([" + ", ".join(entries) + "]).get(st.bubbleName);",
         "      if (mount) window.__agyUnmountCompanion = mount();",
+        "    }",
+        "    if (unmountAtmosphere) {",
+        "      const stopRig = window.__agyUnmountCompanion;",
+        "      window.__agyUnmountCompanion = () => { unmountAtmosphere(); stopRig?.(); };",
         "    }",
         "    /* agy companion rig end */",
     ])
@@ -469,6 +482,43 @@ def patch_studio_js(furina_dir: str) -> None:
         src = src.replace(old_accept, 'accept="image/*"')
     elif 'id="agy-wp-upload" type="file" accept="image/*"' not in src:
         raise RuntimeError("Could not locate #agy-wp-upload accept attribute in engine/studio.js")
+
+    # Keep the preference local to this desktop. Changing intensity does not
+    # need to remount the wallpaper, composer, or mascot.
+    dim = "    const slider = container.querySelector('#agy-dim-slider');"
+    reset = "      localStorage.removeItem(STORAGE_DIMMING);"
+    if "/* agy atmosphere controls */" not in src:
+        if src.count(dim) != 1 or src.count(reset) != 1:
+            raise RuntimeError("Missing wallpaper controls in engine/studio.js")
+        controls = """
+    /* agy atmosphere controls */
+    const atmosphereLabel = document.createElement('label');
+    atmosphereLabel.style.cssText = 'display:flex;align-items:center;gap:8px;font-size:12px;color:#f4f4f5';
+    atmosphereLabel.textContent = 'Hiệu ứng nền';
+    const atmosphereMode = document.createElement('select');
+    atmosphereMode.id = 'agy-atmosphere-mode';
+    atmosphereMode.style.cssText = 'padding:6px 8px;color:#fafafa;background:#24242b;border:1px solid #757580;border-radius:7px;cursor:pointer';
+    for (const [value, title] of [['cinematic','Điện ảnh'], ['soft','Dịu nhẹ'], ['reactive','Chỉ phản hồi'], ['off','Tắt']]) {
+      atmosphereMode.add(new Option(title, value));
+    }
+    const motionKey = 'agy_kaze_motion_v1';
+    atmosphereMode.value = localStorage.getItem(motionKey) || 'cinematic';
+    if (!atmosphereMode.value) atmosphereMode.value = 'cinematic';
+    atmosphereMode.addEventListener('change', () => {
+      const scene = document.getElementById('agy-atmosphere');
+      if (scene) {
+        delete scene.dataset.cue;
+        scene.dataset.mode = atmosphereMode.value;
+      }
+      localStorage.setItem(motionKey, atmosphereMode.value);
+    });
+    atmosphereLabel.append(atmosphereMode);
+    slider.closest('label').after(atmosphereLabel);
+"""
+        src = src.replace(dim, dim + controls, 1)
+        src = src.replace(reset, reset + """
+      localStorage.removeItem(motionKey);
+      atmosphereMode.value = 'cinematic';""", 1)
 
     atomic_write_text(studio_path, src, validate=node_check)
 

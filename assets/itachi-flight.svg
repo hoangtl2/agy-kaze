@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 520">
+  <defs>
+    <path id="wing" fill="#100811" stroke="#e04142" stroke-width=".65" stroke-linejoin="round"
+      d="M-39-7q8-3 12-1l5 2 3-9 6-3 13 5 16-19 22-8-6 6 12-3-8 7 8-1-14 9 3 1-11 6-3 8 8 2-4 3 9 2-14 3-6-3-12 8-5 13-14 6 5-7-10 5 7-9-11 6 11-16-5-9-7 1Z"/>
+    <path id="glide" fill="#0b0811" stroke="#ce3e48" stroke-width=".7"
+      d="M-48-20l19 5 9 1L-8-6q-5-7 5-8l8 5 15-14 28-1-9 4 11 1-17 4 8 2-7 2-17 4L5 4l-2 12-8-4-2-8-16-11-12-1 4-2-14-5 9 1Z"/>
+  </defs>
+  <use href="#wing" transform="translate(93 112) rotate(-7) scale(.45)"/>
+  <use href="#glide" transform="translate(166 79) rotate(27) scale(.28)"/>
+  <use href="#wing" transform="translate(175 185) rotate(32) scale(.96)"/>
+  <use href="#glide" transform="translate(99 242) rotate(-12) scale(.66)"/>
+  <use href="#wing" transform="translate(262 254) rotate(-14) scale(.62)"/>
+  <use href="#glide" transform="translate(216 308) rotate(25) scale(1.19)"/>
+  <use href="#wing" transform="translate(124 360) rotate(19) scale(.72)"/>
+  <use href="#wing" transform="translate(249 423) rotate(-13) scale(.42)"/>
+</svg>

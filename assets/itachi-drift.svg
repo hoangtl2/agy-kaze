@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 520">
+  <defs>
+    <linearGradient id="vanes" x2=".86" y2=".28">
+      <stop stop-color="#ea3853"/><stop offset=".22" stop-color="#711829"/>
+      <stop offset=".58" stop-color="#1b0d18"/><stop offset="1" stop-color="#080810"/>
+    </linearGradient>
+    <g id="feather">
+      <path fill="url(#vanes)" stroke="#ef6066" stroke-opacity=".42" stroke-width=".65"
+        d="M2 62Q-3 49 4 35l-1 9Q6 26 19 18l-5 9Q26 10 47 1q-2 12-10 22l-9 5 7-2-8 14-10 5 8-2Q15 61 2 62Z"/>
+      <path fill="#ff9a87" fill-opacity=".55" d="M-3 72Q7 38 42 7 10 38-3 75Z"/>
+    </g>
+  </defs>
+  <use href="#feather" transform="translate(94 74) rotate(28) scale(.56)"/>
+  <use href="#feather" transform="translate(190 258) rotate(-47) scale(.32)" opacity=".65"/>
+  <use href="#feather" transform="translate(46 387) rotate(9) scale(.96)"/>
+  <g fill="#ff5947">
+    <path d="m80 187 4-6-1 5zm54 133 6-9-3 8zm103 55 5-4-2 4zM30 478l7-10-4 9z"/>
+    <circle cx="52" cy="223" r="1.7"/><circle cx="121" cy="394" r="1.2"/>
+    <circle cx="169" cy="127" r=".9"/><circle cx="11" cy="360" r="1.4"/>
+  </g>
+</svg>
